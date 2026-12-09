@@ -44,9 +44,22 @@ const CANONICAL_CODE_ALIASES = {
   // Lidik
   SP_LIDIK: 'SPRIN_LIDIK',
   SPRIN_LIDIK: 'SPRIN_LIDIK',
+  SURAT_PERINTAH_PENYELIDIKAN: 'SPRIN_LIDIK',
   SPRIN_GAS_LIDIK: 'SPGAS_LIDIK',
   SP_GAS_LIDIK: 'SPGAS_LIDIK',
   SPGAS_LIDIK: 'SPGAS_LIDIK',
+  SURAT_PERINTAH_TUGAS_PENYELIDIKAN: 'SPGAS_LIDIK',
+  LAPORAN_INFORMASI: 'LI',
+  LI: 'LI',
+  SP_HENTI_SIDIK: 'SP_HENTI_SIDIK',
+  SPRIN_HENTI_SIDIK: 'SP_HENTI_SIDIK',
+  SP3: 'SP_HENTI_SIDIK',
+  TAP_HENTI_SIDIK: 'TAP_HENTI_SIDIK',
+  KETETAPAN_HENTI_SIDIK: 'TAP_HENTI_SIDIK',
+  RESUME: 'RESUME_BP',
+  RESUME_BP: 'RESUME_BP',
+  LAPORAN_HASIL_GELAR_PERKARA: 'GELAR_PERKARA',
+  GELAR_PERKARA: 'GELAR_PERKARA',
 
   // Level 2: SP.Gas.Sidik
   SPRIN_GAS_SIDIK: 'SPGAS_SIDIK',
@@ -159,6 +172,12 @@ const CANONICAL_CODE_ALIASES = {
   PERPANJANGAN_PN_2: 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
   PERPANJANGAN_PN2: 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
   SPRIN_PANJANG_HAN_30_KPN2_DAN_BA: 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
+  SPRIN_KELUAR_HAN: 'SPRIN_KELUAR_HAN',
+  SP_KELUAR_HAN: 'SPRIN_KELUAR_HAN',
+  SPRIN_KELUAR_HAN_DAN_BA: 'SPRIN_KELUAR_HAN',
+  BA_KELUAR_HAN: 'SPRIN_KELUAR_HAN',
+  PENGELUARAN_TAHANAN: 'SPRIN_KELUAR_HAN',
+  SURAT_PERINTAH_PENGELUARAN_TAHANAN: 'SPRIN_KELUAR_HAN',
 
   // Level 4: Berkas Perkara & Sita
   SPRIN_SITA: 'SPRIN_SITA_UMUM',
@@ -320,6 +339,12 @@ export function toCanonicalMindikCode(rawCode = '', title = '') {
     }
   }
 
+  if (cleanCode.includes('KELUAR_HAN') || cleanTitle.includes('PENGELUARAN TAHANAN')) {
+    return 'SPRIN_KELUAR_HAN';
+  }
+  if (cleanCode.includes('HENTI_SIDIK') || cleanTitle.includes('PENGHENTIAN PENYIDIKAN')) {
+    return (cleanCode.includes('TAP') || cleanTitle.includes('KETETAPAN')) ? 'TAP_HENTI_SIDIK' : 'SP_HENTI_SIDIK';
+  }
   if (cleanTitle.includes('SURAT PERINTAH PENYELIDIKAN') && !cleanTitle.includes('TUGAS')) {
     return 'SPRIN_LIDIK';
   }
@@ -415,6 +440,7 @@ export function resolveLatestArchiveDoc(docs = [], canonicalCodes = [], fallback
  */
 export const PREREQUISITE_LABELS = {
   LP: 'Laporan Polisi (LP) Aktif',
+  SPRIN_LIDIK: 'Surat Perintah Penyelidikan (SP.Lidik)',
   SPRIN_SIDIK: 'Surat Perintah Penyidikan (SP.Sidik)',
   SPGAS_SIDIK: 'Surat Perintah Tugas Penyidikan (SP.Gas.Sidik)',
   SPDP: 'Surat Pemberitahuan Dimulainya Penyidikan (SPDP)',
@@ -430,6 +456,7 @@ export const PREREQUISITE_LABELS = {
  * Daftar varian kode yang memenuhi satu simbol prasyarat di CHAIN_RULES.
  */
 export const PREREQUISITE_SATISFIERS = {
+  SPRIN_LIDIK: ['SPRIN_LIDIK'],
   SPRIN_SIDIK: ['SPRIN_SIDIK', 'SPRIN_SIDIK_MORE_5'],
   SPGAS_SIDIK: ['SPGAS_SIDIK', 'SPGAS_SIDIK_MORE_5'],
   TAP_TSK: ['TAP_TSK'],
@@ -459,13 +486,13 @@ export const CHAIN_RULES = {
 
   // Lidik (opsional sebelum/bersamaan)
   SPRIN_LIDIK: { level: 1, required: ['LP'], recommended: [], subjectMode: 'none' },
-  SPGAS_LIDIK: { level: 1, required: ['LP'], recommended: [], subjectMode: 'none' },
+  SPGAS_LIDIK: { level: 1, required: ['LP'], recommended: ['SPRIN_LIDIK'], subjectMode: 'none' },
 
   // ======================== LEVEL 2 (SPRIN_SIDIK SAH) ========================
   SPGAS_SIDIK: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
   SPGAS_SIDIK_MORE_5: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
   SPGAS_SIDIK_TAMBAHAN: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
-  SPGAS_SIDIK_LANJUTAN: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
+  SPGAS_SIDIK_LANJUTAN: { level: 2, required: ['SPRIN_SIDIK'], recommended: ['SPRIN_SIDIK_LANJUTAN'], subjectMode: 'none' },
 
   // SPDP (1 preset dinamis SPDP_TSK untuk 1 maupun >1 tersangka, dan 1 preset SPDP_TERLAPOR)
   SPDP_TSK: { level: 2, required: ['SPRIN_SIDIK'], recommended: ['TAP_TSK'], subjectMode: 'tersangka' },
@@ -533,6 +560,7 @@ export const CHAIN_RULES = {
   SPRIN_PANJANG_HAN_30_KPN1_DAN_BA: { level: 3, required: ['SPRIN_SIDIK', 'TAP_TSK', 'SPRIN_HAN_DAN_BA'], recommended: [], subjectMode: 'tersangka' },
   MINTA_PANJANG_HAN_30_KPN2: { level: 3, required: ['SPRIN_SIDIK', 'TAP_TSK', 'SPRIN_HAN_DAN_BA'], recommended: [], subjectMode: 'tersangka' },
   SPRIN_PANJANG_HAN_30_KPN2_DAN_BA: { level: 3, required: ['SPRIN_SIDIK', 'TAP_TSK', 'SPRIN_HAN_DAN_BA'], recommended: [], subjectMode: 'tersangka' },
+  SPRIN_KELUAR_HAN: { level: 3, required: ['SPRIN_SIDIK', 'TAP_TSK', 'SPRIN_HAN_DAN_BA'], recommended: [], subjectMode: 'tersangka' },
 
   // ======================== LEVEL 4 (SPRIN_SIDIK + SPDP + TAP_TSK SAH) ========================
   SAMPUL_BERKAS_PERKARA: { level: 4, required: ['SPRIN_SIDIK', 'SPDP', 'TAP_TSK'], recommended: [], subjectMode: 'tersangka' },
@@ -560,6 +588,9 @@ export function getChainRuleForCode(rawCode = '', title = '') {
   }
 
   // Aturan heuristik aman untuk template kustom baru
+  if (canonical.includes('LIDIK') && !canonical.startsWith('SPDP')) {
+    return { canonicalCode: canonical, level: 1, required: ['LP'], recommended: [], subjectMode: 'none' };
+  }
   if (canonical.includes('PANJANG_HAN')) {
     return { canonicalCode: canonical, level: 3, required: ['SPRIN_SIDIK', 'TAP_TSK', 'SPRIN_HAN_DAN_BA'], recommended: [], subjectMode: 'tersangka' };
   }

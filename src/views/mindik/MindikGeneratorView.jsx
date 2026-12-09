@@ -53,7 +53,9 @@ import {
   resolveChainedMindikContext,
   mergeChainedWithForm,
   extractArchivedDocNumberAndDate,
-  toIsoDateString
+  toIsoDateString,
+  buildDynamicDocNumberPattern,
+  hitungLamaHariInklusif
 } from '../../services/mindikGenerator';
 import {
   MINDIK_PRESETS,
@@ -925,8 +927,18 @@ export default function MindikGeneratorView({
     const code = toCanonicalMindikCode(rawCode, currentTemplate.title || currentTemplate.name || '');
     const title = (currentTemplate.title || currentTemplate.name || '').toUpperCase().trim();
 
-    if (code.startsWith('SPRIN_SIDIK') || code.startsWith('SPGAS_SIDIK')) return false;
-    if (title.includes('PERINTAH PENYIDIKAN') || title.includes('TUGAS PENYIDIKAN')) return false;
+    if (
+      code.startsWith('SPRIN_SIDIK') ||
+      code.startsWith('SPGAS_SIDIK') ||
+      code.startsWith('SPRIN_LIDIK') ||
+      code.startsWith('SPGAS_LIDIK')
+    ) return false;
+    if (
+      title.includes('PERINTAH PENYIDIKAN') ||
+      title.includes('TUGAS PENYIDIKAN') ||
+      title.includes('PERINTAH PENYELIDIKAN') ||
+      title.includes('TUGAS PENYELIDIKAN')
+    ) return false;
 
     return (
       code === 'TAP_TSK' ||
@@ -971,7 +983,18 @@ export default function MindikGeneratorView({
       ? existingValidDoc
       : (existingValidDoc || resolveLatestArchiveDoc(activeCaseDocs, [canonicalCode, rawUpperCode], true));
     const preset = MINDIK_PRESETS[canonicalCode] || MINDIK_PRESETS[rawUpperCode] || [];
-    const presetDefaultNo = preset.find(f => f.tag === 'NOMOR_SURAT')?.default || '';
+    const tplDynamicFields = Array.isArray(currentTemplate.dynamic_fields) ? currentTemplate.dynamic_fields : [];
+    const rawPresetDefaultNo =
+      preset.find(f => f.tag === 'NOMOR_SURAT')?.default ||
+      tplDynamicFields.find(f => (f.field_key || f.key || '').toUpperCase() === 'NOMOR_SURAT')?.default_value ||
+      '';
+    const existingArchivedDateInit = existingAnyDoc ? toIsoDateString(existingAnyDoc.tgl_surat) : '';
+    const presetDefaultNo = buildDynamicDocNumberPattern(
+      rawPresetDefaultNo,
+      existingArchivedDateInit || todayStr,
+      currentCase,
+      activeCaseDocs
+    );
 
     const targetNumber = (existingValidDoc && existingValidDoc.doc_number)
       ? existingValidDoc.doc_number
@@ -1401,8 +1424,18 @@ export default function MindikGeneratorView({
   // Pola default Nomor Surat untuk Smart Input "No. Urut"
   const activeNumberPattern = useMemo(() => {
     const preset = MINDIK_PRESETS[activeCanonicalCode] || [];
-    return preset.find(f => f.tag === 'NOMOR_SURAT')?.default || '';
-  }, [activeCanonicalCode]);
+    const tplFields = Array.isArray(currentTemplate?.dynamic_fields) ? currentTemplate.dynamic_fields : [];
+    const rawDefault =
+      preset.find(f => f.tag === 'NOMOR_SURAT')?.default ||
+      tplFields.find(f => (f.field_key || f.key || '').toUpperCase() === 'NOMOR_SURAT')?.default_value ||
+      '';
+    return buildDynamicDocNumberPattern(
+      rawDefault,
+      formValues.TANGGAL_SURAT,
+      currentCase,
+      activeCaseDocs
+    );
+  }, [activeCanonicalCode, currentTemplate, formValues.TANGGAL_SURAT, currentCase, activeCaseDocs]);
 
   const supportsNoUrutHelper = useMemo(() => {
     const currentNo = String(formValues.NOMOR_SURAT || '');
@@ -1492,7 +1525,15 @@ export default function MindikGeneratorView({
       if (chosenTargets.length > 0) {
         setSelectedTargetSubjectKeys(chosenTargets.map(s => s._uid));
         applyUniversalSelectedSubjects(chosenTargets);
-        const defaultNoPattern = (MINDIK_PRESETS[activeCanonicalCode] || []).find(f => f.tag === 'NOMOR_SURAT')?.default || '';
+        const defaultNoPatternRaw =
+          (MINDIK_PRESETS[activeCanonicalCode] || []).find(f => f.tag === 'NOMOR_SURAT')?.default ||
+          '';
+        const defaultNoPattern = buildDynamicDocNumberPattern(
+          defaultNoPatternRaw,
+          formValues.TANGGAL_SURAT,
+          currentCase,
+          activeCaseDocs
+        );
         if (isCurrentSelectionLocked && defaultNoPattern) {
           handleInputChange('NOMOR_SURAT', defaultNoPattern);
         }
@@ -1788,6 +1829,16 @@ export default function MindikGeneratorView({
           }
         }
 
+        if (detStageNow.isKeluarHanDoc && syncedDate) {
+          if (!next.TANGGAL_KELUAR_HAN_DATE || next.TANGGAL_KELUAR_HAN_DATE === prevDate) {
+            next.TANGGAL_KELUAR_HAN_DATE = syncedDate;
+          }
+        }
+
+        if (next.NOMOR_SURAT && syncedDate && !isValidOfficialDocNumber(next.NOMOR_SURAT)) {
+          next.NOMOR_SURAT = buildDynamicDocNumberPattern(next.NOMOR_SURAT, syncedDate, currentCase, activeCaseDocs);
+        }
+
         const isSpglNow =
           activeCanonicalCode.startsWith('SPGL_') ||
           rawCodeNow.startsWith('SPGL_') ||
@@ -1838,7 +1889,9 @@ export default function MindikGeneratorView({
           rawCodeNow || activeCanonicalCode,
           currentTemplate?.title || currentTemplate?.name || ''
         );
-        const autoAkhir = syncedMulai ? addDaysToIsoDate(syncedMulai, (detStageNow.durationDays || 20) - 1) : '';
+        const autoAkhir = (detStageNow.isDetentionDoc && detStageNow.durationDays > 0 && syncedMulai)
+          ? addDaysToIsoDate(syncedMulai, detStageNow.durationDays - 1)
+          : '';
         next.MULAI_DITAHAN = syncedMulai;
         next.TANGGAL_MULAI_DITAHAN = syncedMulai;
         next.TANGGAL_MULAI_HAN = syncedMulai;
@@ -1849,6 +1902,8 @@ export default function MindikGeneratorView({
           next.TANGGAL_AKHIR_HAN = autoAkhir;
           next.TGL_AKHIR_HAN = autoAkhir;
         }
+        const computedLama = hitungLamaHariInklusif(syncedMulai, next.TANGGAL_AKHIR_HAN || next.AKHIR_DITAHAN);
+        if (computedLama) next.LAMA_HARI_HAN = computedLama;
         if (!next.TANGGAL_PELAKSANAAN_HAN || next.TANGGAL_PELAKSANAAN_HAN === prevMulai) {
           next.TANGGAL_PELAKSANAAN_HAN = syncedMulai;
         }
@@ -1860,6 +1915,17 @@ export default function MindikGeneratorView({
         next.TANGGAL_AKHIR_DITAHAN = syncedAkhir;
         next.TANGGAL_AKHIR_HAN = syncedAkhir;
         next.TGL_AKHIR_HAN = syncedAkhir;
+        const computedLama = hitungLamaHariInklusif(next.TANGGAL_MULAI_HAN || next.MULAI_DITAHAN, syncedAkhir);
+        if (computedLama) next.LAMA_HARI_HAN = computedLama;
+      }
+
+      if (key === 'TANGGAL_RESUME' || key === 'TGL_RESUME') {
+        next.TANGGAL_RESUME = value;
+        next.TGL_RESUME = value;
+      }
+      if (key === 'TANGGAL_GELAR_PERKARA' || key === 'TGL_GELAR_PERKARA') {
+        next.TANGGAL_GELAR_PERKARA = value;
+        next.TGL_GELAR_PERKARA = value;
       }
 
       if ([
@@ -3776,6 +3842,10 @@ export default function MindikGeneratorView({
                 rawCodeNow === 'BA_KAP';
               const detentionStageUi = getDetentionStageConfig(rawCodeNow || activeCanonicalCode, titleNow);
               const isDetentionActive = detentionStageUi.isDetentionDoc;
+              const isKeluarHanActive =
+                Boolean(detentionStageUi.isKeluarHanDoc) ||
+                activeCanonicalCode === 'SPRIN_KELUAR_HAN' ||
+                rawCodeNow.includes('KELUAR_HAN');
               const isBaHanActive = isDetentionActive && detentionStageUi.hasBa;
               const isSpglActive =
                 activeCanonicalCode.startsWith('SPGL_') ||
@@ -3817,7 +3887,18 @@ export default function MindikGeneratorView({
                   'NO_SPRIN_HAN_KN', 'TGL_SPRIN_HAN_KN', 'TANGGAL_SPRIN_HAN_KN',
                   'NO_PANJANG_HAN_KN', 'TGL_PANJANG_HAN_KN', 'PANJANG_HAN_KN',
                   'NO_TAP_HAN_PN_1', 'TGL_TAP_HAN_PN_1', 'TAP_HAN_PN_1',
-                  'NO_TAP_HAN_PN_2', 'TGL_TAP_HAN_PN_2', 'TAP_HAN_PN_2'
+                  'NO_TAP_HAN_PN_2', 'TGL_TAP_HAN_PN_2', 'TAP_HAN_PN_2',
+                  'NO_SPRIN_LIDIK', 'TGL_SPRIN_LIDIK', 'TANGGAL_SPRIN_LIDIK',
+                  'NO_SPRIN_GAS_LIDIK', 'TGL_SPRIN_GAS_LIDIK', 'TANGGAL_SPGAS_LIDIK', 'NOMOR_SPGAS_LIDIK',
+                  'NOMOR_LI', 'NO_LI', 'TANGGAL_LI', 'TGL_LI',
+                  'NO_SPRIN_SIDIK_LANJUTAN', 'TGL_SPRIN_SIDIK_LANJUTAN', 'TANGGAL_SPRIN_SIDIK_LANJUTAN',
+                  'NO_SPRIN_GAS_SIDIK_LANJUTAN', 'TGL_SPRIN_GAS_SIDIK_LANJUTAN',
+                  'NO_SP_HENTI_SIDIK', 'TGL_SP_HENTI_SIDIK', 'TANGGAL_SP_HENTI_SIDIK',
+                  'NO_TAP_HENTI_SIDIK', 'TGL_TAP_HENTI_SIDIK', 'TANGGAL_TAP_HENTI_SIDIK',
+                  'NO_PENGANTAR_TAHAP_2', 'NOMOR_PENGANTAR_TAHAP_2', 'TANGGAL_PENGANTAR_TAHAP_2', 'TGL_PENGANTAR_TAHAP_2',
+                  'LAMA_HARI_HAN', 'HARI_KELUAR_HAN', 'TANGGAL_KELUAR_HAN', 'TGL_KELUAR_HAN',
+                  'BULAN_KELUAR_HAN', 'TAHUN_KELUAR_HAN', 'TERBILANG_TAHUN_KELUAR_HAN',
+                  'TANGGAL_LENGKAP_KELUAR_HAN', 'TGL_RESUME'
                 ].includes(k)) {
                   return true;
                 }
@@ -3896,6 +3977,13 @@ export default function MindikGeneratorView({
                 ].includes(k)) {
                   return true;
                 }
+                if (isKeluarHanActive && [
+                  'TEMPAT_KELUAR_HAN', 'TANGGAL_KELUAR_HAN_DATE',
+                  'MULAI_DITAHAN', 'TANGGAL_MULAI_DITAHAN', 'TGL_MULAI_HAN', 'TANGGAL_MULAI_HAN',
+                  'AKHIR_DITAHAN', 'TANGGAL_AKHIR_DITAHAN', 'TGL_AKHIR_HAN', 'TANGGAL_AKHIR_HAN'
+                ].includes(k)) {
+                  return true;
+                }
                 // 1d. Sembunyikan seluruh TERBILANG_TAHUN_* dari input manual
                 if (k === 'TERBILANG_TAHUN' || k.startsWith('TERBILANG_TAHUN_') || k.endsWith('_TERBILANG')) {
                   return true;
@@ -3916,6 +4004,7 @@ export default function MindikGeneratorView({
                   'BERLAKU_SD',
                   'DOC_VALIDITY',
                   'TANGGAL_GELAR_PERKARA',
+                  'TANGGAL_RESUME',
                   'TANGGAL_BA',
                   'TANGGAL_BA_BAWA'
                 ]);
@@ -4023,7 +4112,7 @@ export default function MindikGeneratorView({
               const jamPenangkapanPreview = formatJamPolri(effectiveJamPenangkapan) || '08.00';
 
               const targetSubjDetUi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
-              const resolvedDetUi = isDetentionActive
+              const resolvedDetUi = (isDetentionActive || isKeluarHanActive)
                 ? resolveChainedDetentionDates({
                     templateCode: rawCodeNow || activeCanonicalCode,
                     templateTitle: titleNow,
@@ -4036,6 +4125,10 @@ export default function MindikGeneratorView({
                 : null;
               const effectiveMulaiHanIso = resolvedDetUi?.mulaiIso || toIsoDateString(formValues.TANGGAL_SURAT) || '';
               const effectiveAkhirHanIso = resolvedDetUi?.akhirIso || (effectiveMulaiHanIso ? addDaysToIsoDate(effectiveMulaiHanIso, (detentionStageUi.durationDays || 20) - 1) : '');
+              const lamaHariHanPreview = hitungLamaHariInklusif(effectiveMulaiHanIso, effectiveAkhirHanIso);
+              const effectiveTglKeluarHan = toIsoDateString(formValues.TANGGAL_KELUAR_HAN_DATE) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+              const parsedKeluarHanPreview = parseDateParts(effectiveTglKeluarHan);
+              const effectiveTempatKeluarHan = formValues.TEMPAT_KELUAR_HAN || formValues.TEMPAT_SURAT || 'Tirawuta';
               const effectiveTempatHan = formValues.TEMPAT_PENAHANAN ?? formValues.TEMPAT_HAN ?? 'Rumah Tahanan Negara Polres Kolaka Timur';
               const effectiveTglBaHan = toIsoDateString(formValues.TANGGAL_BA_HAN_DATE) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
               const effectiveJamBaHan = formValues.JAM_BA_HAN_TIME || '09:00';
@@ -4105,7 +4198,7 @@ export default function MindikGeneratorView({
                 setIsSaved(false);
               };
 
-              if (!isBaKapActive && !isDetentionActive && !isSpglActive && operatorDynamicFields.length === 0) return null;
+              if (!isBaKapActive && !isDetentionActive && !isKeluarHanActive && !isSpglActive && operatorDynamicFields.length === 0) return null;
 
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -4692,6 +4785,98 @@ export default function MindikGeneratorView({
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
+                  {isKeluarHanActive && (
+                    <div style={{
+                      padding: '12px 14px',
+                      borderRadius: '10px',
+                      background: '#161D2A',
+                      border: '1px solid rgba(56, 189, 248, 0.30)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                          Masa Penahanan &amp; Pelaksanaan Pengeluaran Tahanan
+                        </div>
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                          color: '#38BDF8'
+                        }}>
+                          {lamaHariHanPreview ? `${lamaHariHanPreview} Hari Inklusif` : 'Hitung Otomatis'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                        <div>
+                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                            Tgl Mulai Ditahan
+                          </label>
+                          <input
+                            type="date"
+                            value={effectiveMulaiHanIso ?? ''}
+                            onChange={(e) => handleInputChange('TANGGAL_MULAI_HAN', e.target.value)}
+                            className="form-input mono"
+                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                            Tgl Akhir Ditahan
+                          </label>
+                          <input
+                            type="date"
+                            value={effectiveAkhirHanIso ?? ''}
+                            onChange={(e) => handleInputChange('TANGGAL_AKHIR_HAN', e.target.value)}
+                            className="form-input mono"
+                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                            Tanggal Pengeluaran
+                          </label>
+                          <input
+                            type="date"
+                            value={effectiveTglKeluarHan ?? ''}
+                            onChange={(e) => handleInputChange('TANGGAL_KELUAR_HAN_DATE', e.target.value)}
+                            className="form-input mono"
+                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                            Tempat Pengeluaran
+                          </label>
+                          <input
+                            type="text"
+                            value={effectiveTempatKeluarHan ?? 'Tirawuta'}
+                            onChange={(e) => handleInputChange('TEMPAT_KELUAR_HAN', e.target.value)}
+                            className="form-input"
+                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                          />
+                        </div>
+                      </div>
+                      <div style={{
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: '#0B0E14',
+                        border: '1px solid rgba(148, 163, 184, 0.18)',
+                        fontSize: '11px',
+                        color: '#94A3B8',
+                        lineHeight: 1.45
+                      }}>
+                        Terurai di BA Keluar:{' '}
+                        <strong style={{ color: '#FFFFFF' }}>
+                          Hari {parsedKeluarHanPreview.hari || '-'} tanggal {parsedKeluarHanPreview.tanggal || '-'} bulan {parsedKeluarHanPreview.bulan || '-'} tahun {parsedKeluarHanPreview.tahun || '-'} ({parsedKeluarHanPreview.terbilangTahun || '-'}) — {effectiveTempatKeluarHan}
+                        </strong>
+                      </div>
                     </div>
                   )}
                   {isBaKapActive && (

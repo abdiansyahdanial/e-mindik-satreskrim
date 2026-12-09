@@ -139,6 +139,44 @@ export function checkPrerequisite(targetCode, caseItem, activeCaseDocs = [], tar
       infoNoticeType = 'warning';
       infoNotice = rule.recommendedNote || 'Surat Panggilan Tersangka Ke-1 belum ditemukan di arsip perkara ini.';
     }
+  } else if (canonical === 'SPGAS_LIDIK') {
+    const lidikDoc = resolveLatestArchiveDoc(safeDocs, ['SPRIN_LIDIK', 'SP_LIDIK'], false);
+    if (lidikDoc) {
+      const lNo = getArchiveRowDocNumber(lidikDoc);
+      const lDate = lidikDoc.formatted_date || lidikDoc.tgl_surat || '';
+      infoNoticeType = 'success';
+      infoNotice = `Rujukan Surat Perintah Penyelidikan (SP.Lidik) terhubung otomatis: Nomor ${lNo}${lDate ? `, tanggal ${lDate}` : ''}.`;
+    } else {
+      infoNoticeType = 'warning';
+      infoNotice = 'Surat Perintah Penyelidikan (SP.Lidik) belum ditemukan di arsip perkara ini. Sebaiknya terbitkan SP.Lidik terlebih dahulu agar Nomor & Tanggal rujukan terisi otomatis.';
+    }
+  } else if (canonical === 'SPGAS_SIDIK_LANJUTAN') {
+    const lanjutanDoc = resolveLatestArchiveDoc(safeDocs, ['SPRIN_SIDIK_LANJUTAN', 'SP_SIDIK_LANJUTAN'], false);
+    if (lanjutanDoc) {
+      const ljNo = getArchiveRowDocNumber(lanjutanDoc);
+      const ljDate = lanjutanDoc.formatted_date || lanjutanDoc.tgl_surat || '';
+      infoNoticeType = 'success';
+      infoNotice = `Rujukan SP.Sidik.Lanjutan terhubung otomatis: Nomor ${ljNo}${ljDate ? `, tanggal ${ljDate}` : ''}.`;
+    } else {
+      infoNoticeType = 'warning';
+      infoNotice = 'Surat Perintah Penyidikan Lanjutan belum ditemukan di arsip perkara ini. Sebaiknya terbitkan SP.Sidik.Lanjutan terlebih dahulu agar Nomor & Tanggal rujukan terisi otomatis.';
+    }
+  } else if (canonical === 'SPRIN_SIDIK_LANJUTAN') {
+    const hentiDoc = resolveLatestArchiveDoc(safeDocs, ['SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3', 'TAP_HENTI_SIDIK'], false);
+    if (hentiDoc) {
+      const hNo = getArchiveRowDocNumber(hentiDoc);
+      const hDate = hentiDoc.formatted_date || hentiDoc.tgl_surat || '';
+      infoNoticeType = 'success';
+      infoNotice = `Rujukan Penghentian Penyidikan terhubung otomatis: Nomor ${hNo}${hDate ? `, tanggal ${hDate}` : ''}.`;
+    }
+  } else if (canonical === 'SPRIN_KELUAR_HAN') {
+    const hanDoc = resolveLatestArchiveDoc(safeDocs, ['SPRIN_HAN_DAN_BA', 'SPRIN_HAN', 'SP_HAN'], false);
+    if (hanDoc) {
+      const hNo = getArchiveRowDocNumber(hanDoc);
+      const hDate = hanDoc.formatted_date || hanDoc.tgl_surat || '';
+      infoNoticeType = 'success';
+      infoNotice = `Rujukan Penahanan terhubung otomatis: Nomor ${hNo}${hDate ? `, tanggal ${hDate}` : ''} beserta seluruh riwayat perpanjangan penahanan.`;
+    }
   } else if (canonical === 'PENGANTAR_BP_KEMBALI_P19') {
     const tahap1Doc = resolveLatestArchiveDoc(safeDocs, ['PENGANTAR_BP_TAHAP1', 'PENGANTAR_TAHAP_1', 'PENGANTAR_TAHAP1'], false);
     if (tahap1Doc) {

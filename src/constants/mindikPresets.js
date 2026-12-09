@@ -6,6 +6,18 @@ import { toCanonicalMindikCode, normalizeCanonicalTemplateCode } from './mindikC
  */
 
 export const MINDIK_PRESETS = {
+  SPRIN_LIDIK: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Lidik/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "MASA_BERLAKU", label: "Masa Berlaku Surat", type: "date", default: "", required: true }
+  ],
+  SPGAS_LIDIK: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Gas.Lidik/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "MASA_BERLAKU", label: "Masa Berlaku Surat", type: "date", default: "", required: true }
+  ],
   SPRIN_SIDIK: [
     { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Sidik/..../I/RES.0.0/2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
@@ -43,13 +55,13 @@ export const MINDIK_PRESETS = {
     { tag: "MASA_BERLAKU", label: "Masa Berlaku Surat", type: "date", default: "", required: true }
   ],
   SPRIN_SIDIK_LANJUTAN: [
-    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Sidik.Lanjutan/.... .a/I/RES.0.0/2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Sidik.Lanjutan/.... .a/I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "MASA_BERLAKU", label: "Masa Berlaku Surat", type: "date", default: "", required: true }
   ],
   SPGAS_SIDIK_LANJUTAN: [
-    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Gas.Sidik.Lanjutan/.... .a/I/RES.0.0/2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Gas.Sidik.Lanjutan/.... .a/I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "MASA_BERLAKU", label: "Masa Berlaku Surat", type: "date", default: "", required: true }
@@ -182,7 +194,7 @@ export const MINDIK_PRESETS = {
     { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "S.Tap.Tsk/..../I/RES.0.0/2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Penetapan", type: "text", default: "Tirawuta", required: true },
-    { tag: "TGL_RESUME", label: "Tanggal Resume", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TANGGAL_RESUME", label: "Tanggal Resume", type: "date", default: "... Januari 2026", required: true },
     { tag: "TANGGAL_GELAR_PERKARA", label: "Tanggal Gelar Perkara", type: "date", default: "... Januari 2026", required: true }
   ],
   PEMBERITAHUAN_TAP_TSK: [
@@ -350,6 +362,13 @@ export const MINDIK_PRESETS = {
     { tag: "TEMPAT_SURAT", label: "Sprin - Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "TEMPAT_HAN", label: "Sprin - Tempat Penahanan", type: "text", default: "Rumah Tahanan Negara Polres Kolaka Timur", required: true }
   ],
+  SPRIN_KELUAR_HAN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Keluar.Han/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TEMPAT_KELUAR_HAN", label: "Tempat Pengeluaran Tahanan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TANGGAL_KELUAR_HAN_DATE", label: "Tanggal Pengeluaran Tahanan", type: "date", default: "", required: false }
+  ],
   SAMPUL_BERKAS_PERKARA: [
     { tag: "NOMOR_SURAT", label: "Nomor Berkas Perkara", type: "text", default: "BP/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Pembuatan", type: "date", default: "... Januari 2026", required: true },
@@ -396,6 +415,8 @@ export const MINDIK_PRESETS = {
  * Daftar Judul Otomatis untuk Setiap Kode Preset Mindik
  */
 export const MINDIK_PRESET_TITLES = {
+  SPRIN_LIDIK: "Surat Perintah Penyelidikan (SP.Lidik)",
+  SPGAS_LIDIK: "Surat Perintah Tugas Penyelidikan (SP.Gas.Lidik)",
   SPRIN_SIDIK: "Surat Perintah Penyidikan (Sprin.Sidik)",
   SPRIN_SIDIK_MORE_5: "Surat Perintah Penyidikan (Lebih dari 5 Penyidik)",
   SPGAS_SIDIK: "Surat Perintah Tugas Penyidikan (SP.Gas.Sidik)",
@@ -441,6 +462,7 @@ export const MINDIK_PRESET_TITLES = {
   SPRIN_PANJANG_HAN_30_KPN1_DAN_BA: "Surat Perintah Perpanjangan Penahanan 30 Hari KPN 1 & BA",
   MINTA_PANJANG_HAN_30_KPN2: "Permohonan Perpanjangan Penahanan 30 Hari KPN Ke-2",
   SPRIN_PANJANG_HAN_30_KPN2_DAN_BA: "Surat Perintah Perpanjangan Penahanan 30 Hari KPN 2 & BA",
+  SPRIN_KELUAR_HAN: "Surat Perintah Pengeluaran Tahanan & BA",
   SAMPUL_BERKAS_PERKARA: "Sampul Berkas Perkara (BP)",
   PENGANTAR_BP_TAHAP1: "Surat Pengantar Pengiriman Berkas Perkara (Tahap I)",
   TANDA_TERIMA_TAHAP1: "Tanda Terima Berkas Perkara Tahap I",
@@ -493,6 +515,7 @@ export function convertPresetToDynamicFields(presetItems, baseTimestamp = Date.n
 
 export const MINDIK_CATEGORY_TABS = [
   { id: 'ALL', label: 'Semua' },
+  { id: 'LIDIK', label: 'Penyelidikan' },
   { id: 'SP_SIDIK', label: 'SP Sidik' },
   { id: 'SPDP', label: 'SPDP' },
   { id: 'TERSANGKA', label: 'Tersangka' },
@@ -503,6 +526,10 @@ export const MINDIK_CATEGORY_TABS = [
 ];
 
 export const MINDIK_CODE_TO_CATEGORY = {
+  // LIDIK (2)
+  SPRIN_LIDIK: 'LIDIK',
+  SPGAS_LIDIK: 'LIDIK',
+
   // SP SIDIK (8)
   SPRIN_SIDIK: 'SP_SIDIK',
   SPRIN_SIDIK_MORE_5: 'SP_SIDIK',
@@ -559,6 +586,7 @@ export const MINDIK_CODE_TO_CATEGORY = {
   SPRIN_PANJANG_HAN_30_KPN1_DAN_BA: 'PENAHANAN',
   MINTA_PANJANG_HAN_30_KPN2: 'PENAHANAN',
   SPRIN_PANJANG_HAN_30_KPN2_DAN_BA: 'PENAHANAN',
+  SPRIN_KELUAR_HAN: 'PENAHANAN',
 
   // BERKAS PERKARA (6)
   SAMPUL_BERKAS_PERKARA: 'BERKAS_PERKARA',
