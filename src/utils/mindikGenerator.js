@@ -17,7 +17,6 @@ export {
   expandPangkatPolri,
   cleanEmptyInvestigatorSlotsInDocxXml,
   tightenKepadaToUntukSpacingInXml,
-  normalizeSignatureBlockInXml,
   formatPangkatLengkap,
   toPangkatLengkap,
   toPangkatSingkat,

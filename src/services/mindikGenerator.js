@@ -2343,7 +2343,7 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     extractLeadingPangkatFromLabel(activeCase.kasat_nama || directoryKasatCtx?.nama || '') ||
     'IPTU'
   ) || 'IPTU';
-  const atasanPangkat = expandPangkatPolri(atasanPangkatSingkat) || atasanPangkatSingkat;
+  const atasanPangkat = atasanPangkatSingkat;
   const atasanNrp = (
     activeCase.kasat_nrp ||
     activeCase.atasan_nrp ||
@@ -2354,7 +2354,7 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     '78120567'
   ).trim();
   const atasanJabatan = activeCase.kasat_jabatan || activeCase.atasan_jabatan || activeCase.references?.kasat_jabatan || 'Kasat Reskrim';
-  const kapolresPangkat = expandPangkatPolri(activeCase.kapolres_pangkat || '');
+  const kapolresPangkat = formatPangkatSingkat(activeCase.kapolres_pangkat || '') || (activeCase.kapolres_pangkat || '').trim();
 
   setBothCase('ATASAN_NAMA', atasanNama);
   setBothCase('ATASAN_PANGKAT', atasanPangkat);
@@ -2824,7 +2824,7 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     const pPangkatNrp = pPangkat && pNrp ? `${pPangkat} / ${pNrp}` : (pPangkat || pNrp || '');
     const pNoHp = pNama ? extractOfficerPhoneNumber({ ...fromArr, nama: pNama, nrp: pNrp }, personnelPoolCtx) : '';
 
-    const pPangkatLengkap = expandPangkatPolri(pPangkatRaw || pPangkat);
+    const pPangkatLengkap = pPangkat;
     setBothCase(`PENYIDIK_${i}_NAMA`, pNama);
     setBothCase(`PENYIDIK_${i}_PANGKAT`, pPangkat);
     setBothCase(`PENYIDIK_${i}_PANGKAT_SINGKAT`, pPangkat);
@@ -2859,42 +2859,40 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
   if (primaryPenyidik.nama) {
     const primaryJabPair = resolveJabatanPenyidikPair(primaryPenyidik.pangkat, primaryPenyidik.jabatan);
     const primaryPangkatSingkat = formatPangkatSingkat(primaryPenyidik.pangkat);
-    const primaryPangkatLengkap = expandPangkatPolri(primaryPenyidik.pangkat_lengkap || primaryPangkatSingkat);
-    const primaryPangkatNrpLengkap = primaryPangkatLengkap && primaryPenyidik.nrp
-      ? `${primaryPangkatLengkap} / ${primaryPenyidik.nrp}`
-      : (primaryPangkatLengkap || primaryPenyidik.nrp || '');
+    const primaryPangkatNrp = primaryPangkatSingkat && primaryPenyidik.nrp
+      ? `${primaryPangkatSingkat} / ${primaryPenyidik.nrp}`
+      : (primaryPangkatSingkat || primaryPenyidik.nrp || '');
     setBothCase('PENYIDIK_NAMA', primaryPenyidik.nama);
-    setBothCase('PENYIDIK_PANGKAT', primaryPangkatLengkap);
-    setBothCase('PENYIDIK_PANGKAT_LENGKAP', primaryPangkatLengkap);
+    setBothCase('PENYIDIK_PANGKAT', primaryPangkatSingkat);
+    setBothCase('PENYIDIK_PANGKAT_LENGKAP', primaryPangkatSingkat);
     setBothCase('PENYIDIK_PANGKAT_SINGKAT', primaryPangkatSingkat);
     setBothCase('PENYIDIK_NRP', primaryPenyidik.nrp);
     setBothCase('PENYIDIK_JABATAN', primaryJabPair.titleCase);
     setBothCase('PENYIDIK_JABATAN_UPPER', primaryJabPair.upperCase);
-    setBothCase('PENYIDIK_PANGKAT_NRP', primaryPangkatNrpLengkap);
-    setBothCase('YANG_MENERIMA_PERINTAH_PANGKAT', primaryPangkatLengkap);
-    setBothCase('YANG_MENERIMA_PERINTAH_PANGKAT_LENGKAP', primaryPangkatLengkap);
-    setBothCase('PENERIMA_PERINTAH_PANGKAT', primaryPangkatLengkap);
-    setBothCase('PENERIMA_PERINTAH_PANGKAT_LENGKAP', primaryPangkatLengkap);
-    setBothCase('KANIT_PANGKAT', primaryPangkatLengkap);
-    setBothCase('KANIT_PANGKAT_LENGKAP', primaryPangkatLengkap);
+    setBothCase('PENYIDIK_PANGKAT_NRP', primaryPangkatNrp);
+    setBothCase('YANG_MENERIMA_PERINTAH_PANGKAT', primaryPangkatSingkat);
+    setBothCase('YANG_MENERIMA_PERINTAH_PANGKAT_LENGKAP', primaryPangkatSingkat);
+    setBothCase('PENERIMA_PERINTAH_PANGKAT', primaryPangkatSingkat);
+    setBothCase('PENERIMA_PERINTAH_PANGKAT_LENGKAP', primaryPangkatSingkat);
+    setBothCase('KANIT_PANGKAT', primaryPangkatSingkat);
+    setBothCase('KANIT_PANGKAT_LENGKAP', primaryPangkatSingkat);
   }
   const penanganCtx = getPenyidikPenangan(activeCase) || primaryPenyidik;
   if (penanganCtx?.nama) {
     const matchedPenanganDir = findPersonnelRecordMatch(penanganCtx, personnelPoolCtx);
     const penPktRaw = penanganCtx.pangkat || matchedPenanganDir?.pangkat || '';
     const penPktSingkat = formatPangkatSingkat(penPktRaw);
-    const penPktLengkap = expandPangkatPolri(penPktRaw || penPktSingkat);
     const penNrp = (penanganCtx.nrp || matchedPenanganDir?.nrp || '').trim();
     const penJabPair = resolveJabatanPenyidikPair(penPktSingkat, penanganCtx.jabatan || matchedPenanganDir?.jabatan || 'Penyidik');
     const penNoHp = extractOfficerPhoneNumber(penanganCtx, personnelPoolCtx);
     setBothCase('PENYIDIK_PENANGAN_NAMA', penanganCtx.nama);
-    setBothCase('PENYIDIK_PENANGAN_PANGKAT', penPktLengkap);
-    setBothCase('PENYIDIK_PENANGAN_PANGKAT_LENGKAP', penPktLengkap);
+    setBothCase('PENYIDIK_PENANGAN_PANGKAT', penPktSingkat);
+    setBothCase('PENYIDIK_PENANGAN_PANGKAT_LENGKAP', penPktSingkat);
     setBothCase('PENYIDIK_PENANGAN_PANGKAT_SINGKAT', penPktSingkat);
     setBothCase('PENYIDIK_PENANGAN_NRP', penNrp);
     setBothCase('PENYIDIK_PENANGAN_JABATAN', penJabPair.titleCase);
     setBothCase('PENYIDIK_PENANGAN_JABATAN_UPPER', penJabPair.upperCase);
-    setBothCase('PENYIDIK_PENANGAN_PANGKAT_NRP', penPktLengkap && penNrp ? `${penPktLengkap} / ${penNrp}` : (penPktLengkap || penNrp));
+    setBothCase('PENYIDIK_PENANGAN_PANGKAT_NRP', penPktSingkat && penNrp ? `${penPktSingkat} / ${penNrp}` : (penPktSingkat || penNrp));
     if (penNoHp) {
       setBothCase('PENYIDIK_PENANGAN_NO_HP', penNoHp);
       setBothCase('NO_HP_PENYIDIK_PENANGAN', penNoHp);
@@ -4645,31 +4643,16 @@ export function resolveChainedDetentionDates({
 export const toPangkatSingkat = formatPangkatSingkat;
 
 /**
- * Menerjemahkan singkatan pangkat Polri menjadi nama pangkat lengkap resmi (huruf kapital).
- * Jika input sudah berbentuk pangkat lengkap, pertahankan apa adanya.
+ * Normalisasi pangkat Polri penandatangan menjadi singkatan standar resmi (AKP, IPDA, BRIPKA, dll.).
+ * Ekspansi pangkat panjang dinonaktifkan agar blok tanda tangan selalu memakai singkatan pangkat standar.
  */
 export const expandPangkatPolri = (pangkat) => {
   if (!pangkat) return '';
-  const rawTrimmed = String(pangkat).trim();
-  if (!rawTrimmed) return '';
-  const cleanKey = rawTrimmed.toUpperCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
-  if (!cleanKey) return '';
-
-  if (MAP_PANGKAT_LENGKAP[cleanKey]) {
-    return MAP_PANGKAT_LENGKAP[cleanKey];
-  }
-
-  for (const fullRank of Object.values(MAP_PANGKAT_LENGKAP)) {
-    if (cleanKey === fullRank) {
-      return fullRank;
-    }
-  }
-
-  return rawTrimmed;
+  return formatPangkatSingkat(pangkat) || String(pangkat).trim();
 };
 
-export const formatPangkatLengkap = expandPangkatPolri;
-export const toPangkatLengkap = expandPangkatPolri;
+export const formatPangkatLengkap = formatPangkatSingkat;
+export const toPangkatLengkap = formatPangkatSingkat;
 
   const PERWIRA_RANKS_SET = new Set([
     'IPDA',
@@ -5586,653 +5569,6 @@ export function tightenKepadaToUntukSpacingInXml(xmlInput) {
   return xml;
 }
 
-const SIG_EXCLUDED_CELL_RE = /(?:\bKEPADA\s*:|\bUNTUK\s*:|\bDASAR\s*:|\bMENIMBANG\s*:|\bPERTIMBANGAN\s*:|\{#?\s*(?:TERSANGKA|TERLAPOR|BARANG_BUKTI|PENYIDIK_[1-5]_)\b)/i;
-const SIG_RIGHT_CELL_RE = /(?:\bSELAKU\s+PENYIDIK\b|\bKASAT\s+RESKRIM\b|\bKEPALA\s+KEPOLISIAN\b|\{ATASAN_NAMA\}|\{ATASAN_PANGKAT|\{KASAT_NAMA\}|\{KASAT_PANGKAT)/i;
-const SIG_LEFT_CELL_RE = /(?:\bYANG\s+MENERIMA\s+PERINTAH\b|\bPENERIMA\s+PERINTAH\b|\bYANG\s+MENYERAHKAN\b|\bPENYIDIK\s+YANG\s+MEMERIKSA\b|\bYANG\s+MEMERIKSA\b|\{PENYIDIK_NAMA\}|\{YANG_MENERIMA_PERINTAH_NAMA\}|\{KANIT_NAMA\})/i;
-const SIG_HEADER_LABEL_RE = /^(?:Dikeluarkan\s+di\b|Pada\s+tanggal\b|a\.?\s*n\.?\b|KEPALA\s+KEPOLISIAN|KEPOLISIAN\s+RESOR|KAPOLRES\b|KASAT\s+RESKRIM\b|SELAKU\s+PENYIDIK\b|YANG\s+MENERIMA\b|PENERIMA\s+PERINTAH\b|YANG\s+MENYERAHKAN\b|YANG\s+MEMERIKSA\b|PENYIDIK\s+YANG\s+MEMERIKSA\b|MENGETAHUI\b|WAKA\s+POLRES|KANIT\b)/i;
-const SIG_RANK_NRP_RE = /(?:\bNRP\b|\{ATASAN_PANGKAT|\{ATASAN_NRP|\{KASAT_PANGKAT|\{PENYIDIK_PANGKAT|\{PENYIDIK_NRP|\{KANIT_PANGKAT|\{YANG_MENERIMA_PERINTAH_PANGKAT)/i;
-
-function updateSignatureSpacingAttrs(attrs = '', { clampBefore = false, clampAfter = false, forceLine240 = false } = {}) {
-  let out = String(attrs || '');
-  out = removeXmlAttr(out, 'w:beforeLines');
-  out = removeXmlAttr(out, 'w:afterLines');
-  out = removeXmlAttr(out, 'w:beforeAutospacing');
-  out = removeXmlAttr(out, 'w:afterAutospacing');
-
-  const beforeMatch = out.match(/\bw:before\s*=\s*["'](-?\d+)["']/i);
-  if (clampBefore || (beforeMatch && (Number(beforeMatch[1]) < 0 || Number(beforeMatch[1]) > 120))) {
-    out = setXmlAttr(out, 'w:before', '0');
-  }
-
-  const afterMatch = out.match(/\bw:after\s*=\s*["'](-?\d+)["']/i);
-  if (clampAfter || (afterMatch && (Number(afterMatch[1]) < 0 || Number(afterMatch[1]) > 120))) {
-    out = setXmlAttr(out, 'w:after', '0');
-  }
-
-  const lineMatch = out.match(/\bw:line\s*=\s*["'](-?\d+)["']/i);
-  const ruleMatch = out.match(/\bw:lineRule\s*=\s*["']([^"']+)["']/i);
-  const currRule = (ruleMatch ? ruleMatch[1] : '').toLowerCase();
-  const currLine = lineMatch ? Number(lineMatch[1]) : 0;
-
-  if (forceLine240 || !lineMatch || currRule !== 'auto' || currLine < 240 || currLine > 280) {
-    out = setXmlAttr(out, 'w:line', '240');
-  }
-  out = setXmlAttr(out, 'w:lineRule', 'auto');
-  return out;
-}
-
-function normalizeSignatureParagraphXml(pXml, { clampBefore = false, clampAfter = false, forceLine240 = false, stripUnderline = false } = {}) {
-  if (!pXml) return pXml;
-  const plainTrim = extractXmlPlainText(pXml).trim();
-  if (/^\{[#/^][^}]+\}$/.test(plainTrim)) return pXml;
-
-  let working = pXml.replace(/<w:framePr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:framePr>)/gi, '');
-  if (stripUnderline) {
-    working = working.replace(/<w:u\b[^>]*?(?:\/>|>[\s\S]*?<\/w:u>)/gi, '');
-  }
-
-  const scMatch = working.match(/^<w:p(\s+[^>]*)?\/>$/);
-  if (scMatch) {
-    const spacingTag = `<w:spacing${updateSignatureSpacingAttrs('', { clampBefore: true, clampAfter: true, forceLine240: true })}/>`;
-    return `<w:p${scMatch[1] || ''}><w:pPr>${spacingTag}</w:pPr></w:p>`;
-  }
-
-  const openMatch = working.match(/^<w:p(?:\s+[^>]*)?>/);
-  if (!openMatch) return working;
-  const openEnd = openMatch[0].length;
-  const closeIdx = working.lastIndexOf('</w:p>');
-  if (closeIdx === -1) return working;
-
-  const inner = working.slice(openEnd, closeIdx);
-  const pPrSelfMatch = inner.match(/^<w:pPr\s*\/>/);
-  if (pPrSelfMatch) {
-    const spacingTag = `<w:spacing${updateSignatureSpacingAttrs('', { clampBefore, clampAfter, forceLine240 })}/>`;
-    return `${openMatch[0]}<w:pPr>${spacingTag}</w:pPr>${inner.slice(pPrSelfMatch[0].length)}</w:p>`;
-  }
-
-  const pPrMatch = inner.match(/^<w:pPr(?:\s+[^>]*)?>([\s\S]*?)<\/w:pPr>/);
-  if (pPrMatch) {
-    let pPrInner = pPrMatch[1];
-    if (/<w:spacing\b([^>]*?)(?:\s*\/>|>\s*<\/w:spacing>)/i.test(pPrInner)) {
-      pPrInner = pPrInner.replace(
-        /<w:spacing\b([^>]*?)(?:\s*\/>|>\s*<\/w:spacing>)/i,
-        (_, a) => `<w:spacing${updateSignatureSpacingAttrs(a, { clampBefore, clampAfter, forceLine240 })}/>`
-      );
-    } else {
-      const spacingTag = `<w:spacing${updateSignatureSpacingAttrs('', { clampBefore, clampAfter, forceLine240 })}/>`;
-      pPrInner = insertSpacingIntoPPrInner(pPrInner, spacingTag);
-    }
-    const pPrOpen = pPrMatch[0].match(/^<w:pPr(?:\s+[^>]*)?>/)[0];
-    return `${openMatch[0]}${pPrOpen}${pPrInner}</w:pPr>${inner.slice(pPrMatch[0].length)}</w:p>`;
-  }
-
-  const spacingTag = `<w:spacing${updateSignatureSpacingAttrs('', { clampBefore, clampAfter, forceLine240 })}/>`;
-  return `${openMatch[0]}<w:pPr>${spacingTag}</w:pPr>${inner}</w:p>`;
-}
-
-function makeSignatureBlankParagraphXml(sampleXml = '') {
-  const jcMatch = sampleXml.match(/<w:jc\b[^>]*\/>/i);
-  const jcTag = jcMatch ? jcMatch[0] : '';
-  const rFontsMatch = sampleXml.match(/<w:rFonts\b[^>]*\/>/i);
-  const szMatch = sampleXml.match(/<w:sz\b[^>]*w:val=["'](\d+)["'][^>]*\/>/i);
-  const szCsMatch = sampleXml.match(/<w:szCs\b[^>]*w:val=["'](\d+)["'][^>]*\/>/i);
-  let rPrInner = '';
-  if (rFontsMatch) rPrInner += rFontsMatch[0];
-  if (szMatch) {
-    const clampedSz = Math.min(24, Math.max(18, Number(szMatch[1])));
-    rPrInner += `<w:sz w:val="${clampedSz}"/>`;
-  }
-  if (szCsMatch) {
-    const clampedSzCs = Math.min(24, Math.max(18, Number(szCsMatch[1])));
-    rPrInner += `<w:szCs w:val="${clampedSzCs}"/>`;
-  }
-  const rPrTag = rPrInner ? `<w:rPr>${rPrInner}</w:rPr>` : '';
-  return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>${jcTag}${rPrTag}</w:pPr></w:p>`;
-}
-
-function tokenizeTcChildren(tcXml) {
-  const openMatch = tcXml.match(/^<w:tc(?:\s+[^>]*)?>/);
-  if (!openMatch) return null;
-  const closeIdx = tcXml.lastIndexOf('</w:tc>');
-  if (closeIdx === -1) return null;
-
-  const tcOpen = openMatch[0];
-  const body = tcXml.slice(tcOpen.length, closeIdx);
-  let tcPr = '';
-  const tcPrMatch = body.match(/^(?:<w:tcPr\s*\/>|<w:tcPr(?:\s+[^>]*)?>[\s\S]*?<\/w:tcPr>)/);
-  if (tcPrMatch) tcPr = tcPrMatch[0];
-
-  const inner = body.slice(tcPr.length);
-  const allTbls = findTagBlocks(inner, 'w:tbl');
-  const topTbls = [];
-  let lastTblEnd = 0;
-  for (const t of allTbls) {
-    if (t.start >= lastTblEnd) {
-      topTbls.push(t);
-      lastTblEnd = t.end;
-    }
-  }
-
-  const allPs = findTagBlocks(inner, 'w:p');
-  const topPs = allPs.filter((p) => !topTbls.some((t) => p.start >= t.start && p.end <= t.end));
-
-  const children = [
-    ...topTbls.map((t) => ({ type: 'tbl', start: t.start, end: t.end, xml: t.xml })),
-    ...topPs.map((p) => ({ type: 'p', start: p.start, end: p.end, xml: p.xml }))
-  ].sort((a, b) => a.start - b.start);
-
-  const looseBookmarks = [];
-  const childRanges = children.map((c) => [c.start, c.end]);
-  let bmMatch;
-  const bmRe = /<w:bookmark(?:Start|End)\b[^>]*\/>/gi;
-  while ((bmMatch = bmRe.exec(inner)) !== null) {
-    const idx = bmMatch.index;
-    const insideChild = childRanges.some(([s, e]) => idx >= s && idx < e);
-    if (!insideChild) looseBookmarks.push(bmMatch[0]);
-  }
-
-  const isBottomAligned = /<w:vAlign\b[^>]*w:val=["']bottom["']/i.test(tcPr);
-  const tcWMatch = tcPr.match(/<w:tcW\b[^>]*w:w=["'](\d+)["'][^>]*w:type=["']dxa["']/i);
-  const cellWidthDxa = tcWMatch ? Number(tcWMatch[1]) : 0;
-
-  return {
-    tcOpen,
-    tcPr,
-    cellWidthDxa,
-    isBottomAligned,
-    children,
-    looseBookmarks: looseBookmarks.join('')
-  };
-}
-
-function clampTableCellMarginsXml(marInner = '') {
-  return marInner.replace(/<(w:(?:top|bottom))\b([^>]*?)\/>/gi, (full, tag, attrs) => {
-    const wMatch = attrs.match(/\bw:w\s*=\s*["'](-?\d+)["']/i);
-    if (!wMatch) return full;
-    const val = Number(wMatch[1]);
-    if (val >= 0 && val <= 60) return full;
-    const nextAttrs = setXmlAttr(attrs, 'w:w', '20');
-    return `<${tag}${nextAttrs}/>`;
-  });
-}
-
-function normalizeNestedSignatureTableXml(tblXml) {
-  let current = String(tblXml || '');
-
-  // Buka pembungkus nested-inside-nested redundant 1x1 jika ada
-  for (let pass = 0; pass < 2; pass++) {
-    const trs = findDirectTableElements(current, 'w:tr');
-    if (trs.length !== 1) break;
-    const tcs = findDirectTableElements(trs[0].xml, 'w:tc');
-    if (tcs.length !== 1) break;
-    const parsed = tokenizeTcChildren(tcs[0].xml);
-    if (!parsed) break;
-    const innerTbls = parsed.children.filter((c) => c.type === 'tbl');
-    const nonBlankPs = parsed.children.filter((c) => c.type === 'p' && !isBlankParagraphXml(c.xml));
-    if (innerTbls.length === 1 && nonBlankPs.length === 0) {
-      current = innerTbls[0].xml;
-    } else {
-      break;
-    }
-  }
-
-  // Bersihkan positioning mengambang (<w:tblpPr>, <w:tblOverlap>) pada <w:tblPr>
-  current = current.replace(/^<w:tbl(?:\s+[^>]*)?>(?:(?!<w:tr\b)[\s\S])*?<\/w:tblPr>/i, (headerSlice) => {
-    let out = headerSlice
-      .replace(/<w:tblpPr\b[^>]*?(?:\/>|>[\s\S]*?<\/w:tblpPr>)/gi, '')
-      .replace(/<w:tblOverlap\b[^>]*?(?:\/>|>[\s\S]*?<\/w:tblOverlap>)/gi, '')
-      .replace(/<w:tblCellSpacing\b[^>]*?(?:\/>|>[\s\S]*?<\/w:tblCellSpacing>)/gi, '');
-
-    out = out.replace(/<w:tblCellMar(?:\s+[^>]*)?>([\s\S]*?)<\/w:tblCellMar>/i, (_, mInner) =>
-      `<w:tblCellMar>${clampTableCellMarginsXml(mInner)}</w:tblCellMar>`
-    );
-
-    const fixedLayout = /<w:tblLayout\b[^>]*w:type=["']fixed["'][^>]*\/>/i.test(out);
-    const tblWMatch = out.match(/<w:tblW\b[^>]*w:w=["'](\d+)["'][^>]*w:type=["']dxa["'][^>]*\/>/i);
-    if (fixedLayout && tblWMatch && Number(tblWMatch[1]) < 2800) {
-      out = out.replace(/<w:tblLayout\b[^>]*\/>/i, '<w:tblLayout w:type="autofit"/>');
-      out = out.replace(/<w:tblW\b[^>]*\/>/i, '<w:tblW w:w="0" w:type="auto"/>');
-    }
-    return out;
-  });
-
-  // Hapus <w:trHeight> dan rapikan spacing semua paragraf di setiap sel nested table
-  const trs = findDirectTableElements(current, 'w:tr');
-  for (let r = trs.length - 1; r >= 0; r--) {
-    let trXml = stripTrHeight(trs[r].xml);
-    const tcs = findDirectTableElements(trXml, 'w:tc');
-    for (let c = tcs.length - 1; c >= 0; c--) {
-      const parsedTc = tokenizeTcChildren(tcs[c].xml);
-      if (!parsedTc) continue;
-      let tcPr = parsedTc.tcPr.replace(/<w:tcMar(?:\s+[^>]*)?>([\s\S]*?)<\/w:tcMar>/i, (_, mInner) =>
-        `<w:tcMar>${clampTableCellMarginsXml(mInner)}</w:tcMar>`
-      );
-
-      const nonBlankPs = parsedTc.children.filter((ch) => ch.type === 'p' && !isBlankParagraphXml(ch.xml));
-      let keptChildrenXml = '';
-      if (nonBlankPs.length > 0) {
-        keptChildrenXml = parsedTc.children
-          .filter((ch) => ch.type !== 'p' || !isBlankParagraphXml(ch.xml))
-          .map((ch) => ch.type === 'p'
-            ? normalizeSignatureParagraphXml(ch.xml, { clampBefore: true, clampAfter: true, forceLine240: true })
-            : ch.xml
-          )
-          .join('');
-      } else {
-        const sample = parsedTc.children.find((ch) => ch.type === 'p')?.xml || '';
-        keptChildrenXml = makeSignatureBlankParagraphXml(sample);
-      }
-
-      const rebuiltTc = `${parsedTc.tcOpen}${tcPr}${keptChildrenXml}${parsedTc.looseBookmarks}</w:tc>`;
-      trXml = trXml.slice(0, tcs[c].start) + rebuiltTc + trXml.slice(tcs[c].end);
-    }
-    current = current.slice(0, trs[r].start) + trXml + current.slice(trs[r].end);
-  }
-
-  return current;
-}
-
-function createTwoRowNestedSignatureTableXml(pNameXml, pRankNrpXml) {
-  const nameP = normalizeSignatureParagraphXml(pNameXml, {
-    clampBefore: true,
-    clampAfter: true,
-    forceLine240: true,
-    stripUnderline: true
-  });
-  const rankP = normalizeSignatureParagraphXml(pRankNrpXml, {
-    clampBefore: true,
-    clampAfter: true,
-    forceLine240: true
-  });
-
-  const ensureCenterJc = (pXml) => {
-    if (/<w:jc\b/i.test(pXml)) return pXml;
-    if (/<w:pPr(?:\s+[^>]*)?>[\s\S]*?<\/w:pPr>/i.test(pXml)) {
-      return pXml.replace(/<\/w:pPr>/i, '<w:jc w:val="center"/></w:pPr>');
-    }
-    return pXml.replace(/^(<w:p(?:\s+[^>]*)?>)/i, '$1<w:pPr><w:jc w:val="center"/></w:pPr>');
-  };
-
-  return (
-    `<w:tbl>` +
-    `<w:tblPr>` +
-    `<w:tblW w:w="0" w:type="auto"/>` +
-    `<w:jc w:val="center"/>` +
-    `<w:tblBorders>` +
-    `<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `</w:tblBorders>` +
-    `<w:tblCellMar>` +
-    `<w:top w:w="0" w:type="dxa"/><w:left w:w="40" w:type="dxa"/>` +
-    `<w:bottom w:w="20" w:type="dxa"/><w:right w:w="40" w:type="dxa"/>` +
-    `</w:tblCellMar>` +
-    `<w:tblLook w:val="04A0"/>` +
-    `</w:tblPr>` +
-    `<w:tblGrid><w:gridCol/></w:tblGrid>` +
-    `<w:tr><w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/><w:tcBorders>` +
-    `<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/>` +
-    `<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `</w:tcBorders></w:tcPr>${ensureCenterJc(nameP)}</w:tc></w:tr>` +
-    `<w:tr><w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/><w:tcBorders>` +
-    `<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>` +
-    `</w:tcBorders></w:tcPr>${ensureCenterJc(rankP)}</w:tc></w:tr>` +
-    `</w:tbl>`
-  );
-}
-
-function normalizeHeaderSequence(items = []) {
-  const normalized = [];
-  let consecutiveBlanks = 0;
-  let nonBlankCount = 0;
-
-  for (let i = 0; i < items.length; i++) {
-    const pXml = items[i].xml;
-    if (isBlankParagraphXml(pXml)) {
-      consecutiveBlanks++;
-      if (consecutiveBlanks === 1 && nonBlankCount > 0) {
-        normalized.push(makeSignatureBlankParagraphXml(pXml));
-      }
-    } else {
-      consecutiveBlanks = 0;
-      nonBlankCount++;
-      const isLast = i === items.length - 1;
-      normalized.push(
-        normalizeSignatureParagraphXml(pXml, {
-          clampBefore: i === 0,
-          clampAfter: isLast,
-          forceLine240: true
-        })
-      );
-    }
-  }
-  return { normalizedHeaderXml: normalized.join(''), headerLineCount: nonBlankCount };
-}
-
-function normalizeSignatureCellXml(tcXml, role, siblingRightInfo = null) {
-  const parsed = tokenizeTcChildren(tcXml);
-  if (!parsed) return { xml: tcXml, info: null };
-
-  const tcPlain = extractXmlPlainText(tcXml);
-  const hasTemplateLogicTags = /\{[#/^]/.test(tcPlain);
-  const cleanedTcPr = parsed.tcPr.replace(/<w:tcMar(?:\s+[^>]*)?>([\s\S]*?)<\/w:tcMar>/i, (_, mInner) =>
-    `<w:tcMar>${clampTableCellMarginsXml(mInner)}</w:tcMar>`
-  );
-
-  let workingChildren = [...parsed.children];
-  const existingTblIndices = workingChildren
-    .map((c, idx) => (c.type === 'tbl' ? idx : -1))
-    .filter((idx) => idx !== -1);
-
-  // Jika belum ada nested table sama sekali & bagian akhir adalah (Nama + Pangkat/NRP), bungkus jadi 1 nested table 2 baris
-  if (existingTblIndices.length === 0 && !hasTemplateLogicTags) {
-    const pOnly = workingChildren.filter((c) => c.type === 'p');
-    const nonBlankPs = pOnly.filter((c) => !isBlankParagraphXml(c.xml));
-
-    // Tangani pula paragraf tunggal yang menggabungkan Nama + <w:br/> + Pangkat NRP
-    if (nonBlankPs.length >= 2) {
-      const lastP = nonBlankPs[nonBlankPs.length - 1];
-      const lastText = extractXmlPlainText(lastP.xml).replace(/[\s\u00a0]+/g, ' ').trim();
-      if (SIG_RANK_NRP_RE.test(lastText) && /<w:br\b/i.test(lastP.xml)) {
-        const splitPieces = splitMixedSoftBreakParagraph(lastP.xml);
-        if (splitPieces.length >= 2) {
-          const idxInWork = workingChildren.indexOf(lastP);
-          workingChildren.splice(idxInWork, 1, ...splitPieces.map((sXml) => ({ type: 'p', xml: sXml })));
-        }
-      }
-    }
-
-    const updatedNonBlanks = workingChildren.filter((c) => c.type === 'p' && !isBlankParagraphXml(c.xml));
-    if (updatedNonBlanks.length >= 2) {
-      const pName = updatedNonBlanks[updatedNonBlanks.length - 2];
-      const pRankNrp = updatedNonBlanks[updatedNonBlanks.length - 1];
-      const nameText = extractXmlPlainText(pName.xml).replace(/[\s\u00a0]+/g, ' ').trim();
-      const rankText = extractXmlPlainText(pRankNrp.xml).replace(/[\s\u00a0]+/g, ' ').trim();
-      const isNameHeader = SIG_HEADER_LABEL_RE.test(nameText);
-
-      if (SIG_RANK_NRP_RE.test(rankText) && nameText && !isNameHeader) {
-        const nameChildIdx = workingChildren.indexOf(pName);
-        const rankChildIdx = workingChildren.indexOf(pRankNrp);
-        const nestedXml = createTwoRowNestedSignatureTableXml(pName.xml, pRankNrp.xml);
-        workingChildren = [
-          ...workingChildren.slice(0, nameChildIdx),
-          { type: 'tbl', xml: nestedXml },
-          ...workingChildren.slice(rankChildIdx + 1)
-        ];
-      }
-    }
-  }
-
-  // Normalisasi & cegah nested table ganda di dalam sel
-  const finalChildren = [];
-  const seenNormalizedTableTexts = new Set();
-  const hasAnyNonBlankText = workingChildren.some((c) => extractXmlPlainText(c.xml).replace(/[\s\u00a0]+/g, '').length > 0);
-
-  for (const ch of workingChildren) {
-    if (ch.type !== 'tbl') {
-      finalChildren.push(ch);
-      continue;
-    }
-    const cleanTbl = normalizeNestedSignatureTableXml(ch.xml);
-    const tblNormText = extractXmlPlainText(cleanTbl).replace(/[\s\u00a0]+/g, ' ').trim().toUpperCase();
-    if (!tblNormText && hasAnyNonBlankText) continue;
-    if (tblNormText && seenNormalizedTableTexts.has(tblNormText)) continue;
-    if (tblNormText) seenNormalizedTableTexts.add(tblNormText);
-    finalChildren.push({ type: 'tbl', xml: cleanTbl });
-  }
-
-  const primaryTblIdx = finalChildren.findIndex((c) => c.type === 'tbl');
-  if (primaryTblIdx !== -1) {
-    const beforeItems = finalChildren.slice(0, primaryTblIdx);
-    const nestedTblItem = finalChildren[primaryTblIdx];
-    const afterItems = finalChildren.slice(primaryTblIdx + 1);
-
-    let lastHeaderIdx = -1;
-    for (let i = beforeItems.length - 1; i >= 0; i--) {
-      if (beforeItems[i].type === 'p' && !isBlankParagraphXml(beforeItems[i].xml)) {
-        lastHeaderIdx = i;
-        break;
-      }
-    }
-
-    let beforeXml = '';
-    let headerLineCount = 0;
-    let blankLines = 0;
-
-    if (lastHeaderIdx === -1) {
-      // Layout 2 baris bawah: tanpa judul di sel ini -> hilangkan paragraf kosong berlebih sebelum nested table
-      beforeXml = '';
-    } else {
-      const headerPart = beforeItems.slice(0, lastHeaderIdx + 1);
-      const gapBlanks = beforeItems.slice(lastHeaderIdx + 1).filter((c) => c.type === 'p' && isBlankParagraphXml(c.xml));
-      const { normalizedHeaderXml, headerLineCount: hCount } = normalizeHeaderSequence(headerPart);
-      headerLineCount = hCount;
-
-      if (role === 'right') {
-        blankLines = (gapBlanks.length === 2 || gapBlanks.length === 3) ? gapBlanks.length : 3;
-      } else if (parsed.isBottomAligned) {
-        blankLines = (gapBlanks.length === 2 || gapBlanks.length === 3) ? gapBlanks.length : 3;
-      } else {
-        const rightTotal = siblingRightInfo ? (siblingRightInfo.headerLineCount + siblingRightInfo.blankLines) : 6;
-        const maxAllowed = Math.min(7, Math.max(3, rightTotal - headerLineCount));
-        if (gapBlanks.length >= 2 && gapBlanks.length <= maxAllowed) {
-          blankLines = gapBlanks.length;
-        } else if (gapBlanks.length > maxAllowed) {
-          blankLines = maxAllowed;
-        } else {
-          blankLines = Math.min(4, maxAllowed);
-        }
-      }
-
-      const sampleBlank = gapBlanks[0]?.xml || headerPart[headerPart.length - 1]?.xml || '';
-      const blanksXml = Array.from({ length: blankLines }, () => makeSignatureBlankParagraphXml(sampleBlank)).join('');
-      beforeXml = `${normalizedHeaderXml}${blanksXml}`;
-    }
-
-    // Bersihkan paragraf kosong berlebih setelah nested table; selalu pertahankan minimal 1 <w:p> penutup valid OOXML
-    let afterXml = '';
-    const lastAfterNonBlankIdx = (() => {
-      for (let i = afterItems.length - 1; i >= 0; i--) {
-        if (afterItems[i].type !== 'p' || !isBlankParagraphXml(afterItems[i].xml)) return i;
-      }
-      return -1;
-    })();
-
-    if (lastAfterNonBlankIdx === -1) {
-      afterXml = makeSignatureBlankParagraphXml('');
-    } else {
-      afterXml = afterItems
-        .slice(0, lastAfterNonBlankIdx + 1)
-        .map((c) => (c.type === 'p' && !isBlankParagraphXml(c.xml))
-          ? normalizeSignatureParagraphXml(c.xml, { forceLine240: true })
-          : (c.type === 'p' ? makeSignatureBlankParagraphXml(c.xml) : c.xml)
-        )
-        .join('');
-      if (afterItems[lastAfterNonBlankIdx].type === 'tbl') {
-        afterXml += makeSignatureBlankParagraphXml('');
-      }
-    }
-
-    const rebuiltXml = `${parsed.tcOpen}${cleanedTcPr}${beforeXml}${nestedTblItem.xml}${afterXml}${parsed.looseBookmarks}</w:tc>`;
-    return { xml: rebuiltXml, info: { headerLineCount, blankLines } };
-  }
-
-  // Fallback jika sel hanya berisi header tanpa nama/NRP (misal baris atas pada Layout 2): rapikan spacing paragraf & batasi baris kosong
-  let outParas = [];
-  let trailingBlanks = 0;
-  let hasContent = false;
-  for (let i = 0; i < finalChildren.length; i++) {
-    const ch = finalChildren[i];
-    if (ch.type !== 'p') {
-      outParas.push(ch.xml);
-      trailingBlanks = 0;
-      hasContent = true;
-      continue;
-    }
-    if (isBlankParagraphXml(ch.xml)) {
-      trailingBlanks++;
-      if (hasContent && trailingBlanks <= 3) {
-        outParas.push(makeSignatureBlankParagraphXml(ch.xml));
-      }
-    } else {
-      trailingBlanks = 0;
-      hasContent = true;
-      outParas.push(normalizeSignatureParagraphXml(ch.xml, { forceLine240: true }));
-    }
-  }
-  if (outParas.length === 0) outParas.push(makeSignatureBlankParagraphXml(''));
-
-  const rebuiltXml = `${parsed.tcOpen}${cleanedTcPr}${outParas.join('')}${parsed.looseBookmarks}</w:tc>`;
-  return { xml: rebuiltXml, info: null };
-}
-
-/**
- * Merapikan tata letak kolom tanda tangan ("Yang Menerima Perintah" & "a.n. KEPALA KEPOLISIAN ... KASAT RESKRIM / Selaku Penyidik")
- * beserta nested table 2 baris di dalamnya agar tidak bertumpuk, menjaga ruang tanda tangan basah 2-3 baris standar,
- * menyetel lineRule="auto", serta mencegah pembuatan nested table ganda.
- */
-export function normalizeSignatureBlockInXml(xmlInput) {
-  let xml = String(xmlInput || '');
-  if (!xml) return xml;
-
-  const allTables = findTagBlocks(xml, 'w:tbl');
-  const outerTables = [];
-  let prevOuterEnd = 0;
-  for (const t of allTables) {
-    if (t.start >= prevOuterEnd) {
-      outerTables.push(t);
-      prevOuterEnd = t.end;
-    }
-  }
-
-  for (let tIdx = outerTables.length - 1; tIdx >= 0; tIdx--) {
-    const outerTbl = outerTables[tIdx];
-    const outerPlain = extractXmlPlainText(outerTbl.xml);
-    if (!SIG_RIGHT_CELL_RE.test(outerPlain) && !SIG_LEFT_CELL_RE.test(outerPlain)) continue;
-
-    let tblXml = outerTbl.xml;
-    const directTrs = findDirectTableElements(tblXml, 'w:tr');
-    if (directTrs.length === 0) continue;
-
-    // Identifikasi baris header Layout 2 (jika judul & nested table terpisah beda baris)
-    const rowMetadata = directTrs.map((tr) => {
-      const cells = findDirectTableElements(tr.xml, 'w:tc');
-      const roleCells = cells.map((c) => {
-        const plain = extractXmlPlainText(c.xml);
-        if (SIG_EXCLUDED_CELL_RE.test(plain)) return 'excluded';
-        if (SIG_RIGHT_CELL_RE.test(plain)) return 'right';
-        if (SIG_LEFT_CELL_RE.test(plain)) return 'left';
-        const hasNestedOrSigner = findDirectTableElements(c.xml, 'w:tbl').length > 0 || SIG_RANK_NRP_RE.test(plain);
-        return hasNestedOrSigner ? 'signer' : 'other';
-      });
-      const isBlankRow = cells.every((c) => findTagBlocks(c.xml, 'w:p').every((p) => isBlankParagraphXml(p.xml))) &&
-        findDirectTableElements(tr.xml, 'w:tbl').length === 0;
-      return { tr, cells, roleCells, isBlankRow };
-    });
-
-    const isSplitRowHeader = (idx) => {
-      const m = rowMetadata[idx];
-      return m.roleCells.some((r) => r === 'right' || r === 'left') &&
-        !SIG_RANK_NRP_RE.test(extractXmlPlainText(m.tr.xml)) &&
-        findDirectTableElements(m.tr.xml, 'w:tbl').length === 0;
-    };
-
-    const removeTrIndices = new Set();
-    const keepAsSigSpacerIndices = new Set();
-    for (let r = 0; r < rowMetadata.length; r++) {
-      if (!isSplitRowHeader(r)) continue;
-      let k = r + 1;
-      while (k < rowMetadata.length && rowMetadata[k].isBlankRow) k++;
-      if (k < rowMetadata.length && (
-        rowMetadata[k].roleCells.some((rc) => rc === 'signer' || rc === 'right' || rc === 'left')
-      )) {
-        const blankIndices = [];
-        for (let b = r + 1; b < k; b++) blankIndices.push(b);
-        if (blankIndices.length > 0) {
-          keepAsSigSpacerIndices.add(blankIndices[0]);
-          for (let b = 1; b < blankIndices.length; b++) removeTrIndices.add(blankIndices[b]);
-        }
-      }
-    }
-
-    let nextTblXml = tblXml;
-    for (let r = directTrs.length - 1; r >= 0; r--) {
-      if (removeTrIndices.has(r)) {
-        nextTblXml = nextTblXml.slice(0, directTrs[r].start) + nextTblXml.slice(directTrs[r].end);
-        continue;
-      }
-
-      if (keepAsSigSpacerIndices.has(r)) {
-        let spacerTr = stripTrHeight(directTrs[r].xml);
-        const sCells = findDirectTableElements(spacerTr, 'w:tc');
-        for (let c = sCells.length - 1; c >= 0; c--) {
-          const parsed = tokenizeTcChildren(sCells[c].xml);
-          if (!parsed) continue;
-          const blanks = Array.from({ length: 3 }, () => makeSignatureBlankParagraphXml(''));
-          const rebuilt = `${parsed.tcOpen}${parsed.tcPr}${blanks.join('')}${parsed.looseBookmarks}</w:tc>`;
-          spacerTr = spacerTr.slice(0, sCells[c].start) + rebuilt + spacerTr.slice(sCells[c].end);
-        }
-        nextTblXml = nextTblXml.slice(0, directTrs[r].start) + spacerTr + nextTblXml.slice(directTrs[r].end);
-        continue;
-      }
-
-      const meta = rowMetadata[r];
-      const hasSigCellInRow = meta.roleCells.some((rc) => rc === 'right' || rc === 'left' || rc === 'signer');
-      if (!hasSigCellInRow) continue;
-
-      let trXml = stripTrHeight(directTrs[r].xml);
-      const tcs = findDirectTableElements(trXml, 'w:tc');
-      let siblingRightInfo = null;
-
-      // Proses sel kanan terlebih dulu agar sel kiri dapat menyelaraskan ruang tanda tangan vertikal
-      const updatedCells = new Array(tcs.length);
-      for (let c = tcs.length - 1; c >= 0; c--) {
-        const rc = meta.roleCells[c];
-        if (rc === 'right') {
-          const res = normalizeSignatureCellXml(tcs[c].xml, 'right', null);
-          updatedCells[c] = res.xml;
-          if (res.info) siblingRightInfo = res.info;
-        }
-      }
-      for (let c = tcs.length - 1; c >= 0; c--) {
-        if (updatedCells[c] !== undefined) continue;
-        const rc = meta.roleCells[c];
-        if (rc === 'left' || rc === 'signer') {
-          const res = normalizeSignatureCellXml(tcs[c].xml, 'left', siblingRightInfo);
-          updatedCells[c] = res.xml;
-        } else if (rc === 'other' && !extractXmlPlainText(tcs[c].xml).replace(/[\s\u00a0]+/g, '')) {
-          const parsedEmpty = tokenizeTcChildren(tcs[c].xml);
-          const hasEmptyNestedTbl = parsedEmpty && parsedEmpty.children.some((ch) => ch.type === 'tbl');
-          updatedCells[c] = parsedEmpty && !hasEmptyNestedTbl
-            ? `${parsedEmpty.tcOpen}${parsedEmpty.tcPr}${makeSignatureBlankParagraphXml('')}${parsedEmpty.looseBookmarks}</w:tc>`
-            : tcs[c].xml;
-        } else {
-          updatedCells[c] = tcs[c].xml;
-        }
-      }
-
-      for (let c = tcs.length - 1; c >= 0; c--) {
-        trXml = trXml.slice(0, tcs[c].start) + updatedCells[c] + trXml.slice(tcs[c].end);
-      }
-      nextTblXml = nextTblXml.slice(0, directTrs[r].start) + trXml + nextTblXml.slice(directTrs[r].end);
-    }
-
-    if (nextTblXml !== outerTbl.xml) {
-      xml = xml.slice(0, outerTbl.start) + nextTblXml + xml.slice(outerTbl.end);
-    }
-  }
-
-  return xml;
-}
-
 /**
  * Menghapus otomatis baris/paragraf/baris tabel slot PENYIDIK_1 s.d. PENYIDIK_5 yang NAMA-nya kosong
  * sebelum Docxtemplater merender dokumen, termasuk sisa kata "NRP", nomor urut kosong, & jabatan pasangannya,
@@ -6267,8 +5603,7 @@ export function cleanEmptyInvestigatorSlotsInDocxXml(zip, dataMap = {}) {
   const processXmlString = (xmlInput, isMainDoc = false) => {
     let xml = String(xmlInput || '');
     if (emptySlots.size === 0 || !/PENYIDIK_[1-5]_/i.test(xml)) {
-      if (!isMainDoc) return xml;
-      return normalizeSignatureBlockInXml(tightenKepadaToUntukSpacingInXml(xml));
+      return isMainDoc ? tightenKepadaToUntukSpacingInXml(xml) : xml;
     }
 
     // 1. Hapus baris tabel (<w:tr>) daun yang khusus menampung slot kosong PENYIDIK_n
@@ -6390,9 +5725,7 @@ export function cleanEmptyInvestigatorSlotsInDocxXml(zip, dataMap = {}) {
       }
     }
 
-    return isMainDoc
-      ? normalizeSignatureBlockInXml(tightenKepadaToUntukSpacingInXml(xml))
-      : xml;
+    return isMainDoc ? tightenKepadaToUntukSpacingInXml(xml) : xml;
   };
 
   Object.keys(zip.files).forEach((fileName) => {
@@ -7616,7 +6949,7 @@ function normalizeDocxXml(zip) {
     'IPTU'
   );
   const atasanPangkatSingkat = (toPangkatSingkat(atasanPangkatRaw) || atasanPangkatRaw || 'IPTU').trim();
-  const atasanPangkat = expandPangkatPolri(atasanPangkatRaw || atasanPangkatSingkat) || atasanPangkatSingkat;
+  const atasanPangkat = atasanPangkatSingkat;
   const atasanNrp = pickNonEmpty(
     !isPlaceholderVal(cleanInput.ATASAN_NRP) ? cleanInput.ATASAN_NRP : '',
     !isPlaceholderVal(cleanInput.atasan_nrp) ? cleanInput.atasan_nrp : '',
@@ -7639,14 +6972,14 @@ function normalizeDocxXml(zip) {
   );
   const penyidikPangkatRaw = cleanInput.PENYIDIK_PANGKAT || cleanInput.penyidik_pangkat || activeCase?.penyidik_1_pangkat || activeCase?.penyidik_pangkat || matchedPenyidikDir?.pangkat || '';
   const penyidikPangkatSingkat = (toPangkatSingkat(penyidikPangkatRaw) || penyidikPangkatRaw).trim();
-  const penyidikPangkat = expandPangkatPolri(penyidikPangkatRaw || penyidikPangkatSingkat) || penyidikPangkatSingkat;
+  const penyidikPangkat = penyidikPangkatSingkat;
   const penyidikNrp = cleanInput.PENYIDIK_NRP || cleanInput.penyidik_nrp || activeCase?.penyidik_1_nrp || activeCase?.penyidik_nrp || matchedPenyidikDir?.nrp || '';
   const penyidikJabatanFallback = cleanInput.PENYIDIK_JABATAN || cleanInput.penyidik_jabatan || activeCase?.penyidik_1_jabatan || activeCase?.penyidik_jabatan || matchedPenyidikDir?.jabatan || '';
   const penyidikJabatanPair = resolveJabatanPenyidikPair(penyidikPangkatSingkat || penyidikPangkatRaw, penyidikJabatanFallback);
   const penyidikJabatan = penyidikJabatanPair.titleCase;
   const penyidikJabatanUpper = penyidikJabatanPair.upperCase;
 
-  // Penyidik Penangan Perkara (Bukti Penyerahan Surat - Pangkat Lengkap pada Penandatangan, Jabatan Berbasis Pangkat, & Auto-Fill No. HP)
+  // Penyidik Penangan Perkara (Bukti Penyerahan Surat - Pangkat Singkat Standar, Jabatan Berbasis Pangkat, & Auto-Fill No. HP)
   const penanganCase = getPenyidikPenangan(activeCase);
   const penanganNama = cleanInput.PENYIDIK_PENANGAN_NAMA || cleanInput.penyidik_penangan_nama || penanganCase?.nama || activeCase?.penyidik_1_nama || penyidikNama || '';
   const matchedPenanganDir = findPersonnelRecordMatch(
@@ -7659,8 +6992,7 @@ function normalizeDocxXml(zip) {
   );
   const penanganPangkatRaw = cleanInput.PENYIDIK_PENANGAN_PANGKAT || cleanInput.penyidik_penangan_pangkat || penanganCase?.pangkat || matchedPenanganDir?.pangkat || activeCase?.penyidik_1_pangkat || penyidikPangkatRaw || penyidikPangkatSingkat || '';
   const penanganPangkatSingkat = (toPangkatSingkat(penanganPangkatRaw) || penanganPangkatRaw).trim();
-  const penanganPangkat = expandPangkatPolri(penanganPangkatRaw || penanganPktSingkatFallback(penanganPangkatSingkat)) || penanganPangkatSingkat;
-  function penanganPktSingkatFallback(s) { return s; }
+  const penanganPangkat = penanganPangkatSingkat;
   const penanganNrp = cleanInput.PENYIDIK_PENANGAN_NRP || cleanInput.penyidik_penangan_nrp || penanganCase?.nrp || matchedPenanganDir?.nrp || activeCase?.penyidik_1_nrp || penyidikNrp || '';
   const penanganJabatanFallback = cleanInput.PENYIDIK_PENANGAN_JABATAN || cleanInput.penyidik_penangan_jabatan || penanganCase?.jabatan || matchedPenanganDir?.jabatan || activeCase?.penyidik_1_jabatan || penyidikJabatanFallback || 'Penyidik';
   const penanganJabatanPair = resolveJabatanPenyidikPair(penanganPangkatSingkat || penanganPangkatRaw, penanganJabatanFallback);
@@ -8256,7 +7588,7 @@ function normalizeDocxXml(zip) {
     KANIT_NRP: penyidikNrp,
     KANIT_JABATAN: penyidikJabatan,
     KANIT_PANGKAT_NRP: penyidikPangkatNrp,
-    PENYIDIK_1_PANGKAT_LENGKAP: expandPangkatPolri(penyidik1PangkatRaw || penyidik1PangkatSingkat),
+    PENYIDIK_1_PANGKAT_LENGKAP: penyidik1PangkatSingkat,
 
     // Penyidik Penangan Perkara (Bukti Penyerahan Surat - Pangkat Lengkap pada Penandatangan, Jabatan Berbasis Pangkat, & No. HP)
     PENYIDIK_PENANGAN_NAMA: penanganNama,
@@ -8853,49 +8185,47 @@ function normalizeDocxXml(zip) {
 
   const atasanPangkatRawFinal = cleanInput.ATASAN_PANGKAT || cleanInput.atasan_pangkat || activeCase?.atasan_pangkat || activeCase?.kasat_pangkat || atasanPangkat || finalPayload.ATASAN_PANGKAT || 'IPTU';
   const atasanPangkatSingkatFinal = (formatPangkatSingkat(atasanPangkatRawFinal) || atasanPangkatRawFinal).trim();
-  const atasanPangkatLengkap = expandPangkatPolri(atasanPangkatRawFinal) || atasanPangkatSingkatFinal || '';
-  finalPayload.ATASAN_PANGKAT = atasanPangkatLengkap;
-  finalPayload.atasan_pangkat = atasanPangkatLengkap;
+  finalPayload.ATASAN_PANGKAT = atasanPangkatSingkatFinal;
+  finalPayload.atasan_pangkat = atasanPangkatSingkatFinal;
   finalPayload.ATASAN_PANGKAT_SINGKAT = atasanPangkatSingkatFinal;
   finalPayload.atasan_pangkat_singkat = atasanPangkatSingkatFinal;
 
   const kasatPangkatRawFinal = cleanInput.KASAT_PANGKAT || cleanInput.kasat_pangkat || activeCase?.kasat_pangkat || atasanPangkat || finalPayload.KASAT_PANGKAT || finalPayload.ATASAN_PANGKAT || 'IPTU';
-  const kasatPangkatLengkapFinal = expandPangkatPolri(kasatPangkatRawFinal) || atasanPangkatLengkap;
-  finalPayload.KASAT_PANGKAT = kasatPangkatLengkapFinal;
-  finalPayload.kasat_pangkat = kasatPangkatLengkapFinal;
+  const kasatPangkatSingkatFinal = (formatPangkatSingkat(kasatPangkatRawFinal) || kasatPangkatRawFinal).trim() || atasanPangkatSingkatFinal;
+  finalPayload.KASAT_PANGKAT = kasatPangkatSingkatFinal;
+  finalPayload.kasat_pangkat = kasatPangkatSingkatFinal;
 
-  finalPayload.PEMBERI_PERINTAH_PANGKAT = atasanPangkatLengkap;
-  finalPayload.pemberi_perintah_pangkat = atasanPangkatLengkap;
-  finalPayload.ATASAN_PANGKAT_LENGKAP = atasanPangkatLengkap;
-  finalPayload.atasan_pangkat_lengkap = atasanPangkatLengkap;
-  finalPayload.KASAT_PANGKAT_LENGKAP = kasatPangkatLengkapFinal;
-  finalPayload.kasat_pangkat_lengkap = kasatPangkatLengkapFinal;
-  finalPayload.PEMBERI_PERINTAH_PANGKAT_LENGKAP = atasanPangkatLengkap;
-  finalPayload.pemberi_perintah_pangkat_lengkap = atasanPangkatLengkap;
+  finalPayload.PEMBERI_PERINTAH_PANGKAT = atasanPangkatSingkatFinal;
+  finalPayload.pemberi_perintah_pangkat = atasanPangkatSingkatFinal;
+  finalPayload.ATASAN_PANGKAT_LENGKAP = atasanPangkatSingkatFinal;
+  finalPayload.atasan_pangkat_lengkap = atasanPangkatSingkatFinal;
+  finalPayload.KASAT_PANGKAT_LENGKAP = kasatPangkatSingkatFinal;
+  finalPayload.kasat_pangkat_lengkap = kasatPangkatSingkatFinal;
+  finalPayload.PEMBERI_PERINTAH_PANGKAT_LENGKAP = atasanPangkatSingkatFinal;
+  finalPayload.pemberi_perintah_pangkat_lengkap = atasanPangkatSingkatFinal;
 
   if (finalPayload.KAPOLRES_PANGKAT || finalPayload.kapolres_pangkat || activeCase?.kapolres_pangkat) {
     const kapolresRaw = finalPayload.KAPOLRES_PANGKAT || finalPayload.kapolres_pangkat || activeCase?.kapolres_pangkat || '';
-    const kapolresLengkap = expandPangkatPolri(kapolresRaw) || kapolresRaw.trim();
-    finalPayload.KAPOLRES_PANGKAT = kapolresLengkap;
-    finalPayload.kapolres_pangkat = kapolresLengkap;
-    finalPayload.KAPOLRES_PANGKAT_LENGKAP = kapolresLengkap;
-    finalPayload.kapolres_pangkat_lengkap = kapolresLengkap;
-    finalPayload.MENGETAHUI_PANGKAT = kapolresLengkap;
-    finalPayload.mengetahui_pangkat = kapolresLengkap;
-    finalPayload.MENGETAHUI_PANGKAT_LENGKAP = kapolresLengkap;
-    finalPayload.mengetahui_pangkat_lengkap = kapolresLengkap;
+    const kapolresSingkat = (formatPangkatSingkat(kapolresRaw) || kapolresRaw).trim();
+    finalPayload.KAPOLRES_PANGKAT = kapolresSingkat;
+    finalPayload.kapolres_pangkat = kapolresSingkat;
+    finalPayload.KAPOLRES_PANGKAT_LENGKAP = kapolresSingkat;
+    finalPayload.kapolres_pangkat_lengkap = kapolresSingkat;
+    finalPayload.MENGETAHUI_PANGKAT = kapolresSingkat;
+    finalPayload.mengetahui_pangkat = kapolresSingkat;
+    finalPayload.MENGETAHUI_PANGKAT_LENGKAP = kapolresSingkat;
+    finalPayload.mengetahui_pangkat_lengkap = kapolresSingkat;
   }
 
   for (let i = 1; i <= 5; i++) {
     const rawPi = finalPayload[`PENYIDIK_${i}_PANGKAT`] || finalPayload[`penyidik_${i}_pangkat`] || activeCase?.[`penyidik_${i}_pangkat`] || '';
     const pktPi = (formatPangkatSingkat(rawPi) || rawPi).trim();
-    const pktLengkapPi = expandPangkatPolri(rawPi || pktPi);
     finalPayload[`PENYIDIK_${i}_PANGKAT`] = pktPi;
     finalPayload[`penyidik_${i}_pangkat`] = pktPi;
     finalPayload[`PENYIDIK_${i}_PANGKAT_SINGKAT`] = pktPi;
     finalPayload[`penyidik_${i}_pangkat_singkat`] = pktPi;
-    finalPayload[`PENYIDIK_${i}_PANGKAT_LENGKAP`] = pktLengkapPi;
-    finalPayload[`penyidik_${i}_pangkat_lengkap`] = pktLengkapPi;
+    finalPayload[`PENYIDIK_${i}_PANGKAT_LENGKAP`] = pktPi;
+    finalPayload[`penyidik_${i}_pangkat_lengkap`] = pktPi;
     const nrpPi = finalPayload[`PENYIDIK_${i}_NRP`] || finalPayload[`penyidik_${i}_nrp`] || activeCase?.[`penyidik_${i}_nrp`] || '';
     const pktNrpPi = pktPi && nrpPi ? `${pktPi} / ${nrpPi}` : (pktPi || nrpPi || '');
     finalPayload[`PENYIDIK_${i}_PANGKAT_NRP`] = pktNrpPi;
@@ -8908,7 +8238,7 @@ function normalizeDocxXml(zip) {
     }
   }
 
-  // 2. Penyidik Penangan Perkara (Pangkat Lengkap pada Penandatangan, Jabatan Berbasis Pangkat, & Nomor HP untuk Bukti Penyerahan Surat)
+  // 2. Penyidik Penangan Perkara (Pangkat Singkat Standar, Jabatan Berbasis Pangkat, & Nomor HP untuk Bukti Penyerahan Surat)
   const penanganFinal = getPenyidikPenangan(activeCase) || activeCase?.penyidik_1 || {
     nama: finalPayload.PENYIDIK_1_NAMA || finalPayload.PENYIDIK_NAMA || '',
     pangkat: finalPayload.PENYIDIK_1_PANGKAT || finalPayload.PENYIDIK_PANGKAT || '',
@@ -8929,11 +8259,10 @@ function normalizeDocxXml(zip) {
   );
   const penanganPangkatRawFinal = finalPayload.PENYIDIK_PENANGAN_PANGKAT || penanganFinal?.pangkat || matchedPenanganDirFinal?.pangkat || '';
   const penanganPangkatSingkatFinal = (toPangkatSingkat(penanganPangkatRawFinal) || penanganPangkatRawFinal).trim();
-  const penanganPangkatLengkapFinal = expandPangkatPolri(penanganPangkatRawFinal || penanganPangkatSingkatFinal) || penanganPangkatSingkatFinal;
-  finalPayload.PENYIDIK_PENANGAN_PANGKAT = penanganPangkatLengkapFinal;
-  finalPayload.penyidik_penangan_pangkat = penanganPangkatLengkapFinal;
-  finalPayload.PENYIDIK_PENANGAN_PANGKAT_LENGKAP = penanganPangkatLengkapFinal;
-  finalPayload.penyidik_penangan_pangkat_lengkap = penanganPangkatLengkapFinal;
+  finalPayload.PENYIDIK_PENANGAN_PANGKAT = penanganPangkatSingkatFinal;
+  finalPayload.penyidik_penangan_pangkat = penanganPangkatSingkatFinal;
+  finalPayload.PENYIDIK_PENANGAN_PANGKAT_LENGKAP = penanganPangkatSingkatFinal;
+  finalPayload.penyidik_penangan_pangkat_lengkap = penanganPangkatSingkatFinal;
   finalPayload.PENYIDIK_PENANGAN_PANGKAT_SINGKAT = penanganPangkatSingkatFinal;
   finalPayload.penyidik_penangan_pangkat_singkat = penanganPangkatSingkatFinal;
 
@@ -8971,12 +8300,11 @@ function normalizeDocxXml(zip) {
     finalPayload.PENYIDIK_PENANGAN_PANGKAT_NRP = finalPenanganPktNrp;
     finalPayload.penyidik_penangan_pangkat_nrp = finalPenanganPktNrp;
 
-  // 3. Pangkat & Jabatan Penandatangan Sisi Kiri: Yang Menerima Perintah / Pemeriksa / Penangkap / Penahan Utama
+  // 3. Pangkat & Jabatan Penandatangan Sisi Kiri: Yang Menerima Perintah / Pemeriksa / Penangkap / Penahan Utama (Pangkat Singkat Standar)
   const penyidikPangkatRawFinal = cleanInput.PENYIDIK_PANGKAT || cleanInput.penyidik_pangkat || activeCase?.penyidik_pangkat || activeCase?.penyidik_1_pangkat || finalPayload.PENYIDIK_PANGKAT || '';
   const penyidikPangkatSingkatFinal = (toPangkatSingkat(penyidikPangkatRawFinal) || penyidikPangkatRawFinal).trim();
-  const penyidikPangkatLengkapFinal = expandPangkatPolri(penyidikPangkatRawFinal || penyidikPangkatSingkatFinal) || penyidikPangkatSingkatFinal;
-  finalPayload.PENYIDIK_PANGKAT = penyidikPangkatLengkapFinal;
-  finalPayload.penyidik_pangkat = penyidikPangkatLengkapFinal;
+  finalPayload.PENYIDIK_PANGKAT = penyidikPangkatSingkatFinal;
+  finalPayload.penyidik_pangkat = penyidikPangkatSingkatFinal;
   finalPayload.PENYIDIK_PANGKAT_SINGKAT = penyidikPangkatSingkatFinal;
   finalPayload.penyidik_pangkat_singkat = penyidikPangkatSingkatFinal;
 
@@ -9036,8 +8364,8 @@ function normalizeDocxXml(zip) {
 
   finalPayload.PENYIDIK_PANGKAT_LENGKAP = finalPayload.PENYIDIK_PANGKAT;
   finalPayload.penyidik_pangkat_lengkap = finalPayload.PENYIDIK_PANGKAT;
-  finalPayload.PENYIDIK_1_PANGKAT_LENGKAP = expandPangkatPolri(penyidik1PangkatRawFinal || finalPayload.PENYIDIK_1_PANGKAT);
-  finalPayload.penyidik_1_pangkat_lengkap = finalPayload.PENYIDIK_1_PANGKAT_LENGKAP;
+  finalPayload.PENYIDIK_1_PANGKAT_LENGKAP = finalPayload.PENYIDIK_1_PANGKAT;
+  finalPayload.penyidik_1_pangkat_lengkap = finalPayload.PENYIDIK_1_PANGKAT;
 
     // Format Pangkat / NRP untuk Penandatangan Tanda Tangan Bawah
     const finalPenyidikPktNrp = finalPayload.PENYIDIK_PANGKAT && (finalPayload.PENYIDIK_NRP || activeCase?.penyidik_1_nrp)
@@ -9078,7 +8406,6 @@ function normalizeDocxXml(zip) {
       .filter(p => p && p.nama && String(p.nama).trim() !== '-')
       .map((p, idx) => {
         const pSingkat = toPangkatSingkat(p.pangkat_singkat || p.pangkat || '');
-        const pLengkap = expandPangkatPolri(p.pangkat_lengkap || p.pangkat || pSingkat);
         const jabPair = resolveJabatanPenyidikPair(pSingkat, p.jabatan || 'Penyidik Pembantu');
         const noHpOfficer = extractOfficerPhoneNumber(p, combinedPersonnelPool);
         return {
@@ -9086,7 +8413,7 @@ function normalizeDocxXml(zip) {
           no: idx + 1,
           pangkat: pSingkat, // WAJIB Pangkat Singkat untuk perulangan tabel tugas ("Kepada : 1..5")
           pangkat_singkat: pSingkat,
-          pangkat_lengkap: pLengkap,
+          pangkat_lengkap: pSingkat,
           jabatan: jabPair.upperCase,
           JABATAN: jabPair.upperCase,
           jabatan_title: jabPair.titleCase,
@@ -10845,15 +10172,13 @@ function normalizeDocxXml(zip) {
 
     doc.render(dataMap);
 
-    // 4b. Rapatkan jarak akhir daftar penyidik ("Kepada :") ke "Untuk :" & rapikan blok TTD Kasat Reskrim pasca-render
+    // 4b. Rapatkan jarak akhir daftar penyidik ("Kepada :") ke "Untuk :" pasca-render (termasuk loop {#PENYIDIK})
     try {
       const renderedZip = doc.getZip();
       const docXmlFile = renderedZip?.file('word/document.xml');
       if (docXmlFile) {
         const renderedDocXml = docXmlFile.asText();
-        const tightenedDocXml = normalizeSignatureBlockInXml(
-          tightenKepadaToUntukSpacingInXml(renderedDocXml)
-        );
+        const tightenedDocXml = tightenKepadaToUntukSpacingInXml(renderedDocXml);
         if (tightenedDocXml !== renderedDocXml) {
           renderedZip.file('word/document.xml', tightenedDocXml);
         }
