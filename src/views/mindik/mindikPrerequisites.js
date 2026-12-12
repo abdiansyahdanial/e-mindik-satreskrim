@@ -162,12 +162,42 @@ export function checkPrerequisite(targetCode, caseItem, activeCaseDocs = [], tar
       infoNotice = 'Surat Perintah Penyidikan Lanjutan belum ditemukan di arsip perkara ini. Sebaiknya terbitkan SP.Sidik.Lanjutan terlebih dahulu agar Nomor & Tanggal rujukan terisi otomatis.';
     }
   } else if (canonical === 'SPRIN_SIDIK_LANJUTAN') {
-    const hentiDoc = resolveLatestArchiveDoc(safeDocs, ['SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3', 'TAP_HENTI_SIDIK'], false);
+    const hentiDoc = resolveLatestArchiveDoc(safeDocs, [
+      'SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3',
+      'SPRIN_PENGHENTIAN_PENYIDIKAN', '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
+      'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU', '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+      'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF', '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+      'TAP_HENTI_SIDIK', 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN', '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+      'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU', '29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+      'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ', '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+      'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN', '27_SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN'
+    ], false);
     if (hentiDoc) {
       const hNo = getArchiveRowDocNumber(hentiDoc);
       const hDate = hentiDoc.formatted_date || hentiDoc.tgl_surat || '';
       infoNoticeType = 'success';
       infoNotice = `Rujukan Penghentian Penyidikan terhubung otomatis: Nomor ${hNo}${hDate ? `, tanggal ${hDate}` : ''}.`;
+    }
+  } else if (
+    canonical === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN' ||
+    canonical === 'SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU' ||
+    canonical === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+    canonical === 'SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU' ||
+    canonical === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ'
+  ) {
+    const spHentiDoc = resolveLatestArchiveDoc(safeDocs, [
+      'SPRIN_PENGHENTIAN_PENYIDIKAN', '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
+      'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU', '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+      'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF', '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+      'SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3'
+    ], false);
+    if (spHentiDoc) {
+      const sNo = getArchiveRowDocNumber(spHentiDoc);
+      const sDate = spHentiDoc.formatted_date || spHentiDoc.tgl_surat || '';
+      infoNoticeType = 'success';
+      infoNotice = `Rujukan Surat Perintah Penghentian Penyidikan terhubung otomatis: Nomor ${sNo}${sDate ? `, tanggal ${sDate}` : ''}.`;
+    } else if (missingRecommended.length > 0) {
+      infoNotice = rule.recommendedNote || `Opsional: ${missingRecommended.map(m => m.label).join(', ')} belum diterbitkan.`;
     }
   } else if (canonical === 'SPRIN_KELUAR_HAN') {
     const hanDoc = resolveLatestArchiveDoc(safeDocs, ['SPRIN_HAN_DAN_BA', 'SPRIN_HAN', 'SP_HAN'], false);

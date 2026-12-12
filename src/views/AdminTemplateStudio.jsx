@@ -184,6 +184,15 @@ export default function AdminTemplateStudio({
       if (autoTitle && (!title.trim() || title === 'Surat Perintah Penyidikan')) {
         setTitle(autoTitle);
       }
+      if (cleanCode.startsWith('SURAT_PEMBERITAHUAN_') || cleanCode.startsWith('SURAT_PERMINTAAN_') || cleanCode.startsWith('SURAT_PERMOHONAN_') || cleanCode.startsWith('SURAT_PENGAMBILAN_') || cleanCode.startsWith('SPGL_') || cleanCode.startsWith('SPDP_') || cleanCode.startsWith('MINTA_') || cleanCode.startsWith('PENGANTAR_') || cleanCode.startsWith('IZIN_')) {
+        setCategory('SURAT');
+      } else if (cleanCode.startsWith('SPRIN_') || cleanCode.startsWith('SPGAS_')) {
+        setCategory('SURAT PERINTAH');
+      } else if (cleanCode.startsWith('BA_') || cleanCode.startsWith('BERITA_ACARA_') || cleanCode.startsWith('HAK_')) {
+        setCategory('BERITA ACARA');
+      } else if (cleanCode.startsWith('TAP_') || cleanCode.startsWith('SURAT_KETETAPAN_')) {
+        setCategory('PENETAPAN');
+      }
 
       setStatusNotice({
         type: 'info',
@@ -200,6 +209,15 @@ export default function AdminTemplateStudio({
       setCode(cleanCode);
       const autoTitle = getPresetTitle(cleanCode) || cleanCode;
       setTitle(autoTitle);
+      if (cleanCode.startsWith('SURAT_PEMBERITAHUAN_') || cleanCode.startsWith('SURAT_PERMINTAAN_') || cleanCode.startsWith('SURAT_PERMOHONAN_') || cleanCode.startsWith('SURAT_PENGAMBILAN_') || cleanCode.startsWith('SPGL_') || cleanCode.startsWith('SPDP_') || cleanCode.startsWith('MINTA_') || cleanCode.startsWith('PENGANTAR_') || cleanCode.startsWith('IZIN_')) {
+        setCategory('SURAT');
+      } else if (cleanCode.startsWith('SPRIN_') || cleanCode.startsWith('SPGAS_')) {
+        setCategory('SURAT PERINTAH');
+      } else if (cleanCode.startsWith('BA_') || cleanCode.startsWith('BERITA_ACARA_') || cleanCode.startsWith('HAK_')) {
+        setCategory('BERITA ACARA');
+      } else if (cleanCode.startsWith('TAP_') || cleanCode.startsWith('SURAT_KETETAPAN_')) {
+        setCategory('PENETAPAN');
+      }
       const converted = convertPresetToDynamicFields(presetItems);
       setDynamicFields(converted);
 
@@ -721,9 +739,9 @@ export default function AdminTemplateStudio({
                   defaultValue=""
                   className="form-select"
                   style={{ fontSize: '11px', padding: '4px 8px', maxWidth: '200px', borderColor: 'rgba(255, 53, 45, 0.4)' }}
-                  title="Pilih salah satu dari 53 Master Preset Mindik Resmi Satreskrim"
+                  title={`Pilih salah satu dari ${Object.keys(MINDIK_PRESETS).length} Master Preset Mindik Resmi Satreskrim`}
                 >
-                  <option value="" disabled>⚡ Master Preset Mindik (53 Dokumen)...</option>
+                  <option value="" disabled>⚡ Master Preset Mindik ({Object.keys(MINDIK_PRESETS).length} Dokumen)...</option>
                   {Object.keys(MINDIK_PRESETS).map((pKey) => (
                     <option key={pKey} value={pKey}>
                       {pKey} - {MINDIK_PRESET_TITLES[pKey] || pKey}

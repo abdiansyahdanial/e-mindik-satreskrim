@@ -49,7 +49,8 @@ Dokumen ringkasan arsitektur resmi untuk sistem otomasi administrasi penyidikan 
 | `src/components/OfficialDocPreview.jsx` | Komponen visualizer kop surat dinas resmi POLRI dan layout pratinjau dokumen mindik standar kepolisian. |
 | `src/services/mindikGenerator.js` | Core business logic otomasi: konversi format tanggal/waktu Indonesia, fungsi terbilang angka/tahun, ekstraksi rujukan surat, dan inject variabel DOCX. |
 | `src/services/emailService.js` | Layanan pengiriman notifikasi email non-blocking (asynchronous background) saat registrasi dan aktivasi akun. |
-| `src/constants/mindikPresets.js` | Definisi preset tag variabel dokumen kepolisian (Sprin Gas, Sprin Sidik, SPDP, Sp.Kap, Sp.Han, SP-Tap TSK, dsb). |
+| `src/constants/mindikPresets.js` | Definisi preset tag variabel dokumen kepolisian (Lidik, Sprin Sidik, SPDP, Sita/Geledah, Penahanan/Pembantaran, Penghentian/SP3 & RJ, Berkas Perkara), tab kategori, dan judul resmi dokumen. |
+| `src/constants/mindikChainRegistry.js` | Single Source of Truth kanonikalisasi kode template (`toCanonicalMindikCode`), pemetaan alias S-code/A-code, dan aturan prasyarat berjenjang KUHAP (`CHAIN_RULES`). |
 | `src/utils/templateHelper.js` | Helper klasifikasi dokumen induk perkara (*parent case*) vs dokumen perorangan tersangka (*individual suspect*). |
 
 ---
@@ -137,3 +138,37 @@ Sesuai [[.agentrules]]:
 3. **Konteks Arsitektur**: Jadikan berkas `PROJECT_CONTEXT.md` ini sebagai rujukan utama sebelum melakukan perubahan arsitektur.
 4. **Efisiensi Token**: Hindari menulis ulang file penuh jika hanya merubah sebagian baris; lakukan perbaikan langsung ke sasaran fungsi/komponen.
 5. **Format Catatan**: Dokumentasi baru disimpan dalam folder `docs/` menggunakan format Markdown dan tautan Obsidian `[[wikilinks]]`.
+
+---
+
+## 6. Kategori Dokumen Mindik & Ekspansi Tag Otomasi (Tahap 1–5: 43 Dokumen & 163 Tag Baru)
+
+### A. Kategori Tab Generator Mindik (`MINDIK_CATEGORY_TABS`)
+- `LIDIK` (Penyelidikan)
+- `SP_SIDIK` (SP Sidik & Penyidikan Lanjutan)
+- `SPDP` (SPDP Dinamis Tersangka / Terlapor / Anonim / Korporasi / P-20)
+- `TERSANGKA` (Penetapan, Pemberitahuan & Panggilan Tersangka)
+- `SITA_GELEDAH` (Penyitaan & Penggeledahan `01`–`05`)
+- `SAKSI_KORBAN` (Panggilan Saksi, Hak & Visum)
+- `PENAHANAN` (Penangkapan, Pelepasan, Penahanan, Perpanjangan, Penangguhan/Pengalihan `06`–`13`, Pembantaran/Rawat Inap/Lanjutan/Kabur `14`–`22`, Pengeluaran Tahanan)
+- `PENGHENTIAN` (Penghentian / SP3 & Keadilan Restoratif `23`–`34`)
+- `BERKAS_PERKARA` (Sampul, Pengantar Tahap I, Tanda Terima, P-19, Tahap II)
+
+### B. Rincian 43 Dokumen Baru & 163 Tag Terdaftar (`mindikGenerator.js`)
+1. **Tahap 1 — Tugas Tangkap, Pelepasan, Pemberitahuan Keluarga & Sinkronisasi Penahanan (9 Dokumen, 30 Tag Awal):**
+   - Dokumen: `10.1_SPRIN_TUGAS_PENANGKAPAN` (`S-6.2`), `10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA` (`S-6.12`/`S-6.13`), `10.3_SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA` (`S-6.14`), `10.4_SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA` (`S-6.8`), `13.1_SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA` (`S-7.5`), `14.0_SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA` (`S-7.4`), `14.1a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA` (`S-8.4`), `14.3a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA` (`S-8.8`), `14.5a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA` (`S-8.12`).
+   - Tag utama (`TAHAP_1_TAG_KEYS`, 30): Rujukan `NO_SPRIN_KAP`/`TGL_SPRIN_KAP`/`NO_SPRIN_LEPAS_KAP`/`TGL_SPRIN_LEPAS_KAP` (4), waktu BA pelepasan `*_LEPAS_KAP` (6), biodata 2 Saksi BA `*_SAKSI_1..2` (12), waktu & tempat BA Perpanjangan PU `*_HAN_PU` & `TEMPAT_HAN_PU` (7), dan `TEMPAT_AKHIR_HAN` (1), ditenagai helper `buildWaktuBATags`, `terbilangRupiah`, dan `getDokumenRef`.
+2. **Tahap 2 — Kelompok Penggeledahan (5 Dokumen, 24 Tag):**
+   - Dokumen: `01_SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN` (`S-6.6`/`S-6.7`), `02_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK` (`S-15`/`S-15.2`), `03_SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN` (`S-15.3`), `04_SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN` (`S-15.5`), `05_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN` (`S-15.7`/`S-15.2`).
+   - Tag utama (`PENGGELEDAHAN_TAG_KEYS`, 24): Waktu BA Geledah `*_GELEDAH` (6), `LOKASI_GELEDAH` & `URAIAN_HASIL_GELEDAH` (2), rujukan `NO_SPRIN_GELEDAH`/`TGL_SPRIN_GELEDAH`/`TGL_BA_GELEDAH`/`NO_SURAT_IZIN_GELEDAH`/`TGL_SURAT_IZIN_GELEDAH`/`NO_TAP_IZIN_GELEDAH`/`TGL_TAP_IZIN_GELEDAH` (7), identitas penghuni `*_PENGHUNI_GELEDAH` (7), dan `JABATAN_SAKSI_1..2` (2).
+3. **Tahap 3 — Penangguhan & Pengalihan Jenis Penahanan (8 Dokumen, 52 Tag):**
+   - Dokumen: `06_SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN` (`S-9`), `07_SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN` (`S-9.1`), `08_SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN` (`S-9.2`/`S-9.3`), `09_SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA` (`S-9.4`), `10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN` (`S-9.5`/`S-9.6`), `11_SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA` (`S-9.7`), `12_SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN` (`S-10`/`S-10.1`), `13_SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA` (`S-10.2`).
+   - Tag utama (`PENANGGUHAN_ALIH_TAG_KEYS`, 52): Jaminan/tanggungan nominal & terbilang rupiah (4), identitas penjamin (9), rujukan penangguhan/pencabutan & wajib lapor (9), waktu BA `TANGGUH_HAN` (6) & `CABUT_TANGGUH` (6), sisa masa tahanan `SISA_HARI_HAN`/`TGL_MULAI_HAN_LANJUTAN`/`TGL_AKHIR_HAN_LANJUTAN` (3), pengalihan jenis tahanan (9), dan waktu BA `ALIH_HAN` (6).
+4. **Tahap 4 — Rawat Inap RS, Pembantaran, Penahanan Lanjutan & Melarikan Diri (9 Dokumen, 49 Tag):**
+   - Dokumen: `14_SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS` (`S-12`), `15_SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN` (`S-12.1`/`S-12.2`), `16_SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA` (`S-12.3`), `17_SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP` (`S-12.4`), `18_SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN` (`S-12.5`/`S-12.6`), `19_SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA` (`S-12.7`), `20_SPRIN_DAN_BA_PENAHANAN_LANJUTAN` (`S-13`/`S-13.1`), `21_SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA` (`S-13.2`), `22_BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI` (`S-7.1`).
+   - Tag utama (`PEMBANTARAN_LANJUTAN_TAG_KEYS`, 49): Data medis & rawat inap RS (12), rujukan/uraian pembantaran & keluar tahanan (8), waktu BA `BANTAR_HAN` (6), waktu BA `CABUT_BANTAR` (6), penahanan lanjutan (4 + 3 tag shared Tahap 3), waktu BA `HAN_LANJUTAN` (6), dan waktu + kronologis tersangka melarikan diri `*_KABUR`/`KRONOLOGIS_MELARIKAN_DIRI` (7).
+5. **Tahap 5 — Penghentian Penyidikan (SP3) & Keadilan Restoratif / RJ (12 Dokumen, 8 Tag Baru):**
+   - Penghentian Umum & Pencabutan (`23`–`27`): `23_SPRIN_PENGHENTIAN_PENYIDIKAN` (`S-1.5`), `24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN` (`S-1.6`), `25_SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU` (`S-1.7`), `26_SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN` (`S-1.8`), `27_SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN` (`S-1.9`).
+   - Penghentian Gelar Perkara Bersama PU — Pasal 62 ayat (2) & (3) KUHAP 2025 (`28`–`30`): `28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU` (`S-1.5`), `29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU` (`S-1.6`), `30_SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU` (`S-1.7`).
+   - Penghentian Keadilan Restoratif / RJ — Perpol No. 8 Tahun 2021 (`31`–`34`): `31_SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF` (`A.15`), `32_SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ` (`A.15.1`), `33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF` (`A.16`), `34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ` (`A.16.1`).
+   - Tag utama (`PENGHENTIAN_RJ_TAG_KEYS`, 8): `ALASAN_PENGHENTIAN_SIDIK` (10 alasan Pasal 24 KUHAP 2025 + manual), `TGL_GELAR_BERSAMA_PU` (fallback `TANGGAL_GELAR_PERKARA`), `NO_TAP_HENTI_LIDIK`, `TGL_TAP_HENTI_LIDIK`, serta 4 identitas pelapor S.Tap RJ (`JENIS_KELAMIN_PELAPOR`, `TTL_PELAPOR`, `PEKERJAAN_PELAPOR`, `ALAMAT_PELAPOR`), lengkap dengan sinkronisasi `NO_SP_HENTI_SIDIK`, `TGL_SP_HENTI_SIDIK`, `NO_TAP_HENTI_SIDIK`, `TGL_TAP_HENTI_SIDIK`, `NO_TAP_CABUT_HENTI_SIDIK`, `TGL_TAP_CABUT_HENTI_SIDIK`, `NO_PUTUSAN_PRAPID`, dan `TGL_PUTUSAN_PRAPID`.

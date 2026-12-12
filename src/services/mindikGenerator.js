@@ -1671,6 +1671,13 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
     const pn2StartFormatted = pn2StartIso ? formatTanggalIndonesia(pn2StartIso) : (s.tgl_mulai_jang_han_pn2 || '');
     const pn2EndFormatted = pn2EndIso ? formatTanggalIndonesia(pn2EndIso) : (s.tgl_akhir_han_pn2 || '');
 
+    const kapFallback = kap.docNo ? kap : getDokumenRef(archivedDocs, ['SPRIN_KAP_DAN_BA', 'SPRIN_KAP', 'SP_KAP'], s);
+    const lepasKap = getDokumenRef(archivedDocs, ['SPRIN_LEPAS_KAP_DAN_BA', '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA', 'SPRIN_LEPAS_KAP'], s);
+    const resolvedKapNo = kapFallback.docNo || s.no_sprin_kap || '';
+    const resolvedKapTgl = kapFallback.formattedDate || (s.tgl_sprin_kap ? formatTanggalIndonesia(s.tgl_sprin_kap) : '');
+    const resolvedLepasKapNo = lepasKap.docNo || s.no_sprin_lepas_kap || '';
+    const resolvedLepasKapTgl = lepasKap.formattedDate || (s.tgl_sprin_lepas_kap ? formatTanggalIndonesia(s.tgl_sprin_lepas_kap) : '');
+
     const resolvedPuNo = pu.docNo || s.no_perpanjangan_pu || s.no_sprin_han_kn || s.no_panjang_han_kn || '';
     const resolvedPuTgl = pu.formattedDocDate || (s.tgl_perpanjangan_pu ? formatTanggalIndonesia(s.tgl_perpanjangan_pu) : '') || (s.tgl_sprin_han_kn ? formatTanggalIndonesia(s.tgl_sprin_han_kn) : '');
     const resolvedPn1No = pn1.docNo || s.no_perpanjangan_pn_1 || s.no_sprin_han_pn_1 || s.no_tap_han_pn_1 || '';
@@ -1720,8 +1727,14 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
       no_sp_tap_tsk: tap.docNo || s.no_sp_tap_tsk || s.nomor_sp_tap || '',
       tanggal_sp_tap: tap.formattedDocDate || (s.tanggal_sp_tap ? formatTanggalIndonesia(s.tanggal_sp_tap) : ''),
       tgl_sp_tap_tsk: tap.formattedDocDate || (s.tgl_sp_tap_tsk ? formatTanggalIndonesia(s.tgl_sp_tap_tsk) : ''),
-      no_sprin_kap: kap.docNo || s.no_sprin_kap || '',
-      tgl_sprin_kap: kap.formattedDocDate || (s.tgl_sprin_kap ? formatTanggalIndonesia(s.tgl_sprin_kap) : ''),
+      no_sprin_kap: resolvedKapNo,
+      NO_SPRIN_KAP: resolvedKapNo,
+      tgl_sprin_kap: resolvedKapTgl,
+      TGL_SPRIN_KAP: resolvedKapTgl,
+      no_sprin_lepas_kap: resolvedLepasKapNo,
+      NO_SPRIN_LEPAS_KAP: resolvedLepasKapNo,
+      tgl_sprin_lepas_kap: resolvedLepasKapTgl,
+      TGL_SPRIN_LEPAS_KAP: resolvedLepasKapTgl,
       no_sprin_han: han.docNo || s.no_sprin_han || '',
       tgl_sprin_han: hanStartFormatted,
       mulai_ditahan: s.mulai_ditahan || hanStartFormatted || '',
@@ -1756,7 +1769,11 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
       tap_han_pn_1: resolvedTapHanPn1,
       tap_han_pn_2: resolvedTapHanPn2,
       tempat_penahanan: resolvedTempatHan,
-      tempat_han: resolvedTempatHan
+      tempat_han: resolvedTempatHan,
+      tempat_han_pu: resolvedTempatHan,
+      TEMPAT_HAN_PU: resolvedTempatHan,
+      tempat_akhir_han: resolvedTempatHan,
+      TEMPAT_AKHIR_HAN: resolvedTempatHan
     };
     return buildEnrichedSuspectLoopEntry(withDocs, idx);
   });
@@ -1814,6 +1831,10 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
  * setelah arsip surat tersebut diterbitkan untuk tersangka yang bersangkutan.
  */
 export const INDIVIDUAL_SUSPECT_TEMPLATES = new Set([
+  'SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN',
+  '01_SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN',
+  'S-6.6',
+  'S-6.7',
   'TAP_TSK',
   'SP_TAP_TSK',
   'PEMBERITAHUAN_TAP_TSK',
@@ -1825,28 +1846,2078 @@ export const INDIVIDUAL_SUSPECT_TEMPLATES = new Set([
   'SPRIN_KAP',
   'SPRIN_KAP_DAN_BA',
   'SPGAS_KAP',
+  '10.1_SPRIN_TUGAS_PENANGKAPAN',
+  'SPRIN_TUGAS_PENANGKAPAN',
+  'S-6.2',
   'SPRIN_BAWA_LEWAT_KAP',
   'BA_HAK_TSK',
   'SPRIN_LEPAS_KAP_DAN_BA',
+  '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA',
+  'SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA',
+  'S-6.12',
+  'S-6.13',
+  'SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA',
+  '10.3_SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA',
+  'S-6.14',
+  'SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA',
+  '10.4_SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA',
+  'S-6.8',
+  'SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA',
+  '13.1_SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA',
+  'S-7.5',
   'SPRIN_HAN',
   'SPRIN_HAN_DAN_BA',
+  'SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA',
+  '14.0_SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA',
+  'S-7.4',
   'PERPANJANGAN_HAN',
   'PERPANJANGAN_HAN_PU',
   'MINTA_PANJANG_HAN_40_KN',
   'SPRIN_PANJANG_HAN_40_KN_DAN_BA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA',
+  '14.1a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA',
+  'S-8.4',
   'PERPANJANGAN_HAN_PN_1',
   'PERPANJANGAN_PN_1',
   'MINTA_PANJANG_HAN_30_KPN1',
   'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA',
+  '14.3a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA',
+  'S-8.8',
   'PERPANJANGAN_HAN_PN_2',
   'PERPANJANGAN_PN_2',
   'MINTA_PANJANG_HAN_30_KPN2',
   'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA',
+  '14.5a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA',
+  'S-8.12',
   'SPRIN_KELUAR_HAN',
   'SP_KELUAR_HAN',
   'SPRIN_KELUAR_HAN_DAN_BA',
-  'BA_KELUAR_HAN'
+  'BA_KELUAR_HAN',
+  'SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN',
+  '06_SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN',
+  'S-9',
+  'SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN',
+  '07_SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN',
+  'S-9.1',
+  'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+  '08_SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+  'S-9.2',
+  'S-9.3',
+  'SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA',
+  '09_SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA',
+  'S-9.4',
+  'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+  '10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+  'S-9.5',
+  'S-9.6',
+  'SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA',
+  '11_SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA',
+  'S-9.7',
+  'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+  '12_SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+  'S-10',
+  'S-10.1',
+  'SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA',
+  '13_SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA',
+  'S-10.2',
+  'SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS',
+  '14_SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS',
+  'S-12',
+  'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+  '15_SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+  'S-12.1',
+  'S-12.2',
+  'SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA',
+  '16_SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA',
+  'S-12.3',
+  'SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP',
+  '17_SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP',
+  'S-12.4',
+  'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+  '18_SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+  'S-12.5',
+  'S-12.6',
+  'SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA',
+  '19_SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA',
+  'S-12.7',
+  'SPRIN_DAN_BA_PENAHANAN_LANJUTAN',
+  '20_SPRIN_DAN_BA_PENAHANAN_LANJUTAN',
+  'S-13',
+  'S-13.1',
+  'SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA',
+  '21_SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA',
+  'S-13.2',
+  'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI',
+  '22_BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI',
+  'S-7.1'
 ]);
+
+export const FAMILY_NOTIFICATION_TEMPLATES = new Set([
+  'SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA'
+]);
+
+export function isFamilyNotificationTemplate(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+  return FAMILY_NOTIFICATION_TEMPLATES.has(canon) || FAMILY_NOTIFICATION_TEMPLATES.has(rawUpper);
+}
+
+/**
+ * Konfigurasi dokumen kelompok Penggeledahan (01 s.d. 05) untuk payload & panel UI kondisional.
+ */
+export function getPenggeledahanConfig(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  if (canon === 'SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN') {
+    return {
+      isPenggeledahanDoc: true,
+      subtype: '01_BADAN',
+      isKpnSurat: false,
+      needsLokasi: false,
+      needsPenghuni: false,
+      needsSaksi: true,
+      needsJabatanSaksi: false,
+      needsWaktuBA: true,
+      needsHasil: true,
+      needsSprinRef: false,
+      needsIzinRef: false
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK') {
+    return {
+      isPenggeledahanDoc: true,
+      subtype: '02_RUMAH_MENDESAK',
+      isKpnSurat: false,
+      needsLokasi: true,
+      needsPenghuni: true,
+      needsSaksi: true,
+      needsJabatanSaksi: true,
+      needsWaktuBA: true,
+      needsHasil: true,
+      needsSprinRef: false,
+      needsIzinRef: false
+    };
+  }
+  if (canon === 'SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN') {
+    return {
+      isPenggeledahanDoc: true,
+      subtype: '03_PERSETUJUAN_KPN',
+      isKpnSurat: true,
+      needsLokasi: true,
+      needsPenghuni: true,
+      needsSaksi: false,
+      needsJabatanSaksi: false,
+      needsWaktuBA: false,
+      needsHasil: true,
+      needsSprinRef: true,
+      needsIzinRef: false
+    };
+  }
+  if (canon === 'SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN') {
+    return {
+      isPenggeledahanDoc: true,
+      subtype: '04_IZIN_KPN',
+      isKpnSurat: true,
+      needsLokasi: true,
+      needsPenghuni: true,
+      needsSaksi: false,
+      needsJabatanSaksi: false,
+      needsWaktuBA: false,
+      needsHasil: true,
+      needsSprinRef: false,
+      needsIzinRef: false
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN') {
+    return {
+      isPenggeledahanDoc: true,
+      subtype: '05_RUMAH_IZIN_PN',
+      isKpnSurat: false,
+      needsLokasi: true,
+      needsPenghuni: true,
+      needsSaksi: true,
+      needsJabatanSaksi: true,
+      needsWaktuBA: true,
+      needsHasil: true,
+      needsSprinRef: false,
+      needsIzinRef: true
+    };
+  }
+
+  return {
+    isPenggeledahanDoc: false,
+    subtype: null,
+    isKpnSurat: false,
+    needsLokasi: false,
+    needsPenghuni: false,
+    needsSaksi: false,
+    needsJabatanSaksi: false,
+    needsWaktuBA: false,
+    needsHasil: false,
+    needsSprinRef: false,
+    needsIzinRef: false
+  };
+}
+
+function extractCaseGeledahRefs(archivedDocs = [], activeCase = {}) {
+  const refGeledah = (activeCase?.references?.geledah && typeof activeCase.references.geledah === 'object')
+    ? activeCase.references.geledah
+    : {};
+  const docs = Array.isArray(archivedDocs) ? archivedDocs : [];
+  const merged = {};
+  const keys = [
+    'LOKASI_GELEDAH', 'URAIAN_HASIL_GELEDAH',
+    'TANGGAL_GELEDAH_DATE', 'TANGGAL_GELEDAH_ISO', 'JAM_GELEDAH_TIME', 'JAM_GELEDAH',
+    'TGL_BA_GELEDAH', 'NO_SPRIN_GELEDAH', 'TGL_SPRIN_GELEDAH',
+    'NO_SURAT_IZIN_GELEDAH', 'TGL_SURAT_IZIN_GELEDAH',
+    'NO_TAP_IZIN_GELEDAH', 'TGL_TAP_IZIN_GELEDAH',
+    'NAMA_PENGHUNI_GELEDAH', 'NIK_PENGHUNI_GELEDAH', 'TTL_PENGHUNI_GELEDAH',
+    'PEKERJAAN_PENGHUNI_GELEDAH', 'KEWARGANEGARAAN_PENGHUNI_GELEDAH',
+    'AGAMA_PENGHUNI_GELEDAH', 'ALAMAT_PENGHUNI_GELEDAH',
+    'NAMA_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'JABATAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1',
+    'NAMA_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'JABATAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2'
+  ];
+
+  // Pertama isi dari references.geledah
+  keys.forEach((k) => {
+    const v = refGeledah[k];
+    if (v !== undefined && v !== null && String(v).trim() && !/^(\.{2,}|\u2026+|-)$/i.test(String(v).trim())) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  // Lapis kedua dari riwayat arsip Penggeledahan terbaru (ASC order)
+  const geledahDocs = docs
+    .filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      const rc = String(d.template_code || d.code || '').toUpperCase().trim();
+      const rt = String(d.doc_title || d.title || '').toUpperCase().trim();
+      return getPenggeledahanConfig(rc, rt).isPenggeledahanDoc || rc.includes('GELEDAH');
+    })
+    .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+  geledahDocs.forEach((doc) => {
+    const ext = extractArchivedDocNumberAndDate(doc);
+    const mv = ext.metaObj || {};
+    keys.forEach((k) => {
+      const v = mv[k] ?? mv[k.toLowerCase()];
+      if (v !== undefined && v !== null && String(v).trim() && !/^(\.{2,}|\u2026+|-)$/i.test(String(v).trim())) {
+        merged[k] = String(v).trim();
+      }
+    });
+  });
+
+  // Nilai references.geledah terbaru selalu diutamakan bila baru diperbarui UI
+  keys.forEach((k) => {
+    const v = refGeledah[k];
+    if (v !== undefined && v !== null && String(v).trim() && !/^(\.{2,}|\u2026+|-)$/i.test(String(v).trim())) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  return merged;
+}
+
+export const PENANGGUHAN_ALIH_TAG_KEYS = [
+  'NOMINAL_UANG_JAMINAN',
+  'TERBILANG_UANG_JAMINAN',
+  'NOMINAL_UANG_TANGGUNGAN',
+  'TERBILANG_UANG_TANGGUNGAN',
+  'NAMA_PENJAMIN',
+  'NIK_PENJAMIN',
+  'JENIS_KELAMIN_PENJAMIN',
+  'TTL_PENJAMIN',
+  'PEKERJAAN_PENJAMIN',
+  'KEWARGANEGARAAN_PENJAMIN',
+  'AGAMA_PENJAMIN',
+  'ALAMAT_PENJAMIN',
+  'HUBUNGAN_PENJAMIN',
+  'TGL_MOHON_TANGGUH_HAN',
+  'HARI_WAJIB_LAPOR',
+  'KET_JAMINAN_CABUT_TANGGUH',
+  'NO_TAP_JAMINAN_HAN',
+  'TGL_TAP_JAMINAN_HAN',
+  'NO_SPRIN_TANGGUH_HAN',
+  'TGL_SPRIN_TANGGUH_HAN',
+  'NO_SPRIN_CABUT_TANGGUH_HAN',
+  'TGL_SPRIN_CABUT_TANGGUH_HAN',
+  'HARI_TANGGUH_HAN',
+  'TANGGAL_TANGGUH_HAN',
+  'BULAN_TANGGUH_HAN',
+  'TAHUN_TANGGUH_HAN',
+  'TERBILANG_TAHUN_TANGGUH_HAN',
+  'JAM_TANGGUH_HAN',
+  'HARI_CABUT_TANGGUH',
+  'TANGGAL_CABUT_TANGGUH',
+  'BULAN_CABUT_TANGGUH',
+  'TAHUN_CABUT_TANGGUH',
+  'TERBILANG_TAHUN_CABUT_TANGGUH',
+  'JAM_CABUT_TANGGUH',
+  'SISA_HARI_HAN',
+  'TGL_MULAI_HAN_LANJUTAN',
+  'TGL_AKHIR_HAN_LANJUTAN',
+  'TGL_MOHON_ALIH_HAN',
+  'NO_SPRIN_ALIH_HAN',
+  'TGL_SPRIN_ALIH_HAN',
+  'JENIS_HAN_ASAL',
+  'JENIS_HAN_TUJUAN',
+  'TEMPAT_HAN_TUJUAN',
+  'LAMA_HARI_ALIH_HAN',
+  'TGL_MULAI_ALIH_HAN',
+  'TGL_AKHIR_ALIH_HAN',
+  'HARI_ALIH_HAN',
+  'TANGGAL_ALIH_HAN',
+  'BULAN_ALIH_HAN',
+  'TAHUN_ALIH_HAN',
+  'TERBILANG_TAHUN_ALIH_HAN',
+  'JAM_ALIH_HAN'
+];
+
+export const PENANGGUHAN_ALIH_PERSIST_KEYS = [
+  ...PENANGGUHAN_ALIH_TAG_KEYS,
+  'TANGGAL_TANGGUH_HAN_DATE',
+  'TANGGAL_TANGGUH_HAN_ISO',
+  'JAM_TANGGUH_HAN_TIME',
+  'TANGGAL_CABUT_TANGGUH_DATE',
+  'TANGGAL_CABUT_TANGGUH_ISO',
+  'JAM_CABUT_TANGGUH_TIME',
+  'TANGGAL_ALIH_HAN_DATE',
+  'TANGGAL_ALIH_HAN_ISO',
+  'JAM_ALIH_HAN_TIME'
+];
+
+const EMPTY_PENANGGUHAN_CFG = {
+  isPenangguhanAlihDoc: false,
+  subtype: null,
+  group: null,
+  isFamilyLetter: false,
+  needsUangJaminan: false,
+  needsUangTanggungan: false,
+  needsPenjamin: false,
+  needsPenjaminWajib: false,
+  needsWaktuBA: false,
+  baSuffix: null,
+  needsMohonTangguh: false,
+  needsWajibLapor: false,
+  needsKetJaminan: false,
+  needsTapJaminanRef: false,
+  needsSprinTangguhRef: false,
+  needsSprinCabutRef: false,
+  needsSisaMasaHan: false,
+  needsAlihHan: false,
+  needsSprinAlihRef: false
+};
+
+/**
+ * Konfigurasi dokumen kelompok Penangguhan & Pengalihan Jenis Penahanan (06 s.d. 13).
+ */
+export function getPenangguhanAlihConfig(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  if (canon === 'SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '06_TAP_JAMINAN',
+      group: 'PENANGGUHAN',
+      needsUangJaminan: true,
+      needsPenjamin: true
+    };
+  }
+  if (canon === 'SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '07_TAP_TANGGUNGAN',
+      group: 'PENANGGUHAN',
+      needsUangTanggungan: true,
+      needsPenjamin: true,
+      needsPenjaminWajib: true
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '08_SPRIN_BA_TANGGUH',
+      group: 'PENANGGUHAN',
+      needsUangJaminan: true,
+      needsUangTanggungan: true,
+      needsPenjamin: true,
+      needsWaktuBA: true,
+      baSuffix: 'TANGGUH_HAN',
+      needsMohonTangguh: true,
+      needsWajibLapor: true,
+      needsTapJaminanRef: true
+    };
+  }
+  if (canon === 'SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '09_SURAT_KELUARGA_TANGGUH',
+      group: 'PENANGGUHAN',
+      isFamilyLetter: true,
+      needsPenjamin: true,
+      needsMohonTangguh: true,
+      needsWajibLapor: true,
+      needsTapJaminanRef: true,
+      needsSprinTangguhRef: true
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '10_SPRIN_BA_CABUT',
+      group: 'PENCABUTAN',
+      needsPenjamin: true,
+      needsWaktuBA: true,
+      baSuffix: 'CABUT_TANGGUH',
+      needsTapJaminanRef: true,
+      needsSprinTangguhRef: true,
+      needsKetJaminan: true,
+      needsSisaMasaHan: true
+    };
+  }
+  if (canon === 'SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '11_SURAT_KELUARGA_CABUT',
+      group: 'PENCABUTAN',
+      isFamilyLetter: true,
+      needsPenjamin: true,
+      needsSprinTangguhRef: true,
+      needsSprinCabutRef: true,
+      needsKetJaminan: true,
+      needsSisaMasaHan: true
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '12_SPRIN_BA_ALIH',
+      group: 'PENGALIHAN',
+      needsWaktuBA: true,
+      baSuffix: 'ALIH_HAN',
+      needsAlihHan: true
+    };
+  }
+  if (canon === 'SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA') {
+    return {
+      ...EMPTY_PENANGGUHAN_CFG,
+      isPenangguhanAlihDoc: true,
+      subtype: '13_SURAT_KELUARGA_ALIH',
+      group: 'PENGALIHAN',
+      isFamilyLetter: true,
+      needsAlihHan: true,
+      needsSprinAlihRef: true
+    };
+  }
+  return { ...EMPTY_PENANGGUHAN_CFG };
+}
+
+function getSuspectStorageKey(targetSuspect = null) {
+  if (!targetSuspect) return 'default';
+  if (typeof targetSuspect === 'string') {
+    return String(targetSuspect).trim().toLowerCase().replace(/\s+/g, '_') || 'default';
+  }
+  const idPart = String(targetSuspect.id || targetSuspect.suspect_id || '').trim();
+  if (idPart) return `id_${idPart}`;
+  const namePart = String(targetSuspect.nama || targetSuspect.nama_lengkap || targetSuspect.name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+  return namePart ? `name_${namePart}` : 'default';
+}
+
+function extractCasePenangguhanAlihRefs(archivedDocs = [], activeCase = {}, targetSuspect = null) {
+  const refRoot = (activeCase?.references?.penangguhanAlih && typeof activeCase.references.penangguhanAlih === 'object')
+    ? activeCase.references.penangguhanAlih
+    : {};
+  const subjKey = getSuspectStorageKey(targetSuspect);
+  const nameKey = targetSuspect && typeof targetSuspect === 'object'
+    ? getSuspectStorageKey(targetSuspect.nama || targetSuspect.nama_lengkap || targetSuspect.name || '')
+    : '';
+  const hasScopedObj = Boolean(
+    (subjKey && refRoot[subjKey] && typeof refRoot[subjKey] === 'object') ||
+    (nameKey && refRoot[nameKey] && typeof refRoot[nameKey] === 'object')
+  );
+  const scopedRef = hasScopedObj
+    ? {
+        ...(nameKey && typeof refRoot[nameKey] === 'object' ? refRoot[nameKey] : {}),
+        ...(subjKey && typeof refRoot[subjKey] === 'object' ? refRoot[subjKey] : {})
+      }
+    : (typeof refRoot.NOMINAL_UANG_JAMINAN === 'string' || typeof refRoot.NAMA_PENJAMIN === 'string' || typeof refRoot.JENIS_HAN_ASAL === 'string'
+      ? refRoot
+      : {});
+
+  const docs = Array.isArray(archivedDocs) ? archivedDocs : [];
+  const normSubjId = (targetSuspect && typeof targetSuspect === 'object' && targetSuspect.id)
+    ? String(targetSuspect.id).trim()
+    : '';
+  const normSubjName = (targetSuspect && typeof targetSuspect === 'object')
+    ? String(targetSuspect.nama || targetSuspect.nama_lengkap || targetSuspect.name || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    : '';
+
+  const isPlaceholderStr = (val) => !val || /^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(val).trim());
+  const merged = {};
+  PENANGGUHAN_ALIH_PERSIST_KEYS.forEach((k) => {
+    const v = scopedRef[k];
+    if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  const matchingDocs = docs
+    .filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      const rc = String(d.template_code || d.code || '').toUpperCase().trim();
+      const rt = String(d.doc_title || d.title || '').toUpperCase().trim();
+      if (!getPenangguhanAlihConfig(rc, rt).isPenangguhanAlihDoc) return false;
+      if (!normSubjId && !normSubjName) return true;
+      const ext = extractArchivedDocNumberAndDate(d);
+      const tInfo = extractDocTargetSuspectInfo(ext.metaObj || {});
+      if (tInfo.ids.length === 0 && tInfo.names.length === 0) return true;
+      if (normSubjId && tInfo.ids.includes(normSubjId)) return true;
+      if (normSubjName && tInfo.names.map(x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ')).includes(normSubjName)) {
+        return true;
+      }
+      return false;
+    })
+    .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+  matchingDocs.forEach((doc) => {
+    const ext = extractArchivedDocNumberAndDate(doc);
+    const mv = ext.metaObj || {};
+    PENANGGUHAN_ALIH_PERSIST_KEYS.forEach((k) => {
+      const v = mv[k] ?? mv[k.toLowerCase()];
+      if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+        merged[k] = String(v).trim();
+      }
+    });
+  });
+
+  PENANGGUHAN_ALIH_PERSIST_KEYS.forEach((k) => {
+    const v = scopedRef[k];
+    if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  return merged;
+}
+
+/**
+ * Resolver terpusat 52 tag Penangguhan & Pengalihan Jenis Penahanan (dipakai bersama oleh buildUniversalCaseContext & buildMindikPayload).
+ */
+export function resolvePenangguhanAlihTagValues({
+  cleanInput = {},
+  archivedDocs = [],
+  activeCase = {},
+  targetSuspect = null,
+  penangguhanCfg = EMPTY_PENANGGUHAN_CFG,
+  effectiveNomorSurat = '',
+  effectiveTanggalSurat = '',
+  activeRawDate = '',
+  forFormUi = false
+} = {}) {
+  const isPlaceholderStr = (val) => {
+    if (val === null || val === undefined) return true;
+    const s = String(val).trim();
+    return s === '' || s === '-' || /^(\.{2,}|\u2026+)$/.test(s) || /^(null|undefined)$/i.test(s);
+  };
+  const pickFirstClean = (...vals) => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null && !isPlaceholderStr(v)) {
+        return String(v).trim();
+      }
+    }
+    return '';
+  };
+  const fmtDate = (val) => {
+    if (!val || isPlaceholderStr(val)) return '';
+    return forFormUi ? (toIsoDateString(val) || String(val).trim()) : formatTanggalIndonesia(val);
+  };
+
+  const savedState = extractCasePenangguhanAlihRefs(archivedDocs, activeCase, targetSuspect);
+  const pickField = (keyUpper) => pickFirstClean(
+    cleanInput[keyUpper],
+    cleanInput[keyUpper.toLowerCase()],
+    savedState[keyUpper]
+  );
+
+  // 1. Uang Jaminan & Uang Tanggungan (4 tag)
+  const rawNomJaminan = pickField('NOMINAL_UANG_JAMINAN');
+  const nominalUangJaminan = formatNominalRibuan(rawNomJaminan) || rawNomJaminan;
+  const terbilangUangJaminan = (rawNomJaminan ? terbilangRupiah(rawNomJaminan) : '') || pickField('TERBILANG_UANG_JAMINAN');
+
+  const rawNomTanggungan = pickField('NOMINAL_UANG_TANGGUNGAN');
+  const nominalUangTanggungan = formatNominalRibuan(rawNomTanggungan) || rawNomTanggungan;
+  const terbilangUangTanggungan = (rawNomTanggungan ? terbilangRupiah(rawNomTanggungan) : '') || pickField('TERBILANG_UANG_TANGGUNGAN');
+
+  // 2. Identitas Penjamin (9 tag)
+  const namaPenjamin = pickField('NAMA_PENJAMIN');
+  const nikPenjamin = pickField('NIK_PENJAMIN');
+  const jkPenjamin = pickField('JENIS_KELAMIN_PENJAMIN');
+  const ttlPenjamin = pickField('TTL_PENJAMIN');
+  const pekerjaanPenjamin = pickField('PEKERJAAN_PENJAMIN');
+  const kewarganegaraanPenjamin = pickField('KEWARGANEGARAAN_PENJAMIN');
+  const agamaPenjamin = pickField('AGAMA_PENJAMIN');
+  const alamatPenjamin = pickField('ALAMAT_PENJAMIN');
+  const hubunganPenjamin = pickField('HUBUNGAN_PENJAMIN');
+
+  // 3. Rujukan dokumen (06/07 -> TAP_JAMINAN_HAN, 08 -> SPRIN_TANGGUH_HAN, 10 -> SPRIN_CABUT_TANGGUH_HAN, 12 -> SPRIN_ALIH_HAN)
+  const tapJaminanRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN',
+    '06_SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN',
+    'S-9',
+    'SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN',
+    '07_SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN',
+    'S-9.1'
+  ], targetSuspect);
+  const sprinTangguhRef = getDokumenRef(archivedDocs, [
+    'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+    '08_SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+    'S-9.2',
+    'S-9.3'
+  ], targetSuspect);
+  const sprinCabutRef = getDokumenRef(archivedDocs, [
+    'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+    '10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+    'S-9.5',
+    'S-9.6'
+  ], targetSuspect);
+  const sprinAlihRef = getDokumenRef(archivedDocs, [
+    'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+    '12_SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+    'S-10',
+    'S-10.1'
+  ], targetSuspect);
+
+  const isActiveTapJaminan =
+    penangguhanCfg.subtype === '06_TAP_JAMINAN' ||
+    penangguhanCfg.subtype === '07_TAP_TANGGUNGAN';
+
+  const noTapJaminanHan = pickFirstClean(
+    cleanInput.NO_TAP_JAMINAN_HAN,
+    cleanInput.no_tap_jaminan_han,
+    isActiveTapJaminan ? effectiveNomorSurat : '',
+    tapJaminanRef.docNo,
+    savedState.NO_TAP_JAMINAN_HAN
+  );
+  const tglTapJaminanHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_TAP_JAMINAN_HAN,
+    cleanInput.tgl_tap_jaminan_han,
+    isActiveTapJaminan ? effectiveTanggalSurat : '',
+    tapJaminanRef.rawDate || tapJaminanRef.formattedDate,
+    savedState.TGL_TAP_JAMINAN_HAN
+  ));
+  const noSprinTangguhHan = pickFirstClean(
+    cleanInput.NO_SPRIN_TANGGUH_HAN,
+    cleanInput.no_sprin_tangguh_han,
+    penangguhanCfg.subtype === '08_SPRIN_BA_TANGGUH' ? effectiveNomorSurat : '',
+    sprinTangguhRef.docNo,
+    savedState.NO_SPRIN_TANGGUH_HAN
+  );
+  const tglSprinTangguhHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_TANGGUH_HAN,
+    cleanInput.tgl_sprin_tangguh_han,
+    penangguhanCfg.subtype === '08_SPRIN_BA_TANGGUH' ? effectiveTanggalSurat : '',
+    sprinTangguhRef.rawDate || sprinTangguhRef.formattedDate,
+    savedState.TGL_SPRIN_TANGGUH_HAN
+  ));
+  const noSprinCabutTangguhHan = pickFirstClean(
+    cleanInput.NO_SPRIN_CABUT_TANGGUH_HAN,
+    cleanInput.no_sprin_cabut_tangguh_han,
+    penangguhanCfg.subtype === '10_SPRIN_BA_CABUT' ? effectiveNomorSurat : '',
+    sprinCabutRef.docNo,
+    savedState.NO_SPRIN_CABUT_TANGGUH_HAN
+  );
+  const tglSprinCabutTangguhHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_CABUT_TANGGUH_HAN,
+    cleanInput.tgl_sprin_cabut_tangguh_han,
+    penangguhanCfg.subtype === '10_SPRIN_BA_CABUT' ? effectiveTanggalSurat : '',
+    sprinCabutRef.rawDate || sprinCabutRef.formattedDate,
+    savedState.TGL_SPRIN_CABUT_TANGGUH_HAN
+  ));
+
+  const tglMohonTangguhHan = fmtDate(pickField('TGL_MOHON_TANGGUH_HAN'));
+  const hariWajibLapor = pickField('HARI_WAJIB_LAPOR');
+  const ketJaminanCabutTangguh = pickField('KET_JAMINAN_CABUT_TANGGUH');
+
+  // 4, 5, 8. Waktu BA Penangguhan (TANGGUH_HAN), Pencabutan (CABUT_TANGGUH), & Pengalihan (ALIH_HAN)
+  const resolveBASection = (suffix, refPayload) => {
+    const tglInput = pickFirstClean(
+      cleanInput[`TANGGAL_${suffix}_DATE`],
+      cleanInput[`tanggal_${suffix.toLowerCase()}_date`],
+      cleanInput[`TANGGAL_${suffix}_ISO`],
+      toIsoDateString(cleanInput[`TANGGAL_${suffix}`]) ? cleanInput[`TANGGAL_${suffix}`] : '',
+      savedState[`TANGGAL_${suffix}_DATE`],
+      savedState[`TANGGAL_${suffix}_ISO`],
+      refPayload?.metaObj?.[`TANGGAL_${suffix}_DATE`],
+      refPayload?.rawDate
+    );
+    const jamInput = pickFirstClean(
+      cleanInput[`JAM_${suffix}_TIME`],
+      cleanInput[`jam_${suffix.toLowerCase()}_time`],
+      cleanInput[`JAM_${suffix}`],
+      cleanInput[`jam_${suffix.toLowerCase()}`],
+      savedState[`JAM_${suffix}_TIME`],
+      refPayload?.metaObj?.[`JAM_${suffix}_TIME`],
+      '10:00'
+    );
+    return buildWaktuBATags(tglInput, jamInput, suffix, activeRawDate);
+  };
+
+  const waktuTangguhTags = resolveBASection('TANGGUH_HAN', sprinTangguhRef);
+  const waktuCabutTags = resolveBASection('CABUT_TANGGUH', sprinCabutRef);
+  const waktuAlihTags = resolveBASection('ALIH_HAN', sprinAlihRef);
+
+  // 6. Sisa Masa Penahanan / Penahanan Lanjutan (3 tag)
+  const rawTglMulaiHanLanjutan = pickField('TGL_MULAI_HAN_LANJUTAN');
+  const rawTglAkhirHanLanjutan = pickField('TGL_AKHIR_HAN_LANJUTAN');
+  const manualSisaHari = pickField('SISA_HARI_HAN');
+  const sisaHariHan = manualSisaHari || hitungLamaHariInklusif(rawTglMulaiHanLanjutan, rawTglAkhirHanLanjutan);
+
+  // 7. Pengalihan Jenis Penahanan (9 tag)
+  const tglMohonAlihHan = fmtDate(pickField('TGL_MOHON_ALIH_HAN'));
+  const noSprinAlihHan = pickFirstClean(
+    cleanInput.NO_SPRIN_ALIH_HAN,
+    cleanInput.no_sprin_alih_han,
+    penangguhanCfg.subtype === '12_SPRIN_BA_ALIH' ? effectiveNomorSurat : '',
+    sprinAlihRef.docNo,
+    savedState.NO_SPRIN_ALIH_HAN
+  );
+  const tglSprinAlihHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_ALIH_HAN,
+    cleanInput.tgl_sprin_alih_han,
+    penangguhanCfg.subtype === '12_SPRIN_BA_ALIH' ? effectiveTanggalSurat : '',
+    sprinAlihRef.rawDate || sprinAlihRef.formattedDate,
+    savedState.TGL_SPRIN_ALIH_HAN
+  ));
+  const jenisHanAsal = pickField('JENIS_HAN_ASAL');
+  const jenisHanTujuan = pickField('JENIS_HAN_TUJUAN');
+  const tempatHanTujuan = pickField('TEMPAT_HAN_TUJUAN');
+  const rawTglMulaiAlihHan = pickField('TGL_MULAI_ALIH_HAN');
+  const rawTglAkhirAlihHan = pickField('TGL_AKHIR_ALIH_HAN');
+  const manualLamaAlih = pickField('LAMA_HARI_ALIH_HAN');
+  const lamaHariAlihHan = manualLamaAlih || hitungLamaHariInklusif(rawTglMulaiAlihHan, rawTglAkhirAlihHan);
+
+  return {
+    NOMINAL_UANG_JAMINAN: nominalUangJaminan,
+    TERBILANG_UANG_JAMINAN: terbilangUangJaminan,
+    NOMINAL_UANG_TANGGUNGAN: nominalUangTanggungan,
+    TERBILANG_UANG_TANGGUNGAN: terbilangUangTanggungan,
+    NAMA_PENJAMIN: namaPenjamin,
+    NIK_PENJAMIN: nikPenjamin,
+    JENIS_KELAMIN_PENJAMIN: jkPenjamin,
+    TTL_PENJAMIN: ttlPenjamin,
+    PEKERJAAN_PENJAMIN: pekerjaanPenjamin,
+    KEWARGANEGARAAN_PENJAMIN: kewarganegaraanPenjamin,
+    AGAMA_PENJAMIN: agamaPenjamin,
+    ALAMAT_PENJAMIN: alamatPenjamin,
+    HUBUNGAN_PENJAMIN: hubunganPenjamin,
+    TGL_MOHON_TANGGUH_HAN: tglMohonTangguhHan,
+    HARI_WAJIB_LAPOR: hariWajibLapor,
+    KET_JAMINAN_CABUT_TANGGUH: ketJaminanCabutTangguh,
+    NO_TAP_JAMINAN_HAN: noTapJaminanHan,
+    TGL_TAP_JAMINAN_HAN: tglTapJaminanHan,
+    NO_SPRIN_TANGGUH_HAN: noSprinTangguhHan,
+    TGL_SPRIN_TANGGUH_HAN: tglSprinTangguhHan,
+    NO_SPRIN_CABUT_TANGGUH_HAN: noSprinCabutTangguhHan,
+    TGL_SPRIN_CABUT_TANGGUH_HAN: tglSprinCabutTangguhHan,
+    ...waktuTangguhTags,
+    ...waktuCabutTags,
+    SISA_HARI_HAN: sisaHariHan,
+    TGL_MULAI_HAN_LANJUTAN: fmtDate(rawTglMulaiHanLanjutan),
+    TGL_AKHIR_HAN_LANJUTAN: fmtDate(rawTglAkhirHanLanjutan),
+    TGL_MOHON_ALIH_HAN: tglMohonAlihHan,
+    NO_SPRIN_ALIH_HAN: noSprinAlihHan,
+    TGL_SPRIN_ALIH_HAN: tglSprinAlihHan,
+    JENIS_HAN_ASAL: jenisHanAsal,
+    JENIS_HAN_TUJUAN: jenisHanTujuan,
+    TEMPAT_HAN_TUJUAN: tempatHanTujuan,
+    LAMA_HARI_ALIH_HAN: lamaHariAlihHan,
+    TGL_MULAI_ALIH_HAN: fmtDate(rawTglMulaiAlihHan),
+    TGL_AKHIR_ALIH_HAN: fmtDate(rawTglAkhirAlihHan),
+    ...waktuAlihTags
+  };
+}
+
+export const PEMBANTARAN_LANJUTAN_TAG_KEYS = [
+  // Data Medis & Rawat Inap (12)
+  'NAMA_RUMAH_SAKIT',
+  'ALAMAT_RUMAH_SAKIT',
+  'NAMA_DOKTER',
+  'HASIL_DIAGNOSA_DOKTER',
+  'NO_SURAT_DOKTER',
+  'TGL_SURAT_DOKTER',
+  'NO_SURAT_DOKTER_SEHAT',
+  'TGL_SURAT_DOKTER_SEHAT',
+  'NO_SURAT_RAWAT_INAP',
+  'TGL_SURAT_RAWAT_INAP',
+  'TGL_MULAI_RAWAT_INAP',
+  'TGL_SELESAI_RAWAT_INAP',
+  // Rujukan & Uraian Pembantaran / Pengeluaran (8)
+  'NO_SPRIN_KELUAR_HAN',
+  'TGL_SPRIN_KELUAR_HAN',
+  'NO_SPRIN_BANTAR_HAN',
+  'TGL_SPRIN_BANTAR_HAN',
+  'NO_SPRIN_CABUT_BANTAR_HAN',
+  'TGL_SPRIN_CABUT_BANTAR_HAN',
+  'URAIAN_BANTAR_HAN',
+  'URAIAN_CABUT_BANTAR',
+  // Waktu BA Pembantaran (6)
+  'HARI_BANTAR_HAN',
+  'TANGGAL_BANTAR_HAN',
+  'BULAN_BANTAR_HAN',
+  'TAHUN_BANTAR_HAN',
+  'TERBILANG_TAHUN_BANTAR_HAN',
+  'JAM_BANTAR_HAN',
+  // Waktu BA Pencabutan Pembantaran (6)
+  'HARI_CABUT_BANTAR',
+  'TANGGAL_CABUT_BANTAR',
+  'BULAN_CABUT_BANTAR',
+  'TAHUN_CABUT_BANTAR',
+  'TERBILANG_TAHUN_CABUT_BANTAR',
+  'JAM_CABUT_BANTAR',
+  // Penahanan Lanjutan (4)
+  'NO_SPRIN_HAN_LANJUTAN',
+  'TGL_SPRIN_HAN_LANJUTAN',
+  'DASAR_HAN_LANJUTAN',
+  'ALASAN_HAN_LANJUTAN',
+  // Waktu BA Penahanan Lanjutan (6)
+  'HARI_HAN_LANJUTAN',
+  'TANGGAL_HAN_LANJUTAN',
+  'BULAN_HAN_LANJUTAN',
+  'TAHUN_HAN_LANJUTAN',
+  'TERBILANG_TAHUN_HAN_LANJUTAN',
+  'JAM_HAN_LANJUTAN',
+  // Tersangka Melarikan Diri (7)
+  'HARI_KABUR',
+  'TANGGAL_KABUR',
+  'BULAN_KABUR',
+  'TAHUN_KABUR',
+  'TERBILANG_TAHUN_KABUR',
+  'JAM_KABUR',
+  'KRONOLOGIS_MELARIKAN_DIRI'
+];
+
+export const PEMBANTARAN_LANJUTAN_PERSIST_KEYS = [
+  ...PEMBANTARAN_LANJUTAN_TAG_KEYS,
+  'SISA_HARI_HAN',
+  'TGL_MULAI_HAN_LANJUTAN',
+  'TGL_AKHIR_HAN_LANJUTAN',
+  'TANGGAL_BANTAR_HAN_DATE',
+  'TANGGAL_BANTAR_HAN_ISO',
+  'JAM_BANTAR_HAN_TIME',
+  'TANGGAL_CABUT_BANTAR_DATE',
+  'TANGGAL_CABUT_BANTAR_ISO',
+  'JAM_CABUT_BANTAR_TIME',
+  'TANGGAL_HAN_LANJUTAN_DATE',
+  'TANGGAL_HAN_LANJUTAN_ISO',
+  'JAM_HAN_LANJUTAN_TIME',
+  'TANGGAL_KABUR_DATE',
+  'TANGGAL_KABUR_ISO',
+  'JAM_KABUR_TIME'
+];
+
+const EMPTY_PEMBANTARAN_LANJUTAN_CFG = {
+  isPembantaranLanjutanDoc: false,
+  subtype: null,
+  group: null,
+  isHospitalSurat: false,
+  isFamilyLetter: false,
+  needsMedisRS: false,
+  needsDiagnosaAwal: false,
+  needsSuratSehat: false,
+  needsRawatInapRef: false,
+  needsBantarRef: false,
+  needsCabutBantarRef: false,
+  needsUraianBantar: false,
+  needsUraianCabutBantar: false,
+  needsHanLanjutan: false,
+  needsSprinHanLanjutanRef: false,
+  needsKabur: false,
+  needsWaktuBA: false,
+  baSuffix: null
+};
+
+/**
+ * Konfigurasi dokumen kelompok Rawat Inap, Pembantaran, Penahanan Lanjutan & Melarikan Diri (14 s.d. 22).
+ */
+export function getPembantaranLanjutanConfig(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  if (canon === 'SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '14_MOHON_RAWAT_INAP',
+      group: 'PEMBANTARAN',
+      isHospitalSurat: true,
+      needsMedisRS: true,
+      needsDiagnosaAwal: true
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '15_SPRIN_BA_BANTAR',
+      group: 'PEMBANTARAN',
+      needsMedisRS: true,
+      needsDiagnosaAwal: true,
+      needsRawatInapRef: true,
+      needsUraianBantar: true,
+      needsWaktuBA: true,
+      baSuffix: 'BANTAR_HAN'
+    };
+  }
+  if (canon === 'SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '16_SURAT_KELUARGA_BANTAR',
+      group: 'PEMBANTARAN',
+      isFamilyLetter: true,
+      needsMedisRS: true,
+      needsDiagnosaAwal: true,
+      needsRawatInapRef: true,
+      needsBantarRef: true
+    };
+  }
+  if (canon === 'SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '17_SURAT_AMBIL_RS',
+      group: 'PEMBANTARAN',
+      isHospitalSurat: true,
+      needsMedisRS: true,
+      needsSuratSehat: true,
+      needsRawatInapRef: true,
+      needsBantarRef: true
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '18_SPRIN_BA_CABUT_BANTAR',
+      group: 'PEMBANTARAN',
+      needsMedisRS: true,
+      needsSuratSehat: true,
+      needsBantarRef: true,
+      needsUraianCabutBantar: true,
+      needsWaktuBA: true,
+      baSuffix: 'CABUT_BANTAR'
+    };
+  }
+  if (canon === 'SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '19_SURAT_KELUARGA_CABUT_BANTAR',
+      group: 'PEMBANTARAN',
+      isFamilyLetter: true,
+      needsMedisRS: true,
+      needsSuratSehat: true,
+      needsBantarRef: true,
+      needsCabutBantarRef: true
+    };
+  }
+  if (canon === 'SPRIN_DAN_BA_PENAHANAN_LANJUTAN') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '20_SPRIN_BA_LANJUTAN',
+      group: 'LANJUTAN',
+      needsHanLanjutan: true,
+      needsWaktuBA: true,
+      baSuffix: 'HAN_LANJUTAN'
+    };
+  }
+  if (canon === 'SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '21_SURAT_KELUARGA_LANJUTAN',
+      group: 'LANJUTAN',
+      isFamilyLetter: true,
+      needsHanLanjutan: true,
+      needsSprinHanLanjutanRef: true
+    };
+  }
+  if (canon === 'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI') {
+    return {
+      ...EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+      isPembantaranLanjutanDoc: true,
+      subtype: '22_BA_KABUR',
+      group: 'KABUR',
+      needsKabur: true,
+      needsWaktuBA: true,
+      baSuffix: 'KABUR'
+    };
+  }
+  return { ...EMPTY_PEMBANTARAN_LANJUTAN_CFG };
+}
+
+function extractCasePembantaranLanjutanRefs(archivedDocs = [], activeCase = {}, targetSuspect = null) {
+  const refRoot = (activeCase?.references?.pembantaranLanjutan && typeof activeCase.references.pembantaranLanjutan === 'object')
+    ? activeCase.references.pembantaranLanjutan
+    : {};
+  const subjKey = getSuspectStorageKey(targetSuspect);
+  const nameKey = targetSuspect && typeof targetSuspect === 'object'
+    ? getSuspectStorageKey(targetSuspect.nama || targetSuspect.nama_lengkap || targetSuspect.name || '')
+    : '';
+  const hasScopedObj = Boolean(
+    (subjKey && refRoot[subjKey] && typeof refRoot[subjKey] === 'object') ||
+    (nameKey && refRoot[nameKey] && typeof refRoot[nameKey] === 'object')
+  );
+  const scopedRef = hasScopedObj
+    ? {
+        ...(nameKey && typeof refRoot[nameKey] === 'object' ? refRoot[nameKey] : {}),
+        ...(subjKey && typeof refRoot[subjKey] === 'object' ? refRoot[subjKey] : {})
+      }
+    : (typeof refRoot.NAMA_RUMAH_SAKIT === 'string' || typeof refRoot.DASAR_HAN_LANJUTAN === 'string' || typeof refRoot.KRONOLOGIS_MELARIKAN_DIRI === 'string'
+      ? refRoot
+      : {});
+
+  const docs = Array.isArray(archivedDocs) ? archivedDocs : [];
+  const normSubjId = (targetSuspect && typeof targetSuspect === 'object' && targetSuspect.id)
+    ? String(targetSuspect.id).trim()
+    : '';
+  const normSubjName = (targetSuspect && typeof targetSuspect === 'object')
+    ? String(targetSuspect.nama || targetSuspect.nama_lengkap || targetSuspect.name || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    : '';
+
+  const isPlaceholderStr = (val) => !val || /^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(val).trim());
+  const merged = {};
+  PEMBANTARAN_LANJUTAN_PERSIST_KEYS.forEach((k) => {
+    const v = scopedRef[k];
+    if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  const matchingDocs = docs
+    .filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      const rc = String(d.template_code || d.code || '').toUpperCase().trim();
+      const rt = String(d.doc_title || d.title || '').toUpperCase().trim();
+      if (!getPembantaranLanjutanConfig(rc, rt).isPembantaranLanjutanDoc) return false;
+      if (!normSubjId && !normSubjName) return true;
+      const ext = extractArchivedDocNumberAndDate(d);
+      const tInfo = extractDocTargetSuspectInfo(ext.metaObj || {});
+      if (tInfo.ids.length === 0 && tInfo.names.length === 0) return true;
+      if (normSubjId && tInfo.ids.includes(normSubjId)) return true;
+      if (normSubjName && tInfo.names.map(x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ')).includes(normSubjName)) {
+        return true;
+      }
+      return false;
+    })
+    .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+  matchingDocs.forEach((doc) => {
+    const ext = extractArchivedDocNumberAndDate(doc);
+    const mv = ext.metaObj || {};
+    PEMBANTARAN_LANJUTAN_PERSIST_KEYS.forEach((k) => {
+      const v = mv[k] ?? mv[k.toLowerCase()];
+      if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+        merged[k] = String(v).trim();
+      }
+    });
+  });
+
+  PEMBANTARAN_LANJUTAN_PERSIST_KEYS.forEach((k) => {
+    const v = scopedRef[k];
+    if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  return merged;
+}
+
+/**
+ * Resolver terpusat 49 tag Rawat Inap, Pembantaran, Penahanan Lanjutan & Melarikan Diri (14 s.d. 22).
+ */
+export function resolvePembantaranLanjutanTagValues({
+  cleanInput = {},
+  archivedDocs = [],
+  activeCase = {},
+  targetSuspect = null,
+  pembantaranCfg = EMPTY_PEMBANTARAN_LANJUTAN_CFG,
+  effectiveNomorSurat = '',
+  effectiveTanggalSurat = '',
+  activeRawDate = '',
+  forFormUi = false
+} = {}) {
+  const isPlaceholderStr = (val) => {
+    if (val === null || val === undefined) return true;
+    const s = String(val).trim();
+    return s === '' || s === '-' || /^(\.{2,}|\u2026+)$/.test(s) || /^(null|undefined)$/i.test(s);
+  };
+  const pickFirstClean = (...vals) => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null && !isPlaceholderStr(v)) {
+        return String(v).trim();
+      }
+    }
+    return '';
+  };
+  const fmtDate = (val) => {
+    if (!val || isPlaceholderStr(val)) return '';
+    return forFormUi ? (toIsoDateString(val) || String(val).trim()) : formatTanggalIndonesia(val);
+  };
+
+  const savedState = extractCasePembantaranLanjutanRefs(archivedDocs, activeCase, targetSuspect);
+  const pickField = (keyUpper) => pickFirstClean(
+    cleanInput[keyUpper],
+    cleanInput[keyUpper.toLowerCase()],
+    savedState[keyUpper]
+  );
+
+  // Rujukan Arsip per-tersangka: 14, 17(Keluar Han), 15(Bantar), 18(Cabut Bantar), 20(Han Lanjutan)
+  const rawatInapRef = getDokumenRef(archivedDocs, [
+    'SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS',
+    '14_SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS',
+    'S-12'
+  ], targetSuspect);
+  const sprinKeluarHanRef = getDokumenRef(archivedDocs, [
+    'SPRIN_KELUAR_HAN',
+    'SP_KELUAR_HAN',
+    'SPRIN_KELUAR_HAN_DAN_BA',
+    'BA_KELUAR_HAN',
+    '17_SPRIN_PENGELUARAN_HAN_DAN_BA',
+    '17._SPRIN_PENGELUARAN_HAN_DAN_BA'
+  ], targetSuspect);
+  const sprinBantarRef = getDokumenRef(archivedDocs, [
+    'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+    '15_SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+    'S-12.1',
+    'S-12.2'
+  ], targetSuspect);
+  const sprinCabutBantarRef = getDokumenRef(archivedDocs, [
+    'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+    '18_SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+    'S-12.5',
+    'S-12.6'
+  ], targetSuspect);
+  const sprinHanLanjutanRef = getDokumenRef(archivedDocs, [
+    'SPRIN_DAN_BA_PENAHANAN_LANJUTAN',
+    '20_SPRIN_DAN_BA_PENAHANAN_LANJUTAN',
+    'S-13',
+    'S-13.1'
+  ], targetSuspect);
+
+  // 1. Data Medis & Rawat Inap (12 tag)
+  const namaRumahSakit = pickField('NAMA_RUMAH_SAKIT');
+  const alamatRumahSakit = pickField('ALAMAT_RUMAH_SAKIT');
+  const namaDokter = pickField('NAMA_DOKTER');
+  const hasilDiagnosaDokter = pickField('HASIL_DIAGNOSA_DOKTER');
+  const noSuratDokter = pickField('NO_SURAT_DOKTER');
+  const tglSuratDokter = fmtDate(pickField('TGL_SURAT_DOKTER'));
+  const noSuratDokterSehat = pickField('NO_SURAT_DOKTER_SEHAT');
+  const tglSuratDokterSehat = fmtDate(pickField('TGL_SURAT_DOKTER_SEHAT'));
+  const noSuratRawatInap = pickFirstClean(
+    cleanInput.NO_SURAT_RAWAT_INAP,
+    cleanInput.no_surat_rawat_inap,
+    pembantaranCfg.subtype === '14_MOHON_RAWAT_INAP' ? effectiveNomorSurat : '',
+    rawatInapRef.docNo,
+    savedState.NO_SURAT_RAWAT_INAP
+  );
+  const tglSuratRawatInap = fmtDate(pickFirstClean(
+    cleanInput.TGL_SURAT_RAWAT_INAP,
+    cleanInput.tgl_surat_rawat_inap,
+    pembantaranCfg.subtype === '14_MOHON_RAWAT_INAP' ? effectiveTanggalSurat : '',
+    rawatInapRef.rawDate || rawatInapRef.formattedDate,
+    savedState.TGL_SURAT_RAWAT_INAP
+  ));
+  const tglMulaiRawatInap = fmtDate(pickField('TGL_MULAI_RAWAT_INAP'));
+  const tglSelesaiRawatInap = fmtDate(pickField('TGL_SELESAI_RAWAT_INAP'));
+
+  // 2. Rujukan & Uraian Pembantaran / Pengeluaran (8 tag)
+  const noSprinKeluarHan = pickFirstClean(
+    cleanInput.NO_SPRIN_KELUAR_HAN,
+    cleanInput.no_sprin_keluar_han,
+    sprinKeluarHanRef.docNo,
+    savedState.NO_SPRIN_KELUAR_HAN
+  );
+  const tglSprinKeluarHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_KELUAR_HAN,
+    cleanInput.tgl_sprin_keluar_han,
+    sprinKeluarHanRef.rawDate || sprinKeluarHanRef.formattedDate,
+    savedState.TGL_SPRIN_KELUAR_HAN
+  ));
+  const noSprinBantarHan = pickFirstClean(
+    cleanInput.NO_SPRIN_BANTAR_HAN,
+    cleanInput.no_sprin_bantar_han,
+    pembantaranCfg.subtype === '15_SPRIN_BA_BANTAR' ? effectiveNomorSurat : '',
+    sprinBantarRef.docNo,
+    savedState.NO_SPRIN_BANTAR_HAN
+  );
+  const tglSprinBantarHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_BANTAR_HAN,
+    cleanInput.tgl_sprin_bantar_han,
+    pembantaranCfg.subtype === '15_SPRIN_BA_BANTAR' ? effectiveTanggalSurat : '',
+    sprinBantarRef.rawDate || sprinBantarRef.formattedDate,
+    savedState.TGL_SPRIN_BANTAR_HAN
+  ));
+  const noSprinCabutBantarHan = pickFirstClean(
+    cleanInput.NO_SPRIN_CABUT_BANTAR_HAN,
+    cleanInput.no_sprin_cabut_bantar_han,
+    pembantaranCfg.subtype === '18_SPRIN_BA_CABUT_BANTAR' ? effectiveNomorSurat : '',
+    sprinCabutBantarRef.docNo,
+    savedState.NO_SPRIN_CABUT_BANTAR_HAN
+  );
+  const tglSprinCabutBantarHan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_CABUT_BANTAR_HAN,
+    cleanInput.tgl_sprin_cabut_bantar_han,
+    pembantaranCfg.subtype === '18_SPRIN_BA_CABUT_BANTAR' ? effectiveTanggalSurat : '',
+    sprinCabutBantarRef.rawDate || sprinCabutBantarRef.formattedDate,
+    savedState.TGL_SPRIN_CABUT_BANTAR_HAN
+  ));
+  const uraianBantarHan = pickField('URAIAN_BANTAR_HAN');
+  const uraianCabutBantar = pickField('URAIAN_CABUT_BANTAR');
+
+  // 3, 4, 6, 7. Waktu BA BANTAR_HAN, CABUT_BANTAR, HAN_LANJUTAN, KABUR
+  const resolveTahap4BA = (suffix, refPayload) => {
+    const tglInput = pickFirstClean(
+      cleanInput[`TANGGAL_${suffix}_DATE`],
+      cleanInput[`tanggal_${suffix.toLowerCase()}_date`],
+      cleanInput[`TANGGAL_${suffix}_ISO`],
+      toIsoDateString(cleanInput[`TANGGAL_${suffix}`]) ? cleanInput[`TANGGAL_${suffix}`] : '',
+      savedState[`TANGGAL_${suffix}_DATE`],
+      savedState[`TANGGAL_${suffix}_ISO`],
+      refPayload?.metaObj?.[`TANGGAL_${suffix}_DATE`],
+      refPayload?.rawDate
+    );
+    const jamInput = pickFirstClean(
+      cleanInput[`JAM_${suffix}_TIME`],
+      cleanInput[`jam_${suffix.toLowerCase()}_time`],
+      cleanInput[`JAM_${suffix}`],
+      cleanInput[`jam_${suffix.toLowerCase()}`],
+      savedState[`JAM_${suffix}_TIME`],
+      refPayload?.metaObj?.[`JAM_${suffix}_TIME`],
+      '10:00'
+    );
+    return buildWaktuBATags(tglInput, jamInput, suffix, activeRawDate);
+  };
+
+  const baKaburRef = getDokumenRef(archivedDocs, [
+    'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI',
+    '22_BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI',
+    'S-7.1'
+  ], targetSuspect);
+
+  const waktuBantarTags = resolveTahap4BA('BANTAR_HAN', sprinBantarRef);
+  const waktuCabutBantarTags = resolveTahap4BA('CABUT_BANTAR', sprinCabutBantarRef);
+  const waktuHanLanjutanTags = resolveTahap4BA('HAN_LANJUTAN', sprinHanLanjutanRef);
+  const waktuKaburTags = resolveTahap4BA('KABUR', baKaburRef);
+
+  // 5. Penahanan Lanjutan (4 tag)
+  const noSprinHanLanjutan = pickFirstClean(
+    cleanInput.NO_SPRIN_HAN_LANJUTAN,
+    cleanInput.no_sprin_han_lanjutan,
+    pembantaranCfg.subtype === '20_SPRIN_BA_LANJUTAN' ? effectiveNomorSurat : '',
+    sprinHanLanjutanRef.docNo,
+    savedState.NO_SPRIN_HAN_LANJUTAN
+  );
+  const tglSprinHanLanjutan = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_HAN_LANJUTAN,
+    cleanInput.tgl_sprin_han_lanjutan,
+    pembantaranCfg.subtype === '20_SPRIN_BA_LANJUTAN' ? effectiveTanggalSurat : '',
+    sprinHanLanjutanRef.rawDate || sprinHanLanjutanRef.formattedDate,
+    savedState.TGL_SPRIN_HAN_LANJUTAN
+  ));
+
+  const explicitDasarLanjutan = pickField('DASAR_HAN_LANJUTAN');
+  let autoDasarLanjutan = '';
+  if (!explicitDasarLanjutan) {
+    if (sprinCabutBantarRef.found && sprinCabutBantarRef.docNo) {
+      autoDasarLanjutan = `Surat Perintah Pencabutan Pembantaran Penahanan Nomor: ${sprinCabutBantarRef.docNo}${sprinCabutBantarRef.formattedDate ? `, tanggal ${sprinCabutBantarRef.formattedDate}` : ''}`;
+    } else {
+      const sprinCabutTangguhRef = getDokumenRef(archivedDocs, [
+        'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+        '10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+        'S-9.5'
+      ], targetSuspect);
+      if (sprinCabutTangguhRef.found && sprinCabutTangguhRef.docNo) {
+        autoDasarLanjutan = `Surat Perintah Pencabutan Penangguhan Penahanan Nomor: ${sprinCabutTangguhRef.docNo}${sprinCabutTangguhRef.formattedDate ? `, tanggal ${sprinCabutTangguhRef.formattedDate}` : ''}`;
+      } else if (baKaburRef.found && baKaburRef.docNo) {
+        autoDasarLanjutan = `Berita Acara Tersangka Melarikan Diri Nomor: ${baKaburRef.docNo}${baKaburRef.formattedDate ? `, tanggal ${baKaburRef.formattedDate}` : ''}`;
+      }
+    }
+  }
+  const dasarHanLanjutan = explicitDasarLanjutan || autoDasarLanjutan;
+  const alasanHanLanjutan = pickField('ALASAN_HAN_LANJUTAN');
+
+  // 7. Kronologis Melarikan Diri
+  const kronologisMelarikanDiri = pickField('KRONOLOGIS_MELARIKAN_DIRI');
+
+  return {
+    NAMA_RUMAH_SAKIT: namaRumahSakit,
+    ALAMAT_RUMAH_SAKIT: alamatRumahSakit,
+    NAMA_DOKTER: namaDokter,
+    HASIL_DIAGNOSA_DOKTER: hasilDiagnosaDokter,
+    NO_SURAT_DOKTER: noSuratDokter,
+    TGL_SURAT_DOKTER: tglSuratDokter,
+    NO_SURAT_DOKTER_SEHAT: noSuratDokterSehat,
+    TGL_SURAT_DOKTER_SEHAT: tglSuratDokterSehat,
+    NO_SURAT_RAWAT_INAP: noSuratRawatInap,
+    TGL_SURAT_RAWAT_INAP: tglSuratRawatInap,
+    TGL_MULAI_RAWAT_INAP: tglMulaiRawatInap,
+    TGL_SELESAI_RAWAT_INAP: tglSelesaiRawatInap,
+    NO_SPRIN_KELUAR_HAN: noSprinKeluarHan,
+    TGL_SPRIN_KELUAR_HAN: tglSprinKeluarHan,
+    NO_SPRIN_BANTAR_HAN: noSprinBantarHan,
+    TGL_SPRIN_BANTAR_HAN: tglSprinBantarHan,
+    NO_SPRIN_CABUT_BANTAR_HAN: noSprinCabutBantarHan,
+    TGL_SPRIN_CABUT_BANTAR_HAN: tglSprinCabutBantarHan,
+    URAIAN_BANTAR_HAN: uraianBantarHan,
+    URAIAN_CABUT_BANTAR: uraianCabutBantar,
+    ...waktuBantarTags,
+    ...waktuCabutBantarTags,
+    NO_SPRIN_HAN_LANJUTAN: noSprinHanLanjutan,
+    TGL_SPRIN_HAN_LANJUTAN: tglSprinHanLanjutan,
+    DASAR_HAN_LANJUTAN: dasarHanLanjutan,
+    ALASAN_HAN_LANJUTAN: alasanHanLanjutan,
+    ...waktuHanLanjutanTags,
+    ...waktuKaburTags,
+    KRONOLOGIS_MELARIKAN_DIRI: kronologisMelarikanDiri
+  };
+}
+
+/**
+ * TAHAP 5: Kelompok Penghentian Penyidikan (SP3) & Keadilan Restoratif (23 s.d. 34 — 8 Tag Baru)
+ */
+export const TAHAP_1_TAG_KEYS = [
+  'NO_SPRIN_KAP',
+  'TGL_SPRIN_KAP',
+  'NO_SPRIN_LEPAS_KAP',
+  'TGL_SPRIN_LEPAS_KAP',
+  'HARI_LEPAS_KAP',
+  'TANGGAL_LEPAS_KAP',
+  'BULAN_LEPAS_KAP',
+  'TAHUN_LEPAS_KAP',
+  'TERBILANG_TAHUN_LEPAS_KAP',
+  'JAM_LEPAS_KAP',
+  'NAMA_SAKSI_1',
+  'TTL_SAKSI_1',
+  'PEKERJAAN_SAKSI_1',
+  'KEWARGANEGARAAN_SAKSI_1',
+  'AGAMA_SAKSI_1',
+  'ALAMAT_SAKSI_1',
+  'NAMA_SAKSI_2',
+  'TTL_SAKSI_2',
+  'PEKERJAAN_SAKSI_2',
+  'KEWARGANEGARAAN_SAKSI_2',
+  'AGAMA_SAKSI_2',
+  'ALAMAT_SAKSI_2',
+  'HARI_HAN_PU',
+  'TANGGAL_HAN_PU',
+  'BULAN_HAN_PU',
+  'TAHUN_HAN_PU',
+  'TERBILANG_TAHUN_HAN_PU',
+  'JAM_HAN_PU',
+  'TEMPAT_HAN_PU',
+  'TEMPAT_AKHIR_HAN'
+];
+
+export const PENGGELEDAHAN_TAG_KEYS = [
+  'HARI_GELEDAH',
+  'TANGGAL_GELEDAH',
+  'BULAN_GELEDAH',
+  'TAHUN_GELEDAH',
+  'TERBILANG_TAHUN_GELEDAH',
+  'JAM_GELEDAH',
+  'LOKASI_GELEDAH',
+  'URAIAN_HASIL_GELEDAH',
+  'NO_SPRIN_GELEDAH',
+  'TGL_SPRIN_GELEDAH',
+  'TGL_BA_GELEDAH',
+  'NO_SURAT_IZIN_GELEDAH',
+  'TGL_SURAT_IZIN_GELEDAH',
+  'NO_TAP_IZIN_GELEDAH',
+  'TGL_TAP_IZIN_GELEDAH',
+  'NAMA_PENGHUNI_GELEDAH',
+  'NIK_PENGHUNI_GELEDAH',
+  'TTL_PENGHUNI_GELEDAH',
+  'PEKERJAAN_PENGHUNI_GELEDAH',
+  'KEWARGANEGARAAN_PENGHUNI_GELEDAH',
+  'AGAMA_PENGHUNI_GELEDAH',
+  'ALAMAT_PENGHUNI_GELEDAH',
+  'JABATAN_SAKSI_1',
+  'JABATAN_SAKSI_2'
+];
+
+export const PENGHENTIAN_RJ_TAG_KEYS = [
+  'ALASAN_PENGHENTIAN_SIDIK',
+  'TGL_GELAR_BERSAMA_PU',
+  'NO_TAP_HENTI_LIDIK',
+  'TGL_TAP_HENTI_LIDIK',
+  'JENIS_KELAMIN_PELAPOR',
+  'TTL_PELAPOR',
+  'PEKERJAAN_PELAPOR',
+  'ALAMAT_PELAPOR'
+];
+
+export const PENGHENTIAN_RJ_PERSIST_KEYS = [
+  ...PENGHENTIAN_RJ_TAG_KEYS,
+  'NO_SP_HENTI_SIDIK',
+  'TGL_SP_HENTI_SIDIK',
+  'NO_TAP_HENTI_SIDIK',
+  'TGL_TAP_HENTI_SIDIK',
+  'NO_TAP_CABUT_HENTI_SIDIK',
+  'TGL_TAP_CABUT_HENTI_SIDIK',
+  'NO_PUTUSAN_PRAPID',
+  'TGL_PUTUSAN_PRAPID'
+];
+
+export const PASAL_24_ALASAN_PENGHENTIAN_OPTIONS = [
+  'tidak terdapat cukup alat bukti',
+  'peristiwa tersebut bukan merupakan tindak pidana',
+  'penyidikan dihentikan demi hukum',
+  'terdapat putusan pengadilan berkekuatan hukum tetap atas perkara yang sama',
+  'kedaluarsa',
+  'tersangka meninggal dunia',
+  'ditariknya pengaduan pada tindak pidana aduan',
+  'tercapainya penyelesaian perkara melalui mekanisme keadilan restoratif',
+  'tersangka membayar maksimum pidana denda kategori II',
+  'tersangka membayar maksimum pidana denda kategori IV'
+];
+
+export const AUDIT_NEW_DOCS_43 = [
+  // Tahap 1 (9)
+  { tahap: 1, code: '10.1_SPRIN_TUGAS_PENANGKAPAN', canonical: 'SPGAS_KAP' },
+  { tahap: 1, code: '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA', canonical: 'SPRIN_LEPAS_KAP_DAN_BA' },
+  { tahap: 1, code: '10.3_SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA' },
+  { tahap: 1, code: '10.4_SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA' },
+  { tahap: 1, code: '13.1_SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA' },
+  { tahap: 1, code: '14.0_SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA' },
+  { tahap: 1, code: '14.1a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA' },
+  { tahap: 1, code: '14.3a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA' },
+  { tahap: 1, code: '14.5a_SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA' },
+  // Tahap 2 (5)
+  { tahap: 2, code: '01_SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN', canonical: 'SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN' },
+  { tahap: 2, code: '02_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK', canonical: 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK' },
+  { tahap: 2, code: '03_SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN', canonical: 'SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN' },
+  { tahap: 2, code: '04_SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN', canonical: 'SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN' },
+  { tahap: 2, code: '05_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN', canonical: 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN' },
+  // Tahap 3 (8)
+  { tahap: 3, code: '06_SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN', canonical: 'SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN' },
+  { tahap: 3, code: '07_SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN', canonical: 'SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN' },
+  { tahap: 3, code: '08_SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN', canonical: 'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN' },
+  { tahap: 3, code: '09_SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA' },
+  { tahap: 3, code: '10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN', canonical: 'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN' },
+  { tahap: 3, code: '11_SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA' },
+  { tahap: 3, code: '12_SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN', canonical: 'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN' },
+  { tahap: 3, code: '13_SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA' },
+  // Tahap 4 (9)
+  { tahap: 4, code: '14_SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS', canonical: 'SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS' },
+  { tahap: 4, code: '15_SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN', canonical: 'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN' },
+  { tahap: 4, code: '16_SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA' },
+  { tahap: 4, code: '17_SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP', canonical: 'SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP' },
+  { tahap: 4, code: '18_SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN', canonical: 'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN' },
+  { tahap: 4, code: '19_SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA' },
+  { tahap: 4, code: '20_SPRIN_DAN_BA_PENAHANAN_LANJUTAN', canonical: 'SPRIN_DAN_BA_PENAHANAN_LANJUTAN' },
+  { tahap: 4, code: '21_SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA', canonical: 'SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA' },
+  { tahap: 4, code: '22_BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI', canonical: 'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI' },
+  // Tahap 5 (12)
+  { tahap: 5, code: '23_SPRIN_PENGHENTIAN_PENYIDIKAN', canonical: 'SPRIN_PENGHENTIAN_PENYIDIKAN' },
+  { tahap: 5, code: '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN', canonical: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN' },
+  { tahap: 5, code: '25_SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU', canonical: 'SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU' },
+  { tahap: 5, code: '26_SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN', canonical: 'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN' },
+  { tahap: 5, code: '27_SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN', canonical: 'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN' },
+  { tahap: 5, code: '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU', canonical: 'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' },
+  { tahap: 5, code: '29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU', canonical: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' },
+  { tahap: 5, code: '30_SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU', canonical: 'SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU' },
+  { tahap: 5, code: '31_SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF', canonical: 'SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF' },
+  { tahap: 5, code: '32_SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ', canonical: 'SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ' },
+  { tahap: 5, code: '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF', canonical: 'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF' },
+  { tahap: 5, code: '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ', canonical: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ' }
+];
+
+export const AUDIT_NEW_TAGS_163 = [
+  ...TAHAP_1_TAG_KEYS,
+  ...PENGGELEDAHAN_TAG_KEYS,
+  ...PENANGGUHAN_ALIH_TAG_KEYS,
+  ...PEMBANTARAN_LANJUTAN_TAG_KEYS,
+  ...PENGHENTIAN_RJ_TAG_KEYS
+];
+
+const EMPTY_PENGHENTIAN_RJ_CFG = Object.freeze({
+  isPenghentianRjDoc: false,
+  subtype: null,
+  group: null,
+  isKejaksaanSurat: false,
+  needsAlasanPenghentian: false,
+  needsTglGelarBersamaPu: false,
+  needsPrapidPencabutan: false,
+  needsPelaporIdentity: false,
+  needsTapHentiLidikRef: false,
+  needsInvestigatorSlotCleanup: false
+});
+
+export function getPenghentianRjConfig(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  const map = {
+    SPRIN_PENGHENTIAN_PENYIDIKAN: {
+      subtype: '23_SPRIN_HENTI',
+      group: 'UMUM_PENCABUTAN',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: true
+    },
+    SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN: {
+      subtype: '24_TAP_HENTI',
+      group: 'UMUM_PENCABUTAN',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: false
+    },
+    SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU: {
+      subtype: '25_SURAT_PU_HENTI',
+      group: 'UMUM_PENCABUTAN',
+      isKejaksaanSurat: true,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: false
+    },
+    SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN: {
+      subtype: '26_SPRIN_CABUT_HENTI',
+      group: 'UMUM_PENCABUTAN',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: false,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: true,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: true
+    },
+    SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN: {
+      subtype: '27_TAP_CABUT_HENTI',
+      group: 'UMUM_PENCABUTAN',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: false,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: true,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: false
+    },
+    SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU: {
+      subtype: '28_SPRIN_HENTI_GELAR',
+      group: 'GELAR_BERSAMA_PU',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: true,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: true
+    },
+    SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU: {
+      subtype: '29_TAP_HENTI_GELAR',
+      group: 'GELAR_BERSAMA_PU',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: true,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: false
+    },
+    SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU: {
+      subtype: '30_SURAT_PU_HENTI_GELAR',
+      group: 'GELAR_BERSAMA_PU',
+      isKejaksaanSurat: true,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: true,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: false
+    },
+    SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF: {
+      subtype: '31_SPRIN_HENTI_LIDIK_RJ',
+      group: 'RESTORATIF_LIDIK',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: false,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: true,
+      needsInvestigatorSlotCleanup: true
+    },
+    SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ: {
+      subtype: '32_TAP_HENTI_LIDIK_RJ',
+      group: 'RESTORATIF_LIDIK',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: false,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: true,
+      needsTapHentiLidikRef: true,
+      needsInvestigatorSlotCleanup: false
+    },
+    SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF: {
+      subtype: '33_SPRIN_HENTI_SIDIK_RJ',
+      group: 'RESTORATIF_SIDIK',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: false,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: true,
+      needsInvestigatorSlotCleanup: true
+    },
+    SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ: {
+      subtype: '34_TAP_HENTI_SIDIK_RJ',
+      group: 'RESTORATIF_SIDIK',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: false,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: true,
+      needsTapHentiLidikRef: true,
+      needsInvestigatorSlotCleanup: false
+    }
+  };
+
+  if (map[canon]) {
+    return { isPenghentianRjDoc: true, ...map[canon] };
+  }
+  if (canon === 'SP_HENTI_SIDIK' || canon === 'TAP_HENTI_SIDIK') {
+    return {
+      isPenghentianRjDoc: true,
+      subtype: canon,
+      group: 'UMUM_PENCABUTAN',
+      isKejaksaanSurat: false,
+      needsAlasanPenghentian: true,
+      needsTglGelarBersamaPu: false,
+      needsPrapidPencabutan: false,
+      needsPelaporIdentity: false,
+      needsTapHentiLidikRef: false,
+      needsInvestigatorSlotCleanup: canon === 'SP_HENTI_SIDIK'
+    };
+  }
+  return { ...EMPTY_PENGHENTIAN_RJ_CFG };
+}
+
+export function extractPelaporProfileFromCase(activeCase = {}) {
+  const c = activeCase && typeof activeCase === 'object' ? activeCase : {};
+  const refs = c.references && typeof c.references === 'object' ? c.references : {};
+  const dumas = (c.dumas && typeof c.dumas === 'object' ? c.dumas : refs.dumas) || {};
+  const firstPelaporList =
+    (Array.isArray(c.pelapor_list) && c.pelapor_list[0]) ||
+    (Array.isArray(refs.pelapor_list) && refs.pelapor_list[0]) ||
+    (Array.isArray(c.victims) && c.victims[0]) ||
+    (Array.isArray(refs.victims) && refs.victims[0]) ||
+    null;
+
+  const pickVal = (...vals) => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null) {
+        const s = String(v).trim();
+        if (s && s !== '-' && !/^(\.{2,}|\u2026+|null|undefined)$/i.test(s)) return s;
+      }
+    }
+    return '';
+  };
+
+  const nama = pickVal(
+    firstPelaporList?.nama,
+    firstPelaporList?.nama_lengkap,
+    firstPelaporList?.name,
+    c.nama_pelapor,
+    c.pelapor_name,
+    dumas.nama_pelapor,
+    dumas.pelapor_name
+  );
+  const jenis_kelamin = pickVal(
+    firstPelaporList?.jenis_kelamin,
+    firstPelaporList?.jk,
+    c.pelapor_jk,
+    c.pelapor_jenis_kelamin,
+    refs.pelapor_jk,
+    refs.pelapor_jenis_kelamin,
+    dumas.pelapor_jk,
+    dumas.pelapor_jenis_kelamin
+  );
+  const rawTempatLahir = pickVal(
+    firstPelaporList?.tempat_lahir,
+    c.pelapor_tempat_lahir,
+    refs.pelapor_tempat_lahir,
+    dumas.pelapor_tempat_lahir
+  );
+  const rawTglLahir = pickVal(
+    firstPelaporList?.tanggal_lahir,
+    firstPelaporList?.tgl_lahir,
+    c.pelapor_tanggal_lahir,
+    c.pelapor_tgl_lahir,
+    refs.pelapor_tanggal_lahir,
+    dumas.pelapor_tanggal_lahir
+  );
+  const ttlCombined = (rawTempatLahir && rawTglLahir)
+    ? `${rawTempatLahir}, ${formatTanggalIndonesia(rawTglLahir)}`
+    : '';
+  const ttl = pickVal(
+    firstPelaporList?.ttl,
+    c.pelapor_ttl,
+    refs.pelapor_ttl,
+    dumas.pelapor_ttl,
+    ttlCombined,
+    rawTempatLahir
+  );
+  const pekerjaan = pickVal(
+    firstPelaporList?.pekerjaan,
+    c.pelapor_pekerjaan,
+    refs.pelapor_pekerjaan,
+    dumas.pelapor_pekerjaan
+  );
+  const alamat = pickVal(
+    firstPelaporList?.alamat,
+    c.pelapor_alamat,
+    refs.pelapor_alamat,
+    dumas.pelapor_alamat
+  );
+
+  return {
+    nama,
+    jenis_kelamin,
+    ttl,
+    pekerjaan,
+    alamat,
+    isIncomplete: !jenis_kelamin || !ttl || !pekerjaan || !alamat
+  };
+}
+
+function extractCasePenghentianRjRefs(archivedDocs = [], activeCase = {}) {
+  const refRoot = (activeCase?.references?.penghentianRj && typeof activeCase.references.penghentianRj === 'object')
+    ? activeCase.references.penghentianRj
+    : {};
+  const docs = Array.isArray(archivedDocs) ? archivedDocs : [];
+  const isPlaceholderStr = (val) => !val || /^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(val).trim());
+  const merged = {};
+
+  const matchingDocs = docs
+    .filter((d) => {
+      if (!d || typeof d !== 'object') return false;
+      const rc = String(d.template_code || d.code || '').toUpperCase().trim();
+      const rt = String(d.doc_title || d.title || d.judul || '').toUpperCase().trim();
+      return getPenghentianRjConfig(rc, rt).isPenghentianRjDoc || rc === 'SPRIN_SIDIK_LANJUTAN';
+    })
+    .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+  matchingDocs.forEach((doc) => {
+    const ext = extractArchivedDocNumberAndDate(doc);
+    const mv = ext.metaObj || {};
+    PENGHENTIAN_RJ_PERSIST_KEYS.forEach((k) => {
+      const v = mv[k] ?? mv[k.toLowerCase()];
+      if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+        merged[k] = String(v).trim();
+      }
+    });
+  });
+
+  PENGHENTIAN_RJ_PERSIST_KEYS.forEach((k) => {
+    const v = refRoot[k];
+    if (v !== undefined && v !== null && String(v).trim() && !isPlaceholderStr(v)) {
+      merged[k] = String(v).trim();
+    }
+  });
+
+  return merged;
+}
+
+/**
+ * Resolver terpusat 8 tag baru Penghentian Penyidikan & Keadilan Restoratif + sinkronisasi rujukan SP3 & Praperadilan.
+ */
+export function resolvePenghentianRjTagValues({
+  cleanInput = {},
+  archivedDocs = [],
+  activeCase = {},
+  penghentianCfg = EMPTY_PENGHENTIAN_RJ_CFG,
+  effectiveNomorSurat = '',
+  effectiveTanggalSurat = '',
+  fallbackRawGelarPerkara = '',
+  forFormUi = false
+} = {}) {
+  const isPlaceholderStr = (val) => {
+    if (val === null || val === undefined) return true;
+    const s = String(val).trim();
+    return s === '' || s === '-' || /^(\.{2,}|\u2026+)$/.test(s) || /^(null|undefined)$/i.test(s);
+  };
+  const pickFirstClean = (...vals) => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null && !isPlaceholderStr(v)) {
+        return String(v).trim();
+      }
+    }
+    return '';
+  };
+  const fmtDate = (val) => {
+    if (!val || isPlaceholderStr(val)) return '';
+    return forFormUi ? (toIsoDateString(val) || String(val).trim()) : formatTanggalIndonesia(val);
+  };
+
+  const savedState = extractCasePenghentianRjRefs(archivedDocs, activeCase);
+  const pelaporProfile = extractPelaporProfileFromCase(activeCase);
+
+  const spHentiRef = getDokumenRef(archivedDocs, [
+    'SPRIN_PENGHENTIAN_PENYIDIKAN',
+    '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
+    'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+    '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+    'SP_HENTI_SIDIK',
+    'SPRIN_HENTI_SIDIK',
+    'SP3'
+  ]);
+  const tapHentiRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+    '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    '29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+    '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+    'TAP_HENTI_SIDIK',
+    'KETETAPAN_HENTI_SIDIK'
+  ]);
+  const tapCabutHentiRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+    '27_SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+    'TAP_CABUT_HENTI_SIDIK',
+    'S-1.9'
+  ]);
+  const tapHentiLidikRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ',
+    '32_SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ',
+    'TAP_HENTI_LIDIK_RJ',
+    'TAP_HENTI_LIDIK',
+    'A-15.1',
+    'A.15.1'
+  ]);
+  const gelarArchRef = getDokumenRef(archivedDocs, ['GELAR_PERKARA', 'LAPORAN_HASIL_GELAR_PERKARA', 'LHP_GELAR']);
+
+  const isThisSprinHenti =
+    penghentianCfg.subtype === '23_SPRIN_HENTI' ||
+    penghentianCfg.subtype === '28_SPRIN_HENTI_GELAR' ||
+    penghentianCfg.subtype === '33_SPRIN_HENTI_SIDIK_RJ' ||
+    penghentianCfg.subtype === 'SP_HENTI_SIDIK';
+  const isThisTapHenti =
+    penghentianCfg.subtype === '24_TAP_HENTI' ||
+    penghentianCfg.subtype === '29_TAP_HENTI_GELAR' ||
+    penghentianCfg.subtype === '34_TAP_HENTI_SIDIK_RJ' ||
+    penghentianCfg.subtype === 'TAP_HENTI_SIDIK';
+
+  const alasanPenghentianSidik = pickFirstClean(
+    cleanInput.ALASAN_PENGHENTIAN_SIDIK,
+    cleanInput.alasan_penghentian_sidik,
+    savedState.ALASAN_PENGHENTIAN_SIDIK,
+    activeCase?.alasan_penghentian_sidik,
+    activeCase?.references?.alasan_penghentian_sidik
+  );
+  const tglGelarBersamaPu = fmtDate(pickFirstClean(
+    cleanInput.TGL_GELAR_BERSAMA_PU,
+    cleanInput.tgl_gelar_bersama_pu,
+    cleanInput.TANGGAL_GELAR_BERSAMA_PU,
+    cleanInput.tanggal_gelar_bersama_pu,
+    savedState.TGL_GELAR_BERSAMA_PU,
+    fallbackRawGelarPerkara,
+    cleanInput.TANGGAL_GELAR_PERKARA,
+    cleanInput.TGL_GELAR_PERKARA,
+    gelarArchRef.rawDate || gelarArchRef.formattedDate,
+    activeCase?.tgl_gelar_perkara,
+    activeCase?.references?.tgl_gelar_perkara
+  ));
+
+  const noTapHentiLidik = pickFirstClean(
+    cleanInput.NO_TAP_HENTI_LIDIK,
+    cleanInput.no_tap_henti_lidik,
+    cleanInput.NOMOR_TAP_HENTI_LIDIK,
+    penghentianCfg.subtype === '32_TAP_HENTI_LIDIK_RJ' ? effectiveNomorSurat : '',
+    tapHentiLidikRef.docNo,
+    savedState.NO_TAP_HENTI_LIDIK,
+    activeCase?.no_tap_henti_lidik
+  );
+  const tglTapHentiLidik = fmtDate(pickFirstClean(
+    cleanInput.TGL_TAP_HENTI_LIDIK,
+    cleanInput.tgl_tap_henti_lidik,
+    cleanInput.TANGGAL_TAP_HENTI_LIDIK,
+    penghentianCfg.subtype === '32_TAP_HENTI_LIDIK_RJ' ? effectiveTanggalSurat : '',
+    tapHentiLidikRef.rawDate || tapHentiLidikRef.formattedDate,
+    savedState.TGL_TAP_HENTI_LIDIK,
+    activeCase?.tgl_tap_henti_lidik
+  ));
+
+  const jenisKelaminPelapor = pickFirstClean(
+    cleanInput.JENIS_KELAMIN_PELAPOR,
+    cleanInput.jenis_kelamin_pelapor,
+    cleanInput.PELAPOR_JENIS_KELAMIN,
+    cleanInput.pelapor_jenis_kelamin,
+    cleanInput.PELAPOR_JK,
+    savedState.JENIS_KELAMIN_PELAPOR,
+    pelaporProfile.jenis_kelamin
+  );
+  const ttlPelapor = pickFirstClean(
+    cleanInput.TTL_PELAPOR,
+    cleanInput.ttl_pelapor,
+    cleanInput.PELAPOR_TTL,
+    cleanInput.pelapor_ttl,
+    savedState.TTL_PELAPOR,
+    pelaporProfile.ttl
+  );
+  const pekerjaanPelapor = pickFirstClean(
+    cleanInput.PEKERJAAN_PELAPOR,
+    cleanInput.pekerjaan_pelapor,
+    cleanInput.PELAPOR_PEKERJAAN,
+    cleanInput.pelapor_pekerjaan,
+    savedState.PEKERJAAN_PELAPOR,
+    pelaporProfile.pekerjaan
+  );
+  const alamatPelapor = pickFirstClean(
+    cleanInput.ALAMAT_PELAPOR,
+    cleanInput.alamat_pelapor,
+    cleanInput.PELAPOR_ALAMAT,
+    cleanInput.pelapor_alamat,
+    savedState.ALAMAT_PELAPOR,
+    pelaporProfile.alamat
+  );
+
+  // Rujukan SP3 & Praperadilan Sinkronisasi
+  const noSpHentiSidik = pickFirstClean(
+    cleanInput.NO_SP_HENTI_SIDIK,
+    cleanInput.no_sp_henti_sidik,
+    cleanInput.NOMOR_SP_HENTI_SIDIK,
+    isThisSprinHenti ? effectiveNomorSurat : '',
+    spHentiRef.docNo,
+    savedState.NO_SP_HENTI_SIDIK,
+    activeCase?.no_sp_henti_sidik
+  );
+  const tglSpHentiSidik = fmtDate(pickFirstClean(
+    cleanInput.TGL_SP_HENTI_SIDIK,
+    cleanInput.tgl_sp_henti_sidik,
+    cleanInput.TANGGAL_SP_HENTI_SIDIK,
+    isThisSprinHenti ? effectiveTanggalSurat : '',
+    spHentiRef.rawDate || spHentiRef.formattedDate,
+    savedState.TGL_SP_HENTI_SIDIK,
+    activeCase?.tgl_sp_henti_sidik
+  ));
+
+  const noTapHentiSidik = pickFirstClean(
+    cleanInput.NO_TAP_HENTI_SIDIK,
+    cleanInput.no_tap_henti_sidik,
+    cleanInput.NOMOR_TAP_HENTI_SIDIK,
+    isThisTapHenti ? effectiveNomorSurat : '',
+    tapHentiRef.docNo,
+    savedState.NO_TAP_HENTI_SIDIK,
+    activeCase?.no_tap_henti_sidik
+  );
+  const tglTapHentiSidik = fmtDate(pickFirstClean(
+    cleanInput.TGL_TAP_HENTI_SIDIK,
+    cleanInput.tgl_tap_henti_sidik,
+    cleanInput.TANGGAL_TAP_HENTI_SIDIK,
+    isThisTapHenti ? effectiveTanggalSurat : '',
+    tapHentiRef.rawDate || tapHentiRef.formattedDate,
+    savedState.TGL_TAP_HENTI_SIDIK,
+    activeCase?.tgl_tap_henti_sidik
+  ));
+
+  const noTapCabutHentiSidik = pickFirstClean(
+    cleanInput.NO_TAP_CABUT_HENTI_SIDIK,
+    cleanInput.no_tap_cabut_henti_sidik,
+    cleanInput.NOMOR_TAP_CABUT_HENTI_SIDIK,
+    penghentianCfg.subtype === '27_TAP_CABUT_HENTI' ? effectiveNomorSurat : '',
+    tapCabutHentiRef.docNo,
+    savedState.NO_TAP_CABUT_HENTI_SIDIK,
+    activeCase?.no_tap_cabut_henti_sidik
+  );
+  const tglTapCabutHentiSidik = fmtDate(pickFirstClean(
+    cleanInput.TGL_TAP_CABUT_HENTI_SIDIK,
+    cleanInput.tgl_tap_cabut_henti_sidik,
+    cleanInput.TANGGAL_TAP_CABUT_HENTI_SIDIK,
+    penghentianCfg.subtype === '27_TAP_CABUT_HENTI' ? effectiveTanggalSurat : '',
+    tapCabutHentiRef.rawDate || tapCabutHentiRef.formattedDate,
+    savedState.TGL_TAP_CABUT_HENTI_SIDIK,
+    activeCase?.tgl_tap_cabut_henti_sidik
+  ));
+
+  const noPutusanPrapid = pickFirstClean(
+    cleanInput.NO_PUTUSAN_PRAPID,
+    cleanInput.no_putusan_prapid,
+    cleanInput.NOMOR_PUTUSAN_PRAPID,
+    cleanInput.nomor_putusan_prapid,
+    savedState.NO_PUTUSAN_PRAPID,
+    activeCase?.no_putusan_prapid,
+    activeCase?.references?.no_putusan_prapid
+  );
+  const tglPutusanPrapid = fmtDate(pickFirstClean(
+    cleanInput.TGL_PUTUSAN_PRAPID,
+    cleanInput.tgl_putusan_prapid,
+    cleanInput.TANGGAL_PUTUSAN_PRAPID,
+    cleanInput.tanggal_putusan_prapid,
+    savedState.TGL_PUTUSAN_PRAPID,
+    activeCase?.tgl_putusan_prapid,
+    activeCase?.references?.tgl_putusan_prapid
+  ));
+
+  return {
+    ALASAN_PENGHENTIAN_SIDIK: alasanPenghentianSidik,
+    TGL_GELAR_BERSAMA_PU: tglGelarBersamaPu,
+    NO_TAP_HENTI_LIDIK: noTapHentiLidik,
+    TGL_TAP_HENTI_LIDIK: tglTapHentiLidik,
+    JENIS_KELAMIN_PELAPOR: jenisKelaminPelapor,
+    TTL_PELAPOR: ttlPelapor,
+    PEKERJAAN_PELAPOR: pekerjaanPelapor,
+    ALAMAT_PELAPOR: alamatPelapor,
+    NO_SP_HENTI_SIDIK: noSpHentiSidik,
+    TGL_SP_HENTI_SIDIK: tglSpHentiSidik,
+    NO_TAP_HENTI_SIDIK: noTapHentiSidik,
+    TGL_TAP_HENTI_SIDIK: tglTapHentiSidik,
+    NO_TAP_CABUT_HENTI_SIDIK: noTapCabutHentiSidik,
+    TGL_TAP_CABUT_HENTI_SIDIK: tglTapCabutHentiSidik,
+    NO_PUTUSAN_PRAPID: noPutusanPrapid,
+    TGL_PUTUSAN_PRAPID: tglPutusanPrapid
+  };
+}
 
 /**
  * Mengecek apakah sebuah kode template termasuk kategori surat individual per-tersangka.
@@ -2563,11 +4634,30 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     if (rawCode === 'SPGAS_SIDIK_LANJUTAN' || rawCode === 'SPRIN_GAS_SIDIK_LANJUTAN' || rawCode === 'SP_GAS_SIDIK_LANJUTAN') {
       assignDocumentAliases(['SPGAS_SIDIK_LANJUTAN', 'SPRIN_GAS_SIDIK_LANJUTAN', 'SP_GAS_SIDIK_LANJUTAN', 'GAS_SIDIK_LANJUTAN'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
     }
-    if (rawCode === 'SP_HENTI_SIDIK' || rawCode === 'SPRIN_HENTI_SIDIK' || rawCode === 'SP3') {
-      assignDocumentAliases(['SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+    if (
+      rawCode === 'SP_HENTI_SIDIK' ||
+      rawCode === 'SPRIN_HENTI_SIDIK' ||
+      rawCode === 'SP3' ||
+      rawCode === 'SPRIN_PENGHENTIAN_PENYIDIKAN' ||
+      rawCode === 'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      rawCode === 'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF'
+    ) {
+      assignDocumentAliases(['SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3', rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
     }
-    if (rawCode === 'TAP_HENTI_SIDIK' || rawCode === 'KETETAPAN_HENTI_SIDIK') {
-      assignDocumentAliases(['TAP_HENTI_SIDIK', 'KETETAPAN_HENTI_SIDIK'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+    if (
+      rawCode === 'TAP_HENTI_SIDIK' ||
+      rawCode === 'KETETAPAN_HENTI_SIDIK' ||
+      rawCode === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN' ||
+      rawCode === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      rawCode === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ'
+    ) {
+      assignDocumentAliases(['TAP_HENTI_SIDIK', 'KETETAPAN_HENTI_SIDIK', rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+    }
+    if (rawCode === 'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN') {
+      assignDocumentAliases(['TAP_CABUT_HENTI_SIDIK', rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+    }
+    if (rawCode === 'SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ') {
+      assignDocumentAliases(['TAP_HENTI_LIDIK', rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
     }
 
     // - Tahap Sidik: SPRIN_SIDIK & SPGAS_SIDIK (terbaru di arsip menang atas kolom lama di cases)
@@ -2653,54 +4743,63 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     }
     if (rawCode === 'SPRIN_HAN_DAN_BA' || rawCode.includes('HAN')) {
       const hanStage = getDetentionStageConfig(rawCode, docTitle);
-      if (hanStage.stage === 'PU') {
-        assignDocumentAliases(
-          [rawCode, 'SPRIN_HAN_KN', 'PANJANG_HAN_KN', 'PERPANJANGAN_HAN', 'PERPANJANGAN_HAN_PU', 'SPRIN_PANJANG_HAN_40_KN_DAN_BA', 'MINTA_PANJANG_HAN_40_KN'],
-          docNo,
-          docDateFormatted,
-          dasarKalimat,
-          rawDocDate
-        );
-        setBothCase('PANJANG_HAN_KN', mv?.PANJANG_HAN_KN || mv?.NO_PANJANG_HAN_KN || docNo || '');
-      } else if (hanStage.stage === 'PN1') {
-        assignDocumentAliases(
-          [rawCode, 'SPRIN_HAN_PN_1', 'SPRIN_HAN_PN1', 'TAP_HAN_PN_1', 'TAP_HAN_PN1', 'PERPANJANGAN_HAN_PN_1', 'PERPANJANGAN_PN_1', 'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA', 'MINTA_PANJANG_HAN_30_KPN1'],
-          docNo,
-          docDateFormatted,
-          dasarKalimat,
-          rawDocDate
-        );
-        setBothCase('TAP_HAN_PN_1', mv?.TAP_HAN_PN_1 || mv?.NO_TAP_HAN_PN_1 || docNo || '');
-      } else if (hanStage.stage === 'PN2') {
-        assignDocumentAliases(
-          [rawCode, 'SPRIN_HAN_PN_2', 'SPRIN_HAN_PN2', 'TAP_HAN_PN_2', 'TAP_HAN_PN2', 'PERPANJANGAN_HAN_PN_2', 'PERPANJANGAN_PN_2', 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA', 'MINTA_PANJANG_HAN_30_KPN2'],
-          docNo,
-          docDateFormatted,
-          dasarKalimat,
-          rawDocDate
-        );
-        setBothCase('TAP_HAN_PN_2', mv?.TAP_HAN_PN_2 || mv?.NO_TAP_HAN_PN_2 || docNo || '');
-      } else {
-        assignDocumentAliases(
-          [rawCode, 'SPRIN_HAN_DAN_BA', 'SP_HAN', 'SPRIN_HAN', 'BA_HAN', 'SURAT_PERINTAH_PENAHANAN'],
-          docNo,
-          docDateFormatted,
-          dasarKalimat,
-          rawDocDate
-        );
-      }
-      if (mv?.TEMPAT_PENAHANAN || mv?.TEMPAT_HAN) {
-        const archivedTempat = mv.TEMPAT_PENAHANAN || mv.TEMPAT_HAN;
-        setBothCase('TEMPAT_PENAHANAN', archivedTempat);
-        setBothCase('TEMPAT_HAN', archivedTempat);
-        setBothCase('TEMPAT_RUTAN_HAN', archivedTempat);
+      if (!hanStage.isKeluarHanDoc && !hanStage.isPenangguhanAlihDoc && !hanStage.isPembantaranLanjutanDoc) {
+        if (hanStage.stage === 'PU') {
+          assignDocumentAliases(
+            [rawCode, 'SPRIN_HAN_KN', 'PANJANG_HAN_KN', 'PERPANJANGAN_HAN', 'PERPANJANGAN_HAN_PU', 'SPRIN_PANJANG_HAN_40_KN_DAN_BA', 'MINTA_PANJANG_HAN_40_KN'],
+            docNo,
+            docDateFormatted,
+            dasarKalimat,
+            rawDocDate
+          );
+          setBothCase('PANJANG_HAN_KN', mv?.PANJANG_HAN_KN || mv?.NO_PANJANG_HAN_KN || docNo || '');
+        } else if (hanStage.stage === 'PN1') {
+          assignDocumentAliases(
+            [rawCode, 'SPRIN_HAN_PN_1', 'SPRIN_HAN_PN1', 'TAP_HAN_PN_1', 'TAP_HAN_PN1', 'PERPANJANGAN_HAN_PN_1', 'PERPANJANGAN_PN_1', 'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA', 'MINTA_PANJANG_HAN_30_KPN1'],
+            docNo,
+            docDateFormatted,
+            dasarKalimat,
+            rawDocDate
+          );
+          setBothCase('TAP_HAN_PN_1', mv?.TAP_HAN_PN_1 || mv?.NO_TAP_HAN_PN_1 || docNo || '');
+        } else if (hanStage.stage === 'PN2') {
+          assignDocumentAliases(
+            [rawCode, 'SPRIN_HAN_PN_2', 'SPRIN_HAN_PN2', 'TAP_HAN_PN_2', 'TAP_HAN_PN2', 'PERPANJANGAN_HAN_PN_2', 'PERPANJANGAN_PN_2', 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA', 'MINTA_PANJANG_HAN_30_KPN2'],
+            docNo,
+            docDateFormatted,
+            dasarKalimat,
+            rawDocDate
+          );
+          setBothCase('TAP_HAN_PN_2', mv?.TAP_HAN_PN_2 || mv?.NO_TAP_HAN_PN_2 || docNo || '');
+        } else {
+          assignDocumentAliases(
+            [rawCode, 'SPRIN_HAN_DAN_BA', 'SP_HAN', 'SPRIN_HAN', 'BA_HAN', 'SURAT_PERINTAH_PENAHANAN'],
+            docNo,
+            docDateFormatted,
+            dasarKalimat,
+            rawDocDate
+          );
+        }
+        if (mv?.TEMPAT_PENAHANAN || mv?.TEMPAT_HAN) {
+          const archivedTempat = mv.TEMPAT_PENAHANAN || mv.TEMPAT_HAN;
+          setBothCase('TEMPAT_PENAHANAN', archivedTempat);
+          setBothCase('TEMPAT_HAN', archivedTempat);
+          setBothCase('TEMPAT_RUTAN_HAN', archivedTempat);
+        }
       }
     }
     if (rawCode.includes('SITA')) {
       assignDocumentAliases([rawCode, 'SP_SITA', 'SPRIN_SITA', 'SPRIN_SITA_UMUM', 'SURAT_PERINTAH_PENYITAAN'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
     }
     if (rawCode.includes('GELEDAH')) {
-      assignDocumentAliases([rawCode, 'SP_GELEDAH', 'SPRIN_GELEDAH', 'SURAT_PERINTAH_PENGGELEDAHAN'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+      if (
+        rawCode === 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK' ||
+        rawCode === 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN'
+      ) {
+        assignDocumentAliases([rawCode, 'SP_GELEDAH', 'SPRIN_GELEDAH', 'SURAT_PERINTAH_PENGGELEDAHAN'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+      } else {
+        assignDocumentAliases([rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+      }
     }
 
     // - Berkas Perkara (Tahap 1, P-19, Tahap 2)
@@ -3160,6 +5259,230 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
   setBothCase('TGL_AKHIR_HAN_PN_2', ctxTglAkhirPn2);
   setBothCase('TGL_AKHIR_JANG_HAN_PN2', ctxTglAkhirPn2);
   setBothCase('TANGGAL_AKHIR_HAN_PN2', ctxTglAkhirPn2);
+  setBothCase('TEMPAT_HAN_PU', ctxTempatHan);
+  setBothCase('TEMPAT_HAN_PN1', ctxTempatHan);
+  setBothCase('TEMPAT_HAN_PN2', ctxTempatHan);
+  setBothCase('TEMPAT_AKHIR_HAN', ctxTempatHan);
+
+  // Rujukan otomatis SP.Kap, SP.Kap.Lepas, & Waktu BA Lepas Kap + Perpanjangan PU/PN1/PN2 + Saksi 1/2
+  const sprinKapRefCtx = getDokumenRef(arsipDocs, ['SPRIN_KAP_DAN_BA', 'SPRIN_KAP', 'SP_KAP'], targetTskForDetentionCtx);
+  const ctxNoSprinKap = targetTskForDetentionCtx?.NO_SPRIN_KAP || targetTskForDetentionCtx?.no_sprin_kap || sprinKapRefCtx.docNo || context.NO_SPRIN_KAP || '';
+  const ctxTglSprinKap = targetTskForDetentionCtx?.TGL_SPRIN_KAP || (options.forFormUi ? sprinKapRefCtx.rawDate : sprinKapRefCtx.formattedDate) || context.TGL_SPRIN_KAP || '';
+  if (ctxNoSprinKap) setBothCase('NO_SPRIN_KAP', ctxNoSprinKap);
+  if (ctxTglSprinKap) {
+    setBothCase('TGL_SPRIN_KAP', ctxTglSprinKap);
+    setBothCase('TANGGAL_SPRIN_KAP', ctxTglSprinKap);
+  }
+
+  const sprinLepasKapRefCtx = getDokumenRef(
+    arsipDocs,
+    ['SPRIN_LEPAS_KAP_DAN_BA', '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA', 'SPRIN_LEPAS_KAP', 'S-6.12', 'S-6.13'],
+    targetTskForDetentionCtx
+  );
+  const ctxNoSprinLepasKap = targetTskForDetentionCtx?.NO_SPRIN_LEPAS_KAP || targetTskForDetentionCtx?.no_sprin_lepas_kap || sprinLepasKapRefCtx.docNo || context.NO_SPRIN_LEPAS_KAP || '';
+  const ctxTglSprinLepasKap = targetTskForDetentionCtx?.TGL_SPRIN_LEPAS_KAP || (options.forFormUi ? sprinLepasKapRefCtx.rawDate : sprinLepasKapRefCtx.formattedDate) || context.TGL_SPRIN_LEPAS_KAP || '';
+  if (ctxNoSprinLepasKap) {
+    setBothCase('NO_SPRIN_LEPAS_KAP', ctxNoSprinLepasKap);
+    setBothCase('NOMOR_SPRIN_LEPAS_KAP', ctxNoSprinLepasKap);
+  }
+  if (ctxTglSprinLepasKap) {
+    setBothCase('TGL_SPRIN_LEPAS_KAP', ctxTglSprinLepasKap);
+    setBothCase('TANGGAL_SPRIN_LEPAS_KAP', ctxTglSprinLepasKap);
+  }
+
+  const lepasMetaCtx = sprinLepasKapRefCtx.metaObj || {};
+  const fallbackSuratDateCtx = activeFormValues?.TANGGAL_SURAT || options.docDate || '';
+  const waktuLepasCtx = buildWaktuBATags(
+    lepasMetaCtx.TANGGAL_LEPAS_KAP_DATE || lepasMetaCtx.TANGGAL_LEPAS_KAP_ISO || lepasMetaCtx.TGL_LEPAS_KAP || sprinLepasKapRefCtx.rawDate || '',
+    lepasMetaCtx.JAM_LEPAS_KAP_TIME || lepasMetaCtx.JAM_LEPAS_KAP || '',
+    'LEPAS_KAP',
+    fallbackSuratDateCtx
+  );
+  Object.entries(waktuLepasCtx).forEach(([wk, wv]) => {
+    if (wv) setBothCase(wk, wv);
+  });
+
+  const hanPuTagsCtx = buildWaktuBATags(
+    resolvedDetentionCtx.puDocDateRaw || ctxTglMulaiPu || ctxTglSprinHanKn || '',
+    '09:00',
+    'HAN_PU',
+    fallbackSuratDateCtx
+  );
+  Object.entries(hanPuTagsCtx).forEach(([wk, wv]) => {
+    if (wv) setBothCase(wk, wv);
+  });
+  const hanPn1TagsCtx = buildWaktuBATags(
+    resolvedDetentionCtx.pn1DocDateRaw || ctxTglMulaiPn1 || ctxTglSprinHanPn1 || '',
+    '09:00',
+    'HAN_PN1',
+    fallbackSuratDateCtx
+  );
+  Object.entries(hanPn1TagsCtx).forEach(([wk, wv]) => {
+    if (wv) setBothCase(wk, wv);
+  });
+  const hanPn2TagsCtx = buildWaktuBATags(
+    resolvedDetentionCtx.pn2DocDateRaw || ctxTglMulaiPn2 || ctxTglSprinHanPn2 || '',
+    '09:00',
+    'HAN_PN2',
+    fallbackSuratDateCtx
+  );
+  Object.entries(hanPn2TagsCtx).forEach(([wk, wv]) => {
+    if (wv) setBothCase(wk, wv);
+  });
+
+  // Fallback 2 Saksi BA (12 tag) dari daftar saksi perkara jika tersedia
+  [0, 1].forEach((sIdx) => {
+    const num = sIdx + 1;
+    const saksiItem = saksiClean[sIdx] ? normalizeSubjectRecord(saksiClean[sIdx], sIdx, 'Saksi') : null;
+    if (saksiItem) {
+      if (!context[`NAMA_SAKSI_${num}`]) setBothCase(`NAMA_SAKSI_${num}`, saksiItem.nama || '');
+      if (!context[`TTL_SAKSI_${num}`]) setBothCase(`TTL_SAKSI_${num}`, saksiItem.ttl || '');
+      if (!context[`PEKERJAAN_SAKSI_${num}`]) setBothCase(`PEKERJAAN_SAKSI_${num}`, saksiItem.pekerjaan || '');
+      if (!context[`KEWARGANEGARAAN_SAKSI_${num}`]) setBothCase(`KEWARGANEGARAAN_SAKSI_${num}`, saksiItem.kewarganegaraan || '');
+      if (!context[`AGAMA_SAKSI_${num}`]) setBothCase(`AGAMA_SAKSI_${num}`, saksiItem.agama || '');
+      if (!context[`ALAMAT_SAKSI_${num}`]) setBothCase(`ALAMAT_SAKSI_${num}`, saksiItem.alamat || '');
+    }
+  });
+
+  // Rujukan Pengantar Tahap 1, Surat P-19, & Pengantar Tahap 2 via getDokumenRef
+  const tahap1RefCtx = getDokumenRef(arsipDocs, ['PENGANTAR_BP_TAHAP1', 'PENGANTAR_TAHAP_1', 'PENGANTAR_TAHAP1', 'PENGANTAR_BP_TAHAP_1']);
+  if (tahap1RefCtx.docNo) {
+    setBothCase('NOMOR_PENGANTAR_TAHAP_1', tahap1RefCtx.docNo);
+    setBothCase('NO_PENGANTAR_TAHAP_1', tahap1RefCtx.docNo);
+    setBothCase('NOMOR_PENGANTAR_TAHAP1', tahap1RefCtx.docNo);
+    const tglThp1Ctx = options.forFormUi ? tahap1RefCtx.rawDate : tahap1RefCtx.formattedDate;
+    if (tglThp1Ctx) {
+      setBothCase('TANGGAL_PENGANTAR_TAHAP_1', tglThp1Ctx);
+      setBothCase('TGL_PENGANTAR_TAHAP_1', tglThp1Ctx);
+      setBothCase('TANGGAL_PENGANTAR_TAHAP1', tglThp1Ctx);
+    }
+  }
+
+  const tahap2RefCtx = getDokumenRef(arsipDocs, ['PENGANTAR_TAHAP2', 'PENGANTAR_TAHAP_2', 'PENGANTAR_KIRIM_TSK_BB_TAHAP_2', 'PENGANTAR_PENGIRIMAN_TSK_DAN_BB_TAHAP_2']);
+  if (tahap2RefCtx.docNo) {
+    setBothCase('NO_PENGANTAR_TAHAP_2', tahap2RefCtx.docNo);
+    setBothCase('NOMOR_PENGANTAR_TAHAP_2', tahap2RefCtx.docNo);
+    const tglThp2Ctx = options.forFormUi ? tahap2RefCtx.rawDate : tahap2RefCtx.formattedDate;
+    if (tglThp2Ctx) {
+      setBothCase('TANGGAL_PENGANTAR_TAHAP_2', tglThp2Ctx);
+      setBothCase('TGL_PENGANTAR_TAHAP_2', tglThp2Ctx);
+    }
+  }
+
+  // Rujukan & State Kelompok Penggeledahan (24 Tag Baru) pada konteks perkara
+  const geledahStateCtx = extractCaseGeledahRefs(arsipDocs, activeCase);
+  const sprinGeledahCtx = getDokumenRef(arsipDocs, [
+    'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK',
+    '02_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK',
+    'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN',
+    '05_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN'
+  ]);
+  const izinGeledahCtx = getDokumenRef(arsipDocs, [
+    'SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN',
+    '04_SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN',
+    'S-15.5'
+  ]);
+  const formatGeledahDateCtx = (val) => {
+    if (!val) return '';
+    return options.forFormUi ? (toIsoDateString(val) || val) : formatTanggalIndonesia(val);
+  };
+  const ctxNoSprinGeledah = sprinGeledahCtx.docNo || geledahStateCtx.NO_SPRIN_GELEDAH || '';
+  const ctxTglSprinGeledah = formatGeledahDateCtx(sprinGeledahCtx.rawDate || sprinGeledahCtx.formattedDate || geledahStateCtx.TGL_SPRIN_GELEDAH || '');
+  const ctxRawTglBaGeledah = geledahStateCtx.TANGGAL_GELEDAH_DATE || sprinGeledahCtx.metaObj?.TANGGAL_GELEDAH_DATE || sprinGeledahCtx.rawDate || geledahStateCtx.TGL_BA_GELEDAH || '';
+  const ctxTglBaGeledah = formatGeledahDateCtx(ctxRawTglBaGeledah);
+  const ctxNoSuratIzinGeledah = izinGeledahCtx.docNo || geledahStateCtx.NO_SURAT_IZIN_GELEDAH || '';
+  const ctxTglSuratIzinGeledah = formatGeledahDateCtx(izinGeledahCtx.rawDate || izinGeledahCtx.formattedDate || geledahStateCtx.TGL_SURAT_IZIN_GELEDAH || '');
+
+  setBothCase('NO_SPRIN_GELEDAH', ctxNoSprinGeledah);
+  setBothCase('TGL_SPRIN_GELEDAH', ctxTglSprinGeledah);
+  setBothCase('TGL_BA_GELEDAH', ctxTglBaGeledah);
+  setBothCase('NO_SURAT_IZIN_GELEDAH', ctxNoSuratIzinGeledah);
+  setBothCase('TGL_SURAT_IZIN_GELEDAH', ctxTglSuratIzinGeledah);
+  setBothCase('NO_TAP_IZIN_GELEDAH', geledahStateCtx.NO_TAP_IZIN_GELEDAH || '');
+  setBothCase('TGL_TAP_IZIN_GELEDAH', formatGeledahDateCtx(geledahStateCtx.TGL_TAP_IZIN_GELEDAH || ''));
+  setBothCase('LOKASI_GELEDAH', geledahStateCtx.LOKASI_GELEDAH || '');
+  setBothCase('URAIAN_HASIL_GELEDAH', geledahStateCtx.URAIAN_HASIL_GELEDAH || '');
+
+  [
+    'NAMA_PENGHUNI_GELEDAH', 'NIK_PENGHUNI_GELEDAH', 'TTL_PENGHUNI_GELEDAH',
+    'PEKERJAAN_PENGHUNI_GELEDAH', 'KEWARGANEGARAAN_PENGHUNI_GELEDAH',
+    'AGAMA_PENGHUNI_GELEDAH', 'ALAMAT_PENGHUNI_GELEDAH',
+    'JABATAN_SAKSI_1', 'JABATAN_SAKSI_2'
+  ].forEach((gk) => {
+    if (geledahStateCtx[gk]) setBothCase(gk, geledahStateCtx[gk]);
+  });
+  [
+    'NAMA_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1',
+    'NAMA_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2'
+  ].forEach((sk) => {
+    if (geledahStateCtx[sk] && !context[sk]) setBothCase(sk, geledahStateCtx[sk]);
+  });
+
+  const waktuGeledahCtx = buildWaktuBATags(
+    ctxRawTglBaGeledah,
+    geledahStateCtx.JAM_GELEDAH_TIME || geledahStateCtx.JAM_GELEDAH || '',
+    'GELEDAH',
+    fallbackSuratDateCtx
+  );
+  Object.entries(waktuGeledahCtx).forEach(([wk, wv]) => {
+    if (wv) setBothCase(wk, wv);
+  });
+
+  // Rujukan & State Kelompok Penangguhan & Pengalihan Jenis Penahanan (52 Tag Baru)
+  const targetSubjPenangguhanCtx =
+    (Array.isArray(targetSubjects) && targetSubjects[0]) ||
+    options?.activeSuspect ||
+    (Array.isArray(enrichedTersangkaClean) && enrichedTersangkaClean[0]) ||
+    null;
+  const penangguhanAlihCtxMap = resolvePenangguhanAlihTagValues({
+    cleanInput: activeFormValues || {},
+    archivedDocs: arsipDocs,
+    activeCase,
+    targetSuspect: targetSubjPenangguhanCtx,
+    activeRawDate: fallbackSuratDateCtx,
+    forFormUi: Boolean(options?.forFormUi)
+  });
+  Object.entries(penangguhanAlihCtxMap).forEach(([pk, pv]) => {
+    setBothCase(pk, pv);
+  });
+
+  // Rujukan & State Kelompok Rawat Inap, Pembantaran, Penahanan Lanjutan & Melarikan Diri (49 Tag Baru)
+  const pembantaranLanjutanCtxMap = resolvePembantaranLanjutanTagValues({
+    cleanInput: activeFormValues || {},
+    archivedDocs: arsipDocs,
+    activeCase,
+    targetSuspect: targetSubjPenangguhanCtx,
+    activeRawDate: fallbackSuratDateCtx,
+    forFormUi: Boolean(options?.forFormUi)
+  });
+  Object.entries(pembantaranLanjutanCtxMap).forEach(([pk, pv]) => {
+    setBothCase(pk, pv);
+  });
+
+  // Sinkronisasi 3 tag shared Sisa Masa Tahanan apabila baru tersimpan pada state Tahap 4 (20/21)
+  const pemLanjSavedCtx = extractCasePembantaranLanjutanRefs(arsipDocs, activeCase, targetSubjPenangguhanCtx);
+  const sharedLanjMulaiCtx = context.TGL_MULAI_HAN_LANJUTAN || (pemLanjSavedCtx.TGL_MULAI_HAN_LANJUTAN ? (options?.forFormUi ? (toIsoDateString(pemLanjSavedCtx.TGL_MULAI_HAN_LANJUTAN) || pemLanjSavedCtx.TGL_MULAI_HAN_LANJUTAN) : formatTanggalIndonesia(pemLanjSavedCtx.TGL_MULAI_HAN_LANJUTAN)) : '');
+  const sharedLanjAkhirCtx = context.TGL_AKHIR_HAN_LANJUTAN || (pemLanjSavedCtx.TGL_AKHIR_HAN_LANJUTAN ? (options?.forFormUi ? (toIsoDateString(pemLanjSavedCtx.TGL_AKHIR_HAN_LANJUTAN) || pemLanjSavedCtx.TGL_AKHIR_HAN_LANJUTAN) : formatTanggalIndonesia(pemLanjSavedCtx.TGL_AKHIR_HAN_LANJUTAN)) : '');
+  const sharedSisaHariCtx = context.SISA_HARI_HAN || pemLanjSavedCtx.SISA_HARI_HAN || hitungLamaHariInklusif(pemLanjSavedCtx.TGL_MULAI_HAN_LANJUTAN, pemLanjSavedCtx.TGL_AKHIR_HAN_LANJUTAN);
+  if (sharedLanjMulaiCtx && !context.TGL_MULAI_HAN_LANJUTAN) setBothCase('TGL_MULAI_HAN_LANJUTAN', sharedLanjMulaiCtx);
+  if (sharedLanjAkhirCtx && !context.TGL_AKHIR_HAN_LANJUTAN) setBothCase('TGL_AKHIR_HAN_LANJUTAN', sharedLanjAkhirCtx);
+  if (sharedSisaHariCtx && !context.SISA_HARI_HAN) setBothCase('SISA_HARI_HAN', sharedSisaHariCtx);
+
+  // Rujukan & State Kelompok Penghentian Penyidikan & Keadilan Restoratif (Tahap 5 — 8 Tag Baru + SP3/Prapid)
+  const penghentianRjCtxMap = resolvePenghentianRjTagValues({
+    cleanInput: activeFormValues || {},
+    archivedDocs: arsipDocs,
+    activeCase,
+    fallbackRawGelarPerkara: context.TANGGAL_GELAR_PERKARA || context.TGL_GELAR_PERKARA || '',
+    forFormUi: Boolean(options?.forFormUi)
+  });
+  Object.entries(penghentianRjCtxMap).forEach(([pk, pv]) => {
+    // Jangan timpa default JENIS_KELAMIN_PELAPOR dari populateSubjectPrefixVariables bila pelapor_jk kosong saat bukan mode UI/RJ
+    if (pk === 'JENIS_KELAMIN_PELAPOR' && !pv && context.JENIS_KELAMIN_PELAPOR && !options?.forFormUi) {
+      return;
+    }
+    setBothCase(pk, pv);
+  });
 
   // NAMA_TERSANGKA_DKK universal & penanda boolean tunggal vs jamak (IS_SINGLE_TSK, IS_MULTI_TSK, IS_SINGLE_TERLAPOR, IS_MULTI_TERLAPOR)
   const activeSuspectListForDkkCtx = enrichedTersangkaClean.length > 0 ? enrichedTersangkaClean : (targetSubjects.length > 0 ? targetSubjects : terlaporClean);
@@ -3185,6 +5508,23 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
 
   // Auto-Fill Rujukan Surat Pengantar Kembali P-19 & Nomor P-21 dari arsip perkara aktif
   const resolvedP19Ctx = resolvePengantarKembaliP19FromArchive(arsipDocs, activeCase);
+  const p19MetaCtx = resolvedP19Ctx?.metaObj || {};
+  const suratP19RefCtx = getDokumenRef(arsipDocs, ['SURAT_P19', 'P19_KN', 'P19']);
+  const ctxSuratP19 =
+    p19MetaCtx.SURAT_P19 ||
+    p19MetaCtx.NO_SURAT_P19 ||
+    p19MetaCtx.NOMOR_SURAT_P19 ||
+    p19MetaCtx.NO_P19_KN ||
+    suratP19RefCtx.docNo ||
+    activeCase?.surat_p19 ||
+    activeCase?.references?.surat_p19 ||
+    '';
+  if (ctxSuratP19) {
+    setBothCase('SURAT_P19', ctxSuratP19);
+    setBothCase('NO_SURAT_P19', ctxSuratP19);
+    setBothCase('NOMOR_SURAT_P19', ctxSuratP19);
+    setBothCase('NO_P19_KN', ctxSuratP19);
+  }
   if (resolvedP19Ctx.found && resolvedP19Ctx.docNo) {
     const p19DateVal = options.forFormUi ? resolvedP19Ctx.rawDocDate : resolvedP19Ctx.formattedDocDate;
     [
@@ -3586,11 +5926,53 @@ export function terbilangAngka(n) {
   if (n < 1000) return terbilangAngka(Math.floor(n / 100)) + ' ratus' + (n % 100 !== 0 ? ' ' + terbilangAngka(n % 100) : '');
   if (n < 2000) return 'seribu' + (n - 1000 !== 0 ? ' ' + terbilangAngka(n - 1000) : '');
   if (n < 1000000) return terbilangAngka(Math.floor(n / 1000)) + ' ribu' + (n % 1000 !== 0 ? ' ' + terbilangAngka(n % 1000) : '');
+  if (n < 1000000000) return terbilangAngka(Math.floor(n / 1000000)) + ' juta' + (n % 1000000 !== 0 ? ' ' + terbilangAngka(n % 1000000) : '');
+  if (n < 1000000000000) return terbilangAngka(Math.floor(n / 1000000000)) + ' miliar' + (n % 1000000000 !== 0 ? ' ' + terbilangAngka(n % 1000000000) : '');
+  if (n < 1000000000000000) return terbilangAngka(Math.floor(n / 1000000000000)) + ' triliun' + (n % 1000000000000 !== 0 ? ' ' + terbilangAngka(n % 1000000000000) : '');
   return n.toString();
 }
 
 export const terbilang = terbilangAngka;
 export const angkaKeTerbilang = terbilangAngka;
+
+function parseNominalDigits(angka) {
+  if (angka === null || angka === undefined || angka === '') return NaN;
+  if (typeof angka === 'number') {
+    return Number.isFinite(angka) ? Math.trunc(Math.abs(angka)) : NaN;
+  }
+  let raw = String(angka).trim();
+  if (!raw || /^(\.{2,}|\u2026+|-|null|undefined)$/i.test(raw)) return NaN;
+  raw = raw
+    .replace(/rp\.?/gi, '')
+    .replace(/idr/gi, '')
+    .replace(/[,./]-$/g, '')
+    .replace(/[,.]00$/g, '')
+    .replace(/[^\d]/g, '');
+  if (!raw) return NaN;
+  const parsed = parseInt(raw, 10);
+  return Number.isFinite(parsed) && !Number.isNaN(parsed) ? parsed : NaN;
+}
+
+/**
+ * Memformat angka nominal rupiah dengan pemisah ribuan titik Indonesia (contoh: 10000000 -> "10.000.000").
+ */
+export function formatNominalRibuan(angka) {
+  const numericVal = parseNominalDigits(angka);
+  if (!Number.isFinite(numericVal) || Number.isNaN(numericVal)) return '';
+  return new Intl.NumberFormat('id-ID').format(numericVal);
+}
+
+/**
+ * Mengonversi angka nominal rupiah menjadi kalimat terbilang bahasa Indonesia huruf kecil yang rapi
+ * (contoh: 10000000 -> "sepuluh juta rupiah", "Rp 1.500.000,-" -> "satu juta lima ratus ribu rupiah").
+ */
+export function terbilangRupiah(angka) {
+  const numericVal = parseNominalDigits(angka);
+  if (!Number.isFinite(numericVal) || Number.isNaN(numericVal)) return '';
+  if (numericVal === 0) return 'nol rupiah';
+  const words = terbilangAngka(numericVal).replace(/\s+/g, ' ').trim().toLowerCase();
+  return words ? `${words} rupiah` : '';
+}
 
 /**
  * Mengonversi angka bilangan menjadi format naskah dinas "N (terbilang)",
@@ -3631,7 +6013,8 @@ export function resolvePengantarKembaliP19FromArchive(archivedDocs = [], activeC
         doc,
         docNo: ext.docNo,
         rawDocDate: ext.rawDocDate,
-        formattedDocDate: ext.formattedDocDate
+        formattedDocDate: ext.formattedDocDate,
+        metaObj: ext.metaObj || {}
       };
     })
     .filter((entry) => isValidOfficialDocNumber(entry.docNo))
@@ -3643,7 +6026,8 @@ export function resolvePengantarKembaliP19FromArchive(archivedDocs = [], activeC
       found: true,
       docNo: latest.docNo,
       rawDocDate: latest.rawDocDate,
-      formattedDocDate: latest.formattedDocDate
+      formattedDocDate: latest.formattedDocDate,
+      metaObj: latest.metaObj
     };
   }
 
@@ -4013,6 +6397,166 @@ export function parseDateParts(dateInput) {
 }
 
 /**
+ * Membangun 6 tag waktu BA standar secara konsisten berdasarkan suffix:
+ * HARI_${suffix}, TANGGAL_${suffix}, BULAN_${suffix}, TAHUN_${suffix}, TERBILANG_TAHUN_${suffix}, JAM_${suffix}.
+ * Jika dateStr kosong/placeholder, otomatis fallback ke fallbackDateStr.
+ */
+export function buildWaktuBATags(dateStr = '', timeStr = '', suffix = 'BA', fallbackDateStr = '') {
+  const cleanSuffix = String(suffix || '')
+    .toUpperCase()
+    .trim()
+    .replace(/[^A-Z0-9_]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+  if (!cleanSuffix) return {};
+
+  const isEmptyOrPlaceholder = (v) => {
+    if (v === null || v === undefined) return true;
+    const s = String(v).trim();
+    return !s || /^(\.{2,}|\u2026+|-|null|undefined)$/i.test(s);
+  };
+
+  const effectiveDate = !isEmptyOrPlaceholder(dateStr)
+    ? dateStr
+    : (!isEmptyOrPlaceholder(fallbackDateStr) ? fallbackDateStr : '');
+  const parts = parseDateParts(effectiveDate);
+  const parsedTanggal = parts.tanggal ? String(parseInt(parts.tanggal, 10) || parts.tanggal) : '';
+  const tahunVal = parts.tahun || '';
+  const terbilangThnVal = (tahunVal ? tahunKeTerbilang(Number(tahunVal)) : '') || parts.terbilangTahun || '';
+  const jamVal = !isEmptyOrPlaceholder(timeStr)
+    ? (formatJamPolri(timeStr) || String(timeStr).trim())
+    : '';
+
+  return {
+    [`HARI_${cleanSuffix}`]: parts.hari || '',
+    [`TANGGAL_${cleanSuffix}`]: parsedTanggal,
+    [`BULAN_${cleanSuffix}`]: parts.bulan || '',
+    [`TAHUN_${cleanSuffix}`]: tahunVal,
+    [`TERBILANG_TAHUN_${cleanSuffix}`]: terbilangThnVal,
+    [`JAM_${cleanSuffix}`]: jamVal
+  };
+}
+
+/**
+ * Mencari rujukan nomor & tanggal dokumen dari riwayat arsip Mindik perkara.
+ * Urutan prioritas: (1) dokumen sah milik tersangkaId terkait -> (2) dokumen sah level perkara (tanpa target per-tersangka) -> kosong (fallback ke input manual).
+ */
+export function getDokumenRef(mindikHistory = [], templateKeys = [], tersangkaId = null) {
+  const emptyRef = {
+    found: false,
+    docNo: '',
+    nomor_surat: '',
+    tanggal_surat: '',
+    rawDate: '',
+    formattedDate: '',
+    metaObj: {},
+    doc: null
+  };
+  const docs = Array.isArray(mindikHistory) ? mindikHistory : [];
+  if (docs.length === 0) return emptyRef;
+
+  const rawKeyList = (Array.isArray(templateKeys) ? templateKeys : [templateKeys])
+    .map(k => String(k || '').toUpperCase().trim())
+    .filter(Boolean);
+  if (rawKeyList.length === 0) return emptyRef;
+
+  const rawSet = new Set(rawKeyList);
+  const canonSet = new Set(rawKeyList.map(k => toCanonicalMindikCode(k)));
+
+  const normalizeName = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const suspectIdStr = (tersangkaId && typeof tersangkaId === 'object')
+    ? String(tersangkaId.id || tersangkaId.suspect_id || '').trim()
+    : (tersangkaId !== null && tersangkaId !== undefined && String(tersangkaId).trim() && !/\s/.test(String(tersangkaId).trim())
+      ? String(tersangkaId).trim()
+      : '');
+  const suspectNameStr = normalizeName(
+    (tersangkaId && typeof tersangkaId === 'object')
+      ? (tersangkaId.nama || tersangkaId.nama_lengkap || tersangkaId.name || '')
+      : (typeof tersangkaId === 'string' ? tersangkaId : '')
+  );
+
+  const matchingDocs = docs
+    .filter((doc) => {
+      if (!doc || typeof doc !== 'object') return false;
+      const docRawUpper = String(doc.template_code || doc.code || doc.original_template_code || '').toUpperCase().trim();
+      const docTitle = doc.doc_title || doc.title || doc.document_name || '';
+      const docCanon = toCanonicalMindikCode(docRawUpper, docTitle);
+      return rawSet.has(docRawUpper) || rawSet.has(docCanon) || canonSet.has(docCanon);
+    })
+    .map((doc) => {
+      const ext = extractArchivedDocNumberAndDate(doc);
+      const mv = ext.metaObj || {};
+      const targetInfo = extractDocTargetSuspectInfo(mv);
+      const candidateNames = new Set(targetInfo.names.map(normalizeName).filter(Boolean));
+      [
+        doc.target_subject,
+        doc.target_suspect_name,
+        mv.target_subject,
+        mv.target_subject_name,
+        mv.target_suspect_name,
+        mv.NAMA_TERSANGKA,
+        mv.nama_tersangka,
+        mv.TERSANGKA_NAMA,
+        mv.tersangka_nama,
+        mv.NAMA_TSK,
+        mv.nama_tsk
+      ].forEach((n) => {
+        const cleanN = normalizeName(n);
+        if (cleanN && cleanN !== '-' && cleanN !== 'null' && cleanN !== 'undefined') {
+          candidateNames.add(cleanN);
+        }
+      });
+      const candidateIds = new Set(targetInfo.ids.map(v => String(v).trim()).filter(Boolean));
+      if (doc.target_suspect_id) candidateIds.add(String(doc.target_suspect_id).trim());
+      if (doc.target_subject_id) candidateIds.add(String(doc.target_subject_id).trim());
+      return {
+        doc,
+        docNo: ext.docNo,
+        rawDate: ext.rawDocDate || '',
+        formattedDate: ext.formattedDocDate || '',
+        metaObj: mv,
+        ids: Array.from(candidateIds),
+        names: Array.from(candidateNames),
+        hasExplicitTarget: candidateIds.size > 0 || candidateNames.size > 0
+      };
+    })
+    .filter((entry) => isValidOfficialDocNumber(entry.docNo))
+    .sort((a, b) => new Date(a.doc?.created_at || 0).getTime() - new Date(b.doc?.created_at || 0).getTime());
+
+  if (matchingDocs.length === 0) return emptyRef;
+
+  const toResult = (entry) => ({
+    found: true,
+    docNo: entry.docNo,
+    nomor_surat: entry.docNo,
+    tanggal_surat: entry.formattedDate || entry.rawDate || '',
+    rawDate: entry.rawDate,
+    formattedDate: entry.formattedDate,
+    metaObj: entry.metaObj,
+    doc: entry.doc
+  });
+
+  if (suspectIdStr || suspectNameStr) {
+    for (let i = matchingDocs.length - 1; i >= 0; i--) {
+      const entry = matchingDocs[i];
+      if ((suspectIdStr && entry.ids.includes(suspectIdStr)) || (suspectNameStr && entry.names.includes(suspectNameStr))) {
+        return toResult(entry);
+      }
+    }
+    // Fallback ke dokumen level perkara yang tidak terikat tersangka spesifik lain
+    for (let i = matchingDocs.length - 1; i >= 0; i--) {
+      const entry = matchingDocs[i];
+      if (!entry.hasExplicitTarget) {
+        return toResult(entry);
+      }
+    }
+    return emptyRef;
+  }
+
+  return toResult(matchingDocs[matchingDocs.length - 1]);
+}
+
+/**
  * Kalkulasi otomatis tanggal berakhir masa penahanan inklusif (tanggal mulai sudah terhitung sebagai hari ke-1).
  * Rumus: akhirIso = addDaysToIsoDate(mulaiIso, durasiHari - 1).
  * Mengembalikan format ISO YYYY-MM-DD tanpa pergeseran zona waktu.
@@ -4128,6 +6672,7 @@ export function getDetentionStageConfig(rawCode = '', title = '') {
   const upTitle = String(title || '').toUpperCase().trim();
   const canon = toCanonicalMindikCode(upCode, upTitle);
   const combined = `${upCode} ${canon} ${upTitle}`;
+  const isFamilyLetter = FAMILY_NOTIFICATION_TEMPLATES.has(canon) || combined.includes('PEMBERITAHUAN') || combined.includes('KELUARGA');
 
   const isKeluarHan =
     canon === 'SPRIN_KELUAR_HAN' ||
@@ -4138,10 +6683,81 @@ export function getDetentionStageConfig(rawCode = '', title = '') {
     return {
       isDetentionDoc: false,
       isKeluarHanDoc: true,
+      isPenangguhanAlihDoc: false,
+      isPembantaranLanjutanDoc: false,
       stage: 'KELUAR_HAN',
       durationDays: 0,
       lamaText: '',
       hasBa: true,
+      isPnStage: false
+    };
+  }
+
+  const isPembantaranLanjutanKabur =
+    [
+      'SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS',
+      'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+      'SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA',
+      'SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP',
+      'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+      'SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA',
+      'SPRIN_DAN_BA_PENAHANAN_LANJUTAN',
+      'SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA',
+      'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI'
+    ].includes(canon) ||
+    combined.includes('PEMBANTARAN') ||
+    combined.includes('BANTAR') ||
+    combined.includes('RAWAT_INAP') ||
+    combined.includes('RAWAT INAP') ||
+    combined.includes('HAN_LANJUTAN') ||
+    combined.includes('PENAHANAN LANJUTAN') ||
+    combined.includes('MELARIKAN_DIRI') ||
+    combined.includes('MELARIKAN DIRI') ||
+    combined.includes('KABUR');
+
+  if (isPembantaranLanjutanKabur) {
+    return {
+      isDetentionDoc: false,
+      isKeluarHanDoc: false,
+      isPenangguhanAlihDoc: false,
+      isPembantaranLanjutanDoc: true,
+      stage: 'PEMBANTARAN_LANJUTAN',
+      durationDays: 0,
+      lamaText: '',
+      hasBa: false,
+      isPnStage: false
+    };
+  }
+
+  const isPenangguhanOrAlihHan =
+    [
+      'SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN',
+      'SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN',
+      'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+      'SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA',
+      'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+      'SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA',
+      'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+      'SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA'
+    ].includes(canon) ||
+    combined.includes('PENANGGUHAN') ||
+    combined.includes('TANGGUH') ||
+    combined.includes('PENGALIHAN') ||
+    combined.includes('ALIH_JENIS') ||
+    combined.includes('ALIH_HAN') ||
+    combined.includes('UANG_JAMINAN') ||
+    combined.includes('UANG_TANGGUNGAN');
+
+  if (isPenangguhanOrAlihHan) {
+    return {
+      isDetentionDoc: false,
+      isKeluarHanDoc: false,
+      isPenangguhanAlihDoc: true,
+      isPembantaranLanjutanDoc: false,
+      stage: 'PENANGGUHAN_ALIH',
+      durationDays: 0,
+      lamaText: '',
+      hasBa: false,
       isPnStage: false
     };
   }
@@ -4153,7 +6769,7 @@ export function getDetentionStageConfig(rawCode = '', title = '') {
     (combined.includes('HAN') && (combined.includes('PN 2') || combined.includes('PN.2') || combined.includes('PN_2') || combined.includes('KPN2') || combined.includes('KPN 2') || combined.includes('KE-2')));
 
   if (isPn2) {
-    const hasBa = canon === 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA' || upCode.includes('DAN_BA') || upCode.startsWith('SPRIN_') || upCode.startsWith('BA_');
+    const hasBa = !isFamilyLetter && (canon === 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA' || upCode.includes('DAN_BA') || upCode.startsWith('SPRIN_') || upCode.startsWith('BA_'));
     return {
       isDetentionDoc: true,
       stage: 'PN2',
@@ -4171,7 +6787,7 @@ export function getDetentionStageConfig(rawCode = '', title = '') {
     (combined.includes('HAN') && (combined.includes('PN 1') || combined.includes('PN.1') || combined.includes('PN_1') || combined.includes('KPN1') || combined.includes('KPN 1') || combined.includes('PENGADILAN NEGERI')));
 
   if (isPn1) {
-    const hasBa = canon === 'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA' || upCode.includes('DAN_BA') || upCode.startsWith('SPRIN_') || upCode.startsWith('BA_');
+    const hasBa = !isFamilyLetter && (canon === 'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA' || upCode.includes('DAN_BA') || upCode.startsWith('SPRIN_') || upCode.startsWith('BA_'));
     return {
       isDetentionDoc: true,
       stage: 'PN1',
@@ -4196,7 +6812,7 @@ export function getDetentionStageConfig(rawCode = '', title = '') {
     ));
 
   if (isPu) {
-    const hasBa = canon === 'SPRIN_PANJANG_HAN_40_KN_DAN_BA' || upCode.includes('DAN_BA') || upCode.startsWith('SPRIN_') || upCode.startsWith('BA_');
+    const hasBa = !isFamilyLetter && (canon === 'SPRIN_PANJANG_HAN_40_KN_DAN_BA' || upCode.includes('DAN_BA') || upCode.startsWith('SPRIN_') || upCode.startsWith('BA_'));
     return {
       isDetentionDoc: true,
       stage: 'PU',
@@ -4221,7 +6837,7 @@ export function getDetentionStageConfig(rawCode = '', title = '') {
       stage: 'SP_HAN',
       durationDays: 20,
       lamaText: '20 (dua puluh) hari',
-      hasBa: true,
+      hasBa: !isFamilyLetter,
       isPnStage: false
     };
   }
@@ -5033,7 +7649,7 @@ function analyzeInvestigatorSlotTags(plainText = '') {
   const otherTags = [];
 
   for (const tag of tags) {
-    const slotMatch = tag.match(/^PENYIDIK_([1-5])_[A-Z0-9_]+$/);
+    const slotMatch = tag.match(/^PENYIDIK_?([1-5])(?:_[A-Z0-9_]+)?$/);
     if (slotMatch) {
       slotNums.add(Number(slotMatch[1]));
     } else {
@@ -5602,7 +8218,7 @@ export function cleanEmptyInvestigatorSlotsInDocxXml(zip, dataMap = {}) {
 
   const processXmlString = (xmlInput, isMainDoc = false) => {
     let xml = String(xmlInput || '');
-    if (emptySlots.size === 0 || !/PENYIDIK_[1-5]_/i.test(xml)) {
+    if (emptySlots.size === 0 || !/PENYIDIK_?[1-5](?:_|\})/i.test(xml)) {
       return isMainDoc ? tightenKepadaToUntukSpacingInXml(xml) : xml;
     }
 
@@ -5843,8 +8459,10 @@ function normalizeDocxXml(zip) {
       tplCode.includes('TAP_TSK') ||
       tplName.includes('penetapan tersangka');
 
+    const earlyDetStageCfg = getDetentionStageConfig(tplCode || canonicalTplCode, tplName);
     const isKapDoc = tplCode === 'BA_KAP' || tplCode === 'SPRIN_KAP_DAN_BA' || tplCode.includes('KAP');
-    const isHanDoc = tplCode === 'SPRIN_HAN' || tplCode === 'BA_HAN' || tplCode === 'SPRIN_HAN_DAN_BA' || tplCode.includes('HAN');
+    const isHanDoc = !earlyDetStageCfg.isPenangguhanAlihDoc && !earlyDetStageCfg.isPembantaranLanjutanDoc && !earlyDetStageCfg.isKeluarHanDoc &&
+      (tplCode === 'SPRIN_HAN' || tplCode === 'BA_HAN' || tplCode === 'SPRIN_HAN_DAN_BA' || tplCode.includes('HAN'));
 
     const pickNonEmpty = (...candidates) => {
       for (const c of candidates) {
@@ -6089,8 +8707,29 @@ function normalizeDocxXml(zip) {
     const isGasSidikLanjutanDoc = tplCode === 'SPGAS_SIDIK_LANJUTAN' || tplCode === 'SPRIN_GAS_SIDIK_LANJUTAN';
     const resolvedSidikLanjutanArch = resolveLatestDocByPredicate(archivedDocs, (c, r) => c === 'SPRIN_SIDIK_LANJUTAN' || r === 'SPRIN_SIDIK_LANJUTAN' || r === 'SP_SIDIK_LANJUTAN');
     const resolvedGasSidikLanjutanArch = resolveLatestDocByPredicate(archivedDocs, (c, r) => c === 'SPGAS_SIDIK_LANJUTAN' || r === 'SPGAS_SIDIK_LANJUTAN' || r === 'SPRIN_GAS_SIDIK_LANJUTAN');
-    const resolvedSpHentiArch = resolveLatestDocByPredicate(archivedDocs, (c, r) => c === 'SP_HENTI_SIDIK' || r === 'SP_HENTI_SIDIK' || r === 'SPRIN_HENTI_SIDIK' || r === 'SP3');
-    const resolvedTapHentiArch = resolveLatestDocByPredicate(archivedDocs, (c, r) => c === 'TAP_HENTI_SIDIK' || r === 'TAP_HENTI_SIDIK' || r === 'KETETAPAN_HENTI_SIDIK');
+    const resolvedSpHentiArch = resolveLatestDocByPredicate(archivedDocs, (c, r) =>
+      c === 'SP_HENTI_SIDIK' ||
+      r === 'SP_HENTI_SIDIK' ||
+      r === 'SPRIN_HENTI_SIDIK' ||
+      r === 'SP3' ||
+      c === 'SPRIN_PENGHENTIAN_PENYIDIKAN' ||
+      c === 'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      c === 'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF' ||
+      r === '23_SPRIN_PENGHENTIAN_PENYIDIKAN' ||
+      r === '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      r === '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF'
+    );
+    const resolvedTapHentiArch = resolveLatestDocByPredicate(archivedDocs, (c, r) =>
+      c === 'TAP_HENTI_SIDIK' ||
+      r === 'TAP_HENTI_SIDIK' ||
+      r === 'KETETAPAN_HENTI_SIDIK' ||
+      c === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN' ||
+      c === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      c === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ' ||
+      r === '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN' ||
+      r === '29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      r === '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ'
+    );
 
     const noSprinSidikLanjutan = (isSprinSidikLanjutanDoc && effectiveNomorSurat)
       ? effectiveNomorSurat
@@ -6169,9 +8808,103 @@ function normalizeDocxXml(zip) {
       : (cleanInput.TGL_SP_TAP_TSK || cleanInput.tgl_sp_tap_tsk || cleanInput.TANGGAL_SP_TAP_TSK || cleanInput.tanggal_sp_tap_tsk || cleanInput.TANGGAL_SP_TAP || cleanInput.tanggal_sp_tap || suspectTanggalSpTap || activeCase?.tgl_sp_tap_tsk || activeCase?.tanggal_penetapan || '');
     const tglSpTapTsk = formatTanggalIndonesia(rawTglSpTapTsk);
 
-    const noSprinKap = cleanInput.NO_SPRIN_KAP || cleanInput.no_sprin_kap || activeSuspect?.no_sprin_kap || '';
-    const rawTglSprinKap = cleanInput.TGL_SPRIN_KAP || cleanInput.tgl_sprin_kap || cleanInput.TANGGAL_SPRIN_KAP || cleanInput.tanggal_sprin_kap || activeSuspect?.tgl_sprin_kap || '';
+    const isSprinKapDocNow =
+      canonicalTplCode === 'SPRIN_KAP' ||
+      canonicalTplCode === 'SPRIN_KAP_DAN_BA' ||
+      tplCode === 'SPRIN_KAP' ||
+      tplCode === 'SPRIN_KAP_DAN_BA';
+    const sprinKapRefPayload = getDokumenRef(archivedDocs, ['SPRIN_KAP_DAN_BA', 'SPRIN_KAP', 'SP_KAP'], activeSuspect);
+    const noSprinKap = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.NO_SPRIN_KAP) ? cleanInput.NO_SPRIN_KAP : '',
+      !isPlaceholderVal(cleanInput.no_sprin_kap) ? cleanInput.no_sprin_kap : '',
+      !isPlaceholderVal(cleanInput.NOMOR_SPRIN_KAP) ? cleanInput.NOMOR_SPRIN_KAP : '',
+      isSprinKapDocNow ? effectiveNomorSurat : '',
+      sprinKapRefPayload.docNo,
+      activeSuspect?.no_sprin_kap
+    );
+    const rawTglSprinKap = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.TGL_SPRIN_KAP) ? cleanInput.TGL_SPRIN_KAP : '',
+      !isPlaceholderVal(cleanInput.tgl_sprin_kap) ? cleanInput.tgl_sprin_kap : '',
+      !isPlaceholderVal(cleanInput.TANGGAL_SPRIN_KAP) ? cleanInput.TANGGAL_SPRIN_KAP : '',
+      !isPlaceholderVal(cleanInput.tanggal_sprin_kap) ? cleanInput.tanggal_sprin_kap : '',
+      isSprinKapDocNow ? effectiveTanggalSurat : '',
+      sprinKapRefPayload.rawDate || sprinKapRefPayload.formattedDate,
+      activeSuspect?.tgl_sprin_kap
+    );
     const tglSprinKap = formatTanggalIndonesia(rawTglSprinKap);
+
+    const isLepasKapDocNow =
+      canonicalTplCode === 'SPRIN_LEPAS_KAP_DAN_BA' ||
+      tplCode === '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA' ||
+      tplCode === 'SPRIN_LEPAS_KAP_DAN_BA' ||
+      tplCode === 'SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA' ||
+      tplCode === 'SPRIN_LEPAS_KAP';
+    const sprinLepasKapRefPayload = getDokumenRef(
+      archivedDocs,
+      ['SPRIN_LEPAS_KAP_DAN_BA', '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA', 'SPRIN_LEPAS_KAP', 'S-6.12', 'S-6.13'],
+      activeSuspect
+    );
+    const noSprinLepasKap = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.NO_SPRIN_LEPAS_KAP) ? cleanInput.NO_SPRIN_LEPAS_KAP : '',
+      !isPlaceholderVal(cleanInput.no_sprin_lepas_kap) ? cleanInput.no_sprin_lepas_kap : '',
+      !isPlaceholderVal(cleanInput.NOMOR_SPRIN_LEPAS_KAP) ? cleanInput.NOMOR_SPRIN_LEPAS_KAP : '',
+      !isPlaceholderVal(cleanInput.nomor_sprin_lepas_kap) ? cleanInput.nomor_sprin_lepas_kap : '',
+      isLepasKapDocNow ? effectiveNomorSurat : '',
+      sprinLepasKapRefPayload.docNo,
+      activeSuspect?.no_sprin_lepas_kap
+    );
+    const rawTglSprinLepasKap = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.TGL_SPRIN_LEPAS_KAP) ? cleanInput.TGL_SPRIN_LEPAS_KAP : '',
+      !isPlaceholderVal(cleanInput.tgl_sprin_lepas_kap) ? cleanInput.tgl_sprin_lepas_kap : '',
+      !isPlaceholderVal(cleanInput.TANGGAL_SPRIN_LEPAS_KAP) ? cleanInput.TANGGAL_SPRIN_LEPAS_KAP : '',
+      !isPlaceholderVal(cleanInput.tanggal_sprin_lepas_kap) ? cleanInput.tanggal_sprin_lepas_kap : '',
+      isLepasKapDocNow ? effectiveTanggalSurat : '',
+      sprinLepasKapRefPayload.rawDate || sprinLepasKapRefPayload.formattedDate,
+      activeSuspect?.tgl_sprin_lepas_kap
+    );
+    const tglSprinLepasKap = formatTanggalIndonesia(rawTglSprinLepasKap);
+
+    // Waktu BA Pelepasan Penangkapan (6 tag via buildWaktuBATags(..., 'LEPAS_KAP'))
+    const rawTglLepasKapInput = pickNonEmpty(
+      cleanInput.TANGGAL_LEPAS_KAP_DATE,
+      cleanInput.tanggal_lepas_kap_date,
+      !isPlaceholderVal(cleanInput.TANGGAL_LEPAS_KAP_ISO) ? cleanInput.TANGGAL_LEPAS_KAP_ISO : '',
+      !isPlaceholderVal(cleanInput.TANGGAL_LEPAS_KAP) && (toIsoDateString(cleanInput.TANGGAL_LEPAS_KAP) || /\d{4}|[A-Za-z]{3,}/.test(String(cleanInput.TANGGAL_LEPAS_KAP)))
+        ? cleanInput.TANGGAL_LEPAS_KAP : '',
+      !isPlaceholderVal(cleanInput.tanggal_lepas_kap) && (toIsoDateString(cleanInput.tanggal_lepas_kap) || /\d{4}|[A-Za-z]{3,}/.test(String(cleanInput.tanggal_lepas_kap)))
+        ? cleanInput.tanggal_lepas_kap : '',
+      !isPlaceholderVal(cleanInput.TGL_LEPAS_KAP) && (toIsoDateString(cleanInput.TGL_LEPAS_KAP) || /\d{4}|[A-Za-z]{3,}/.test(String(cleanInput.TGL_LEPAS_KAP)))
+        ? cleanInput.TGL_LEPAS_KAP : '',
+      sprinLepasKapRefPayload.metaObj?.TANGGAL_LEPAS_KAP_DATE,
+      sprinLepasKapRefPayload.rawDate
+    );
+    const rawJamLepasKapInput = pickNonEmpty(
+      cleanInput.JAM_LEPAS_KAP_TIME,
+      cleanInput.jam_lepas_kap_time,
+      !isPlaceholderVal(cleanInput.JAM_LEPAS_KAP) ? cleanInput.JAM_LEPAS_KAP : '',
+      !isPlaceholderVal(cleanInput.jam_lepas_kap) ? cleanInput.jam_lepas_kap : '',
+      sprinLepasKapRefPayload.metaObj?.JAM_LEPAS_KAP_TIME,
+      sprinLepasKapRefPayload.metaObj?.JAM_LEPAS_KAP
+    ) || (isLepasKapDocNow ? '10:00' : '');
+    const waktuLepasKapTags = buildWaktuBATags(rawTglLepasKapInput, rawJamLepasKapInput, 'LEPAS_KAP', activeRawDate);
+    const hariLepasKap = (!isPlaceholderVal(cleanInput.HARI_LEPAS_KAP) && !rawTglLepasKapInput)
+      ? String(cleanInput.HARI_LEPAS_KAP).trim()
+      : (waktuLepasKapTags.HARI_LEPAS_KAP || parsedActiveDate.hari || '');
+    const tglLepasKap = (!isPlaceholderVal(cleanInput.TANGGAL_LEPAS_KAP) && /^\d{1,2}$/.test(String(cleanInput.TANGGAL_LEPAS_KAP).trim()) && !rawTglLepasKapInput)
+      ? String(parseInt(cleanInput.TANGGAL_LEPAS_KAP, 10))
+      : (waktuLepasKapTags.TANGGAL_LEPAS_KAP || parsedActiveDate.tanggal || '');
+    const bulanLepasKap = (!isPlaceholderVal(cleanInput.BULAN_LEPAS_KAP) && !rawTglLepasKapInput)
+      ? String(cleanInput.BULAN_LEPAS_KAP).trim()
+      : (waktuLepasKapTags.BULAN_LEPAS_KAP || parsedActiveDate.bulan || '');
+    const tahunLepasKap = waktuLepasKapTags.TAHUN_LEPAS_KAP ||
+      (!isPlaceholderVal(cleanInput.TAHUN_LEPAS_KAP) ? String(cleanInput.TAHUN_LEPAS_KAP).trim() : '') ||
+      parsedActiveDate.tahun ||
+      String(new Date().getFullYear());
+    const terbilangTahunLepasKap = waktuLepasKapTags.TERBILANG_TAHUN_LEPAS_KAP ||
+      tahunKeTerbilang(Number(tahunLepasKap)) ||
+      parsedActiveDate.terbilangTahun ||
+      '';
+    const jamLepasKap = waktuLepasKapTags.JAM_LEPAS_KAP || (isLepasKapDocNow ? '10.00' : '');
 
     const noSprinHan = cleanInput.NO_SPRIN_HAN || cleanInput.no_sprin_han || activeSuspect?.no_sprin_han || '';
     const rawTglSprinHan = cleanInput.TGL_SPRIN_HAN || cleanInput.tgl_sprin_han || cleanInput.TANGGAL_SPRIN_HAN || cleanInput.tanggal_sprin_han || activeSuspect?.tgl_sprin_han || '';
@@ -6260,7 +8993,8 @@ function normalizeDocxXml(zip) {
     // C.2. DATA KHUSUS SPRIN & BA PENAHANAN + PERPANJANGAN PENAHANAN BERANTAI INKLUSIF
     // (SP.Han 20 Hari -> Perpanjangan PU 40 Hari -> Perpanjangan PN 1 30 Hari -> Perpanjangan PN 2 30 Hari)
     const detentionStageCfg = getDetentionStageConfig(tplCode || canonicalTplCode, tplName);
-    const isHanTemplate = detentionStageCfg.isDetentionDoc || tplCode.includes('HAN') || canonicalTplCode.includes('HAN');
+    const isHanTemplate = detentionStageCfg.isDetentionDoc ||
+      (!detentionStageCfg.isPenangguhanAlihDoc && !detentionStageCfg.isPembantaranLanjutanDoc && !detentionStageCfg.isKeluarHanDoc && (tplCode.includes('HAN') || canonicalTplCode.includes('HAN')));
     const targetSuspectForDetention =
       (Array.isArray(selectedSubjectsArg) && selectedSubjectsArg[0]) ||
       (Array.isArray(cleanInput.__SELECTED_SUBJECTS__) && cleanInput.__SELECTED_SUBJECTS__[0]) ||
@@ -6514,7 +9248,8 @@ function normalizeDocxXml(zip) {
       noTapHanPn2,
       activeSuspect?.no_perpanjangan_pn_2,
       activeSuspect?.no_sprin_han_pn_2,
-      resolvedDetention.pn2DocNo
+      resolvedDetention.pn2DocNo,
+      (detentionStageCfg.stage === 'PN2' && detentionStageCfg.hasBa) ? effectiveNomorSurat : ''
     );
     const effectiveTglSprinHanPn2 = formatTanggalIndonesia(
       pickNonEmpty(
@@ -6527,7 +9262,7 @@ function normalizeDocxXml(zip) {
         activeSuspect?.tgl_sprin_han_pn_2,
         resolvedDetention.pn2DocDateRaw
       )
-    ) || tglTapHanPn2 || resolvedDetention.pn2DocDateFormatted || '';
+    ) || tglTapHanPn2 || resolvedDetention.pn2DocDateFormatted || ((detentionStageCfg.stage === 'PN2' && detentionStageCfg.hasBa) ? tanggalSurat : '');
     const effectiveTapHanPn2 = pickNonEmpty(
       !isPlaceholderVal(cleanInput.TAP_HAN_PN_2) ? cleanInput.TAP_HAN_PN_2 : '',
       !isPlaceholderVal(cleanInput.tap_han_pn_2) ? cleanInput.tap_han_pn_2 : '',
@@ -6535,6 +9270,9 @@ function normalizeDocxXml(zip) {
       resolvedDetention.tapHanPn2No,
       effectiveNoSprinHanPn2
     );
+    const effectiveTglPanjangHanKn = pickNonEmpty(tglPanjangHanKn, effectiveTglSprinHanKn);
+    const effectiveTglTapHanPn1 = pickNonEmpty(tglTapHanPn1, effectiveTglSprinHanPn1);
+    const effectiveTglTapHanPn2 = pickNonEmpty(tglTapHanPn2, effectiveTglSprinHanPn2);
 
     // Rujukan Surat Panggilan Tersangka (jika tersangka hadir menghadap penyidik lewat panggilan, bukan SP.Kap)
     const spglTskArchiveEntry = findLatestSuspectStageDoc(
@@ -6547,11 +9285,19 @@ function normalizeDocxXml(zip) {
     const tglSpglTsk = formatTanggalIndonesia(rawTglSpglTsk);
 
     const isPlaceholderTempatHan = (v) => !v || /^(\.{2,}|\u2026+|-|\s*)$/.test(String(v).trim()) || /rumah tahanan Negara \.{2,}/i.test(String(v));
+    const latestKeluarHanRef = getDokumenRef(archivedDocs, ['SPRIN_KELUAR_HAN', 'SP_KELUAR_HAN', 'BA_KELUAR_HAN'], targetSuspectForDetention);
+    const archivedTempatAkhirHan =
+      (!isPlaceholderTempatHan(latestKeluarHanRef.metaObj?.TEMPAT_AKHIR_HAN) ? latestKeluarHanRef.metaObj.TEMPAT_AKHIR_HAN : '') ||
+      (!isPlaceholderTempatHan(latestKeluarHanRef.metaObj?.TEMPAT_PENAHANAN) ? latestKeluarHanRef.metaObj.TEMPAT_PENAHANAN : '') ||
+      (!isPlaceholderTempatHan(latestKeluarHanRef.metaObj?.TEMPAT_HAN) ? latestKeluarHanRef.metaObj.TEMPAT_HAN : '') ||
+      (!isPlaceholderTempatHan(resolvedDetention.archivedTempatHan) ? resolvedDetention.archivedTempatHan : '');
     const rawTempatHanCandidate = pickNonEmpty(
       !isPlaceholderTempatHan(cleanInput.TEMPAT_PENAHANAN) ? cleanInput.TEMPAT_PENAHANAN : '',
       !isPlaceholderTempatHan(cleanInput.tempat_penahanan) ? cleanInput.tempat_penahanan : '',
       !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN) ? cleanInput.TEMPAT_HAN : '',
       !isPlaceholderTempatHan(cleanInput.tempat_han) ? cleanInput.tempat_han : '',
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN_PU) ? cleanInput.TEMPAT_HAN_PU : '',
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_AKHIR_HAN) ? cleanInput.TEMPAT_AKHIR_HAN : '',
       !isPlaceholderTempatHan(cleanInput.TEMPAT_RUTAN_HAN) ? cleanInput.TEMPAT_RUTAN_HAN : '',
       !isPlaceholderTempatHan(cleanInput.tempat_rutan_han) ? cleanInput.tempat_rutan_han : '',
       !isPlaceholderTempatHan(resolvedDetention.archivedTempatHan) ? resolvedDetention.archivedTempatHan : '',
@@ -6559,6 +9305,28 @@ function normalizeDocxXml(zip) {
       !isPlaceholderTempatHan(targetSuspectForDetention?.tempat_han) ? targetSuspectForDetention.tempat_han : ''
     );
     const tempatHan = rawTempatHanCandidate || 'Rumah Tahanan Negara Polres Kolaka Timur';
+    const tempatHanPu = pickNonEmpty(
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN_PU) ? cleanInput.TEMPAT_HAN_PU : '',
+      !isPlaceholderTempatHan(cleanInput.tempat_han_pu) ? cleanInput.tempat_han_pu : '',
+      tempatHan
+    );
+    const tempatHanPn1 = pickNonEmpty(
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN_PN1) ? cleanInput.TEMPAT_HAN_PN1 : '',
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN_PN_1) ? cleanInput.TEMPAT_HAN_PN_1 : '',
+      tempatHan
+    );
+    const tempatHanPn2 = pickNonEmpty(
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN_PN2) ? cleanInput.TEMPAT_HAN_PN2 : '',
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_HAN_PN_2) ? cleanInput.TEMPAT_HAN_PN_2 : '',
+      tempatHan
+    );
+    const tempatAkhirHan = pickNonEmpty(
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_AKHIR_HAN) ? cleanInput.TEMPAT_AKHIR_HAN : '',
+      !isPlaceholderTempatHan(cleanInput.tempat_akhir_han) ? cleanInput.tempat_akhir_han : '',
+      !isPlaceholderTempatHan(cleanInput.TEMPAT_AKHIR_PENAHANAN) ? cleanInput.TEMPAT_AKHIR_PENAHANAN : '',
+      archivedTempatAkhirHan,
+      tempatHan
+    );
 
     // Blok B: Waktu BA Penahanan (HARI_BA_HAN / HARI_HAN, TANGGAL_BA_HAN / TANGGAL_HAN, BULAN_BA_HAN / BULAN_HAN, TAHUN_BA_HAN / TAHUN_HAN, TERBILANG_TAHUN_BA_HAN / TERBILANG_TAHUN_HAN, JAM_BA_HAN / JAM_HAN)
     const rawTglBaHanInput = pickNonEmpty(
@@ -6601,6 +9369,288 @@ function normalizeDocxXml(zip) {
       !isPlaceholderVal(cleanInput.jam_han) ? cleanInput.jam_han : ''
     ) || (isHanTemplate ? '09:00' : '');
     const jamHan = formatJamPolri(rawJamBaHanInput) || (isHanTemplate ? '09.00' : '');
+
+    // Waktu BA Perpanjangan Penahanan PU (14.2) + Antisipasi PN 1 (14.4) & PN 2 (14.6)
+    const buildHanStageBaTags = (stageKey, stageEnum) => {
+      const explicitDate = pickNonEmpty(
+        cleanInput[`TANGGAL_${stageKey}_DATE`],
+        cleanInput[`tanggal_${stageKey.toLowerCase()}_date`],
+        !isPlaceholderVal(cleanInput[`TANGGAL_${stageKey}_ISO`]) ? cleanInput[`TANGGAL_${stageKey}_ISO`] : '',
+        !isPlaceholderVal(cleanInput[`TANGGAL_BA_${stageKey}`]) && toIsoDateString(cleanInput[`TANGGAL_BA_${stageKey}`]) ? cleanInput[`TANGGAL_BA_${stageKey}`] : '',
+        !isPlaceholderVal(cleanInput[`TANGGAL_${stageKey}`]) && toIsoDateString(cleanInput[`TANGGAL_${stageKey}`]) ? cleanInput[`TANGGAL_${stageKey}`] : '',
+        !isPlaceholderVal(cleanInput[`TGL_${stageKey}`]) && toIsoDateString(cleanInput[`TGL_${stageKey}`]) ? cleanInput[`TGL_${stageKey}`] : '',
+        detentionStageCfg.stage === stageEnum ? rawTglBaHanInput : ''
+      );
+      const explicitTime = pickNonEmpty(
+        cleanInput[`JAM_${stageKey}_TIME`],
+        cleanInput[`jam_${stageKey.toLowerCase()}_time`],
+        !isPlaceholderVal(cleanInput[`JAM_BA_${stageKey}`]) ? cleanInput[`JAM_BA_${stageKey}`] : '',
+        !isPlaceholderVal(cleanInput[`JAM_${stageKey}`]) ? cleanInput[`JAM_${stageKey}`] : '',
+        detentionStageCfg.stage === stageEnum ? rawJamBaHanInput : ''
+      ) || rawJamBaHanInput;
+      const computed = buildWaktuBATags(explicitDate || rawTglHan, explicitTime, stageKey, activeRawDate);
+      return {
+        [`HARI_${stageKey}`]: (!isPlaceholderVal(cleanInput[`HARI_${stageKey}`]) && !explicitDate)
+          ? String(cleanInput[`HARI_${stageKey}`]).trim()
+          : (computed[`HARI_${stageKey}`] || hariHan || parsedActiveDate.hari || ''),
+        [`TANGGAL_${stageKey}`]: (!isPlaceholderVal(cleanInput[`TANGGAL_${stageKey}`]) && /^\d{1,2}$/.test(String(cleanInput[`TANGGAL_${stageKey}`]).trim()) && !explicitDate)
+          ? String(parseInt(cleanInput[`TANGGAL_${stageKey}`], 10))
+          : (computed[`TANGGAL_${stageKey}`] || tglHan || parsedActiveDate.tanggal || ''),
+        [`BULAN_${stageKey}`]: (!isPlaceholderVal(cleanInput[`BULAN_${stageKey}`]) && !explicitDate)
+          ? String(cleanInput[`BULAN_${stageKey}`]).trim()
+          : (computed[`BULAN_${stageKey}`] || bulanHan || parsedActiveDate.bulan || ''),
+        [`TAHUN_${stageKey}`]: computed[`TAHUN_${stageKey}`] || tahunHan || parsedActiveDate.tahun || '',
+        [`TERBILANG_TAHUN_${stageKey}`]: computed[`TERBILANG_TAHUN_${stageKey}`] || terbilangTahunHan || '',
+        [`JAM_${stageKey}`]: computed[`JAM_${stageKey}`] || jamHan || ''
+      };
+    };
+    const waktuHanPuTags = buildHanStageBaTags('HAN_PU', 'PU');
+    const waktuHanPn1Tags = buildHanStageBaTags('HAN_PN1', 'PN1');
+    const waktuHanPn2Tags = buildHanStageBaTags('HAN_PN2', 'PN2');
+
+    // Resolusi 2 Saksi BA (12 tag reusable untuk 10.2 & Tahap 2 + Jabatan Saksi Penggeledahan)
+    const penggeledahanCfg = getPenggeledahanConfig(canonicalTplCode || tplCode, tplName);
+    const geledahStatePayload = extractCaseGeledahRefs(archivedDocs, activeCase);
+    const rawSaksiListPayload = [
+      ...(Array.isArray(activeCase?.saksi_list) ? activeCase.saksi_list : []),
+      ...(Array.isArray(activeCase?.references?.saksi_list) ? activeCase.references.saksi_list : []),
+      ...(Array.isArray(activeCase?.saksi) ? activeCase.saksi : []),
+      ...(Array.isArray(suspectsList) ? suspectsList.filter(s => s && s.status === 'saksi') : [])
+    ];
+    const cleanSaksiPoolPayload = deduplicateSubjectRecords(rawSaksiListPayload, 'Saksi');
+    const resolveSaksiBaSlot = (num) => {
+      const sObj = cleanInput[`__SAKSI_BA_${num}__`] && typeof cleanInput[`__SAKSI_BA_${num}__`] === 'object'
+        ? normalizeSubjectRecord(cleanInput[`__SAKSI_BA_${num}__`], num - 1, 'Saksi')
+        : (cleanSaksiPoolPayload[num - 1] ? normalizeSubjectRecord(cleanSaksiPoolPayload[num - 1], num - 1, 'Saksi') : null);
+      const valOrFallback = (keys, geledahVal = '', objVal = '') => {
+        for (const k of keys) {
+          const v = cleanInput[k] ?? cleanInput[k.toLowerCase()];
+          if (!isPlaceholderVal(v)) return String(v).trim();
+        }
+        if (penggeledahanCfg.isPenggeledahanDoc && !isPlaceholderVal(geledahVal)) {
+          return String(geledahVal).trim();
+        }
+        return !isPlaceholderVal(objVal) ? String(objVal).trim() : '';
+      };
+      const nama = valOrFallback([`NAMA_SAKSI_${num}`, `NAMA_SAKSI_${num}_BA`, `SAKSI_${num}_NAMA`], geledahStatePayload[`NAMA_SAKSI_${num}`], sObj?.nama);
+      const ttl = valOrFallback([`TTL_SAKSI_${num}`, `TTL_SAKSI_${num}_BA`, `SAKSI_${num}_TTL`], geledahStatePayload[`TTL_SAKSI_${num}`], sObj?.ttl);
+      const pekerjaan = valOrFallback([`PEKERJAAN_SAKSI_${num}`, `KERJA_SAKSI_${num}`, `PEKERJAAN_SAKSI_${num}_BA`, `KERJA_SAKSI_${num}_BA`, `SAKSI_${num}_PEKERJAAN`, `SAKSI_${num}_KERJA`], geledahStatePayload[`PEKERJAAN_SAKSI_${num}`], sObj?.pekerjaan);
+      const jabatan = valOrFallback([`JABATAN_SAKSI_${num}`, `SAKSI_${num}_JABATAN`], geledahStatePayload[`JABATAN_SAKSI_${num}`], sObj?.jabatan);
+      const kewarganegaraan = valOrFallback([`KEWARGANEGARAAN_SAKSI_${num}`, `KEWARGANEGARAAN_SAKSI_${num}_BA`, `SAKSI_${num}_KEWARGANEGARAAN`], geledahStatePayload[`KEWARGANEGARAAN_SAKSI_${num}`], sObj?.kewarganegaraan || (nama ? 'Indonesia' : ''));
+      const agama = valOrFallback([`AGAMA_SAKSI_${num}`, `AGAMA_SAKSI_${num}_BA`, `SAKSI_${num}_AGAMA`], geledahStatePayload[`AGAMA_SAKSI_${num}`], sObj?.agama || (nama ? 'Islam' : ''));
+      const alamat = valOrFallback([`ALAMAT_SAKSI_${num}`, `ALAMAT_SAKSI_${num}_BA`, `SAKSI_${num}_ALAMAT`], geledahStatePayload[`ALAMAT_SAKSI_${num}`], sObj?.alamat);
+      return { nama, ttl, pekerjaan, jabatan, kewarganegaraan, agama, alamat };
+    };
+    const saksiBa1 = resolveSaksiBaSlot(1);
+    const saksiBa2 = resolveSaksiBaSlot(2);
+
+    // 24 Tag Kelompok Penggeledahan (Tahap 2)
+    const sprinGeledahRefPayload = getDokumenRef(archivedDocs, [
+      'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK',
+      '02_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK',
+      'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN',
+      '05_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN'
+    ]);
+    const izinGeledahRefPayload = getDokumenRef(archivedDocs, [
+      'SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN',
+      '04_SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN',
+      'S-15.5'
+    ]);
+    const isActiveSprinRumahGeledah =
+      penggeledahanCfg.subtype === '02_RUMAH_MENDESAK' ||
+      penggeledahanCfg.subtype === '05_RUMAH_IZIN_PN';
+    const rawTglGeledahInput = pickNonEmpty(
+      cleanInput.TANGGAL_GELEDAH_DATE,
+      cleanInput.tanggal_geledah_date,
+      !isPlaceholderVal(cleanInput.TANGGAL_GELEDAH_ISO) ? cleanInput.TANGGAL_GELEDAH_ISO : '',
+      !isPlaceholderVal(cleanInput.TANGGAL_GELEDAH) && (toIsoDateString(cleanInput.TANGGAL_GELEDAH) || /\d{4}|[A-Za-z]{3,}/.test(String(cleanInput.TANGGAL_GELEDAH)))
+        ? cleanInput.TANGGAL_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.TGL_GELEDAH) && (toIsoDateString(cleanInput.TGL_GELEDAH) || /\d{4}|[A-Za-z]{3,}/.test(String(cleanInput.TGL_GELEDAH)))
+        ? cleanInput.TGL_GELEDAH : '',
+      geledahStatePayload.TANGGAL_GELEDAH_DATE,
+      geledahStatePayload.TANGGAL_GELEDAH_ISO,
+      sprinGeledahRefPayload.metaObj?.TANGGAL_GELEDAH_DATE,
+      sprinGeledahRefPayload.rawDate
+    );
+    const rawJamGeledahInput = pickNonEmpty(
+      cleanInput.JAM_GELEDAH_TIME,
+      cleanInput.jam_geledah_time,
+      !isPlaceholderVal(cleanInput.JAM_GELEDAH) ? cleanInput.JAM_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.jam_geledah) ? cleanInput.jam_geledah : '',
+      geledahStatePayload.JAM_GELEDAH_TIME,
+      geledahStatePayload.JAM_GELEDAH,
+      sprinGeledahRefPayload.metaObj?.JAM_GELEDAH_TIME
+    ) || (penggeledahanCfg.needsWaktuBA ? '10:00' : '');
+    const waktuGeledahTags = buildWaktuBATags(rawTglGeledahInput, rawJamGeledahInput, 'GELEDAH', activeRawDate);
+    const hariGeledah = (!isPlaceholderVal(cleanInput.HARI_GELEDAH) && !rawTglGeledahInput)
+      ? String(cleanInput.HARI_GELEDAH).trim()
+      : (waktuGeledahTags.HARI_GELEDAH || parsedActiveDate.hari || '');
+    const tglGeledah = (!isPlaceholderVal(cleanInput.TANGGAL_GELEDAH) && /^\d{1,2}$/.test(String(cleanInput.TANGGAL_GELEDAH).trim()) && !rawTglGeledahInput)
+      ? String(parseInt(cleanInput.TANGGAL_GELEDAH, 10))
+      : (waktuGeledahTags.TANGGAL_GELEDAH || parsedActiveDate.tanggal || '');
+    const bulanGeledah = (!isPlaceholderVal(cleanInput.BULAN_GELEDAH) && !rawTglGeledahInput)
+      ? String(cleanInput.BULAN_GELEDAH).trim()
+      : (waktuGeledahTags.BULAN_GELEDAH || parsedActiveDate.bulan || '');
+    const tahunGeledah = waktuGeledahTags.TAHUN_GELEDAH ||
+      (!isPlaceholderVal(cleanInput.TAHUN_GELEDAH) ? String(cleanInput.TAHUN_GELEDAH).trim() : '') ||
+      parsedActiveDate.tahun ||
+      String(new Date().getFullYear());
+    const terbilangTahunGeledah = waktuGeledahTags.TERBILANG_TAHUN_GELEDAH ||
+      tahunKeTerbilang(Number(tahunGeledah)) ||
+      parsedActiveDate.terbilangTahun ||
+      '';
+    const jamGeledah = waktuGeledahTags.JAM_GELEDAH || (penggeledahanCfg.needsWaktuBA ? '10.00' : '');
+
+    const lokasiGeledah = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.LOKASI_GELEDAH) ? cleanInput.LOKASI_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.lokasi_geledah) ? cleanInput.lokasi_geledah : '',
+      geledahStatePayload.LOKASI_GELEDAH
+    );
+    const uraianHasilGeledah = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.URAIAN_HASIL_GELEDAH) ? cleanInput.URAIAN_HASIL_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.uraian_hasil_geledah) ? cleanInput.uraian_hasil_geledah : '',
+      geledahStatePayload.URAIAN_HASIL_GELEDAH
+    );
+    const noSprinGeledah = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.NO_SPRIN_GELEDAH) ? cleanInput.NO_SPRIN_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.no_sprin_geledah) ? cleanInput.no_sprin_geledah : '',
+      isActiveSprinRumahGeledah ? effectiveNomorSurat : '',
+      sprinGeledahRefPayload.docNo,
+      geledahStatePayload.NO_SPRIN_GELEDAH
+    );
+    const tglSprinGeledah = formatTanggalIndonesia(pickNonEmpty(
+      !isPlaceholderVal(cleanInput.TGL_SPRIN_GELEDAH) ? cleanInput.TGL_SPRIN_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.tgl_sprin_geledah) ? cleanInput.tgl_sprin_geledah : '',
+      isActiveSprinRumahGeledah ? effectiveTanggalSurat : '',
+      sprinGeledahRefPayload.rawDate || sprinGeledahRefPayload.formattedDate,
+      geledahStatePayload.TGL_SPRIN_GELEDAH
+    ));
+    const tglBaGeledah = formatTanggalIndonesia(pickNonEmpty(
+      !isPlaceholderVal(cleanInput.TGL_BA_GELEDAH) ? cleanInput.TGL_BA_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.tgl_ba_geledah) ? cleanInput.tgl_ba_geledah : '',
+      rawTglGeledahInput,
+      sprinGeledahRefPayload.metaObj?.TANGGAL_GELEDAH_DATE,
+      sprinGeledahRefPayload.rawDate,
+      geledahStatePayload.TGL_BA_GELEDAH
+    ));
+    const noSuratIzinGeledah = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.NO_SURAT_IZIN_GELEDAH) ? cleanInput.NO_SURAT_IZIN_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.no_surat_izin_geledah) ? cleanInput.no_surat_izin_geledah : '',
+      penggeledahanCfg.subtype === '04_IZIN_KPN' ? effectiveNomorSurat : '',
+      izinGeledahRefPayload.docNo,
+      geledahStatePayload.NO_SURAT_IZIN_GELEDAH
+    );
+    const tglSuratIzinGeledah = formatTanggalIndonesia(pickNonEmpty(
+      !isPlaceholderVal(cleanInput.TGL_SURAT_IZIN_GELEDAH) ? cleanInput.TGL_SURAT_IZIN_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.tgl_surat_izin_geledah) ? cleanInput.tgl_surat_izin_geledah : '',
+      penggeledahanCfg.subtype === '04_IZIN_KPN' ? effectiveTanggalSurat : '',
+      izinGeledahRefPayload.rawDate || izinGeledahRefPayload.formattedDate,
+      geledahStatePayload.TGL_SURAT_IZIN_GELEDAH
+    ));
+    const noTapIzinGeledah = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.NO_TAP_IZIN_GELEDAH) ? cleanInput.NO_TAP_IZIN_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.no_tap_izin_geledah) ? cleanInput.no_tap_izin_geledah : '',
+      geledahStatePayload.NO_TAP_IZIN_GELEDAH
+    );
+    const tglTapIzinGeledah = formatTanggalIndonesia(pickNonEmpty(
+      !isPlaceholderVal(cleanInput.TGL_TAP_IZIN_GELEDAH) ? cleanInput.TGL_TAP_IZIN_GELEDAH : '',
+      !isPlaceholderVal(cleanInput.tgl_tap_izin_geledah) ? cleanInput.tgl_tap_izin_geledah : '',
+      geledahStatePayload.TGL_TAP_IZIN_GELEDAH
+    ));
+    const pickPenghuniField = (keyUpper) => pickNonEmpty(
+      !isPlaceholderVal(cleanInput[keyUpper]) ? cleanInput[keyUpper] : '',
+      !isPlaceholderVal(cleanInput[keyUpper.toLowerCase()]) ? cleanInput[keyUpper.toLowerCase()] : '',
+      geledahStatePayload[keyUpper]
+    );
+    const namaPenghuniGeledah = pickPenghuniField('NAMA_PENGHUNI_GELEDAH');
+    const nikPenghuniGeledah = pickPenghuniField('NIK_PENGHUNI_GELEDAH');
+    const ttlPenghuniGeledah = pickPenghuniField('TTL_PENGHUNI_GELEDAH');
+    const pekerjaanPenghuniGeledah = pickPenghuniField('PEKERJAAN_PENGHUNI_GELEDAH');
+    const kewarganegaraanPenghuniGeledah = pickPenghuniField('KEWARGANEGARAAN_PENGHUNI_GELEDAH');
+    const agamaPenghuniGeledah = pickPenghuniField('AGAMA_PENGHUNI_GELEDAH');
+    const alamatPenghuniGeledah = pickPenghuniField('ALAMAT_PENGHUNI_GELEDAH');
+
+    // C.2b. TAG BARU KELOMPOK PENANGGUHAN & PENGALIHAN JENIS PENAHANAN (06 s.d. 13 — 52 TAG)
+    const penangguhanAlihCfgPayload = getPenangguhanAlihConfig(tplCode || canonicalTplCode, tplName);
+    const penangguhanAlihPayloadTags = resolvePenangguhanAlihTagValues({
+      cleanInput,
+      archivedDocs,
+      activeCase,
+      targetSuspect: targetSuspectForDetention,
+      penangguhanCfg: penangguhanAlihCfgPayload,
+      effectiveNomorSurat,
+      effectiveTanggalSurat,
+      activeRawDate,
+      forFormUi: false
+    });
+    const penangguhanAlihEntries = Object.entries(penangguhanAlihPayloadTags).reduce((acc, [pk, pv]) => {
+      acc[pk] = pv;
+      acc[pk.toLowerCase()] = pv;
+      return acc;
+    }, {});
+
+    // C.2c. TAG BARU KELOMPOK RAWAT INAP, PEMBANTARAN, PENAHANAN LANJUTAN & MELARIKAN DIRI (14 s.d. 22 — 49 TAG)
+    const pembantaranLanjutanCfgPayload = getPembantaranLanjutanConfig(tplCode || canonicalTplCode, tplName);
+    const pembantaranLanjutanPayloadTags = resolvePembantaranLanjutanTagValues({
+      cleanInput,
+      archivedDocs,
+      activeCase,
+      targetSuspect: targetSuspectForDetention,
+      pembantaranCfg: pembantaranLanjutanCfgPayload,
+      effectiveNomorSurat,
+      effectiveTanggalSurat,
+      activeRawDate,
+      forFormUi: false
+    });
+    const pembantaranLanjutanEntries = Object.entries(pembantaranLanjutanPayloadTags).reduce((acc, [pk, pv]) => {
+      acc[pk] = pv;
+      acc[pk.toLowerCase()] = pv;
+      return acc;
+    }, {});
+
+    // Jembatan 3 tag shared (TGL_MULAI_HAN_LANJUTAN, TGL_AKHIR_HAN_LANJUTAN, SISA_HARI_HAN) bila diisi lewat state Tahap 4 (20/21)
+    const pemLanjSavedPayload = extractCasePembantaranLanjutanRefs(archivedDocs, activeCase, targetSuspectForDetention);
+    const pickNonPlaceholderStr = (v) => (v !== undefined && v !== null && !isPlaceholderVal(v) ? String(v).trim() : '');
+    const mergedMulaiHanLanj = pickNonPlaceholderStr(cleanInput.TGL_MULAI_HAN_LANJUTAN || cleanInput.tgl_mulai_han_lanjutan)
+      || (penangguhanAlihEntries.TGL_MULAI_HAN_LANJUTAN ? '' : pickNonPlaceholderStr(pemLanjSavedPayload.TGL_MULAI_HAN_LANJUTAN));
+    const mergedAkhirHanLanj = pickNonPlaceholderStr(cleanInput.TGL_AKHIR_HAN_LANJUTAN || cleanInput.tgl_akhir_han_lanjutan)
+      || (penangguhanAlihEntries.TGL_AKHIR_HAN_LANJUTAN ? '' : pickNonPlaceholderStr(pemLanjSavedPayload.TGL_AKHIR_HAN_LANJUTAN));
+    if (!penangguhanAlihEntries.TGL_MULAI_HAN_LANJUTAN && mergedMulaiHanLanj) {
+      const fMul = formatTanggalIndonesia(mergedMulaiHanLanj);
+      penangguhanAlihEntries.TGL_MULAI_HAN_LANJUTAN = fMul;
+      penangguhanAlihEntries.tgl_mulai_han_lanjutan = fMul;
+    }
+    if (!penangguhanAlihEntries.TGL_AKHIR_HAN_LANJUTAN && mergedAkhirHanLanj) {
+      const fAkh = formatTanggalIndonesia(mergedAkhirHanLanj);
+      penangguhanAlihEntries.TGL_AKHIR_HAN_LANJUTAN = fAkh;
+      penangguhanAlihEntries.tgl_akhir_han_lanjutan = fAkh;
+    }
+    if (!penangguhanAlihEntries.SISA_HARI_HAN) {
+      const calcSisaFallback = pickNonPlaceholderStr(pemLanjSavedPayload.SISA_HARI_HAN)
+        || hitungLamaHariInklusif(mergedMulaiHanLanj, mergedAkhirHanLanj);
+      if (calcSisaFallback) {
+        penangguhanAlihEntries.SISA_HARI_HAN = calcSisaFallback;
+        penangguhanAlihEntries.sisa_hari_han = calcSisaFallback;
+      }
+    }
+
+    // C.2d. TAG BARU KELOMPOK PENGHENTIAN PENYIDIKAN & KEADILAN RESTORATIF (23 s.d. 34 — 8 TAG + SP3/PRAPID SYNC)
+    const penghentianRjCfgPayload = getPenghentianRjConfig(tplCode || canonicalTplCode, tplName);
+    const penghentianRjPayloadTags = resolvePenghentianRjTagValues({
+      cleanInput,
+      archivedDocs,
+      activeCase,
+      penghentianCfg: penghentianRjCfgPayload,
+      effectiveNomorSurat,
+      effectiveTanggalSurat,
+      fallbackRawGelarPerkara: rawTglGelarPerkara || tanggalGelarPerkara || '',
+      forFormUi: false
+    });
+    const penghentianRjEntries = Object.entries(penghentianRjPayloadTags).reduce((acc, [pk, pv]) => {
+      acc[pk] = pv;
+      acc[pk.toLowerCase()] = pv;
+      return acc;
+    }, {});
 
     // Blok C: Waktu Pelaksanaan Penahanan -> {WAKTU_HAN} / {WAKTU_PENAHANAN}
     const rawTglPelaksanaanHan = pickNonEmpty(
@@ -7212,10 +10262,157 @@ function normalizeDocxXml(zip) {
       TGL_SP_TAP_TSK: tglSpTapTsk,
       NO_SPRIN_KAP: noSprinKap,
       TGL_SPRIN_KAP: tglSprinKap,
+      TANGGAL_SPRIN_KAP: tglSprinKap,
+      NO_SPRIN_LEPAS_KAP: noSprinLepasKap,
+      no_sprin_lepas_kap: noSprinLepasKap,
+      NOMOR_SPRIN_LEPAS_KAP: noSprinLepasKap,
+      nomor_sprin_lepas_kap: noSprinLepasKap,
+      TGL_SPRIN_LEPAS_KAP: tglSprinLepasKap,
+      tgl_sprin_lepas_kap: tglSprinLepasKap,
+      TANGGAL_SPRIN_LEPAS_KAP: tglSprinLepasKap,
+      tanggal_sprin_lepas_kap: tglSprinLepasKap,
+      HARI_LEPAS_KAP: hariLepasKap,
+      hari_lepas_kap: hariLepasKap,
+      TANGGAL_LEPAS_KAP: tglLepasKap,
+      tanggal_lepas_kap: tglLepasKap,
+      TGL_LEPAS_KAP: tglLepasKap,
+      tgl_lepas_kap: tglLepasKap,
+      BULAN_LEPAS_KAP: bulanLepasKap,
+      bulan_lepas_kap: bulanLepasKap,
+      TAHUN_LEPAS_KAP: tahunLepasKap,
+      tahun_lepas_kap: tahunLepasKap,
+      TERBILANG_TAHUN_LEPAS_KAP: terbilangTahunLepasKap,
+      terbilang_tahun_lepas_kap: terbilangTahunLepasKap,
+      JAM_LEPAS_KAP: jamLepasKap,
+      jam_lepas_kap: jamLepasKap,
+      NAMA_SAKSI_1: saksiBa1.nama,
+      nama_saksi_1: saksiBa1.nama,
+      TTL_SAKSI_1: saksiBa1.ttl,
+      ttl_saksi_1: saksiBa1.ttl,
+      PEKERJAAN_SAKSI_1: saksiBa1.pekerjaan,
+      pekerjaan_saksi_1: saksiBa1.pekerjaan,
+      KERJA_SAKSI_1: saksiBa1.pekerjaan,
+      kerja_saksi_1: saksiBa1.pekerjaan,
+      KEWARGANEGARAAN_SAKSI_1: saksiBa1.kewarganegaraan,
+      kewarganegaraan_saksi_1: saksiBa1.kewarganegaraan,
+      AGAMA_SAKSI_1: saksiBa1.agama,
+      agama_saksi_1: saksiBa1.agama,
+      ALAMAT_SAKSI_1: saksiBa1.alamat,
+      alamat_saksi_1: saksiBa1.alamat,
+      NAMA_SAKSI_2: saksiBa2.nama,
+      nama_saksi_2: saksiBa2.nama,
+      TTL_SAKSI_2: saksiBa2.ttl,
+      ttl_saksi_2: saksiBa2.ttl,
+      PEKERJAAN_SAKSI_2: saksiBa2.pekerjaan,
+      pekerjaan_saksi_2: saksiBa2.pekerjaan,
+      KERJA_SAKSI_2: saksiBa2.pekerjaan,
+      kerja_saksi_2: saksiBa2.pekerjaan,
+      KEWARGANEGARAAN_SAKSI_2: saksiBa2.kewarganegaraan,
+      kewarganegaraan_saksi_2: saksiBa2.kewarganegaraan,
+      AGAMA_SAKSI_2: saksiBa2.agama,
+      agama_saksi_2: saksiBa2.agama,
+      ALAMAT_SAKSI_2: saksiBa2.alamat,
+      alamat_saksi_2: saksiBa2.alamat,
+      JABATAN_SAKSI_1: saksiBa1.jabatan,
+      jabatan_saksi_1: saksiBa1.jabatan,
+      JABATAN_SAKSI_2: saksiBa2.jabatan,
+      jabatan_saksi_2: saksiBa2.jabatan,
+      HARI_GELEDAH: hariGeledah,
+      hari_geledah: hariGeledah,
+      TANGGAL_GELEDAH: tglGeledah,
+      tanggal_geledah: tglGeledah,
+      BULAN_GELEDAH: bulanGeledah,
+      bulan_geledah: bulanGeledah,
+      TAHUN_GELEDAH: tahunGeledah,
+      tahun_geledah: tahunGeledah,
+      TERBILANG_TAHUN_GELEDAH: terbilangTahunGeledah,
+      terbilang_tahun_geledah: terbilangTahunGeledah,
+      JAM_GELEDAH: jamGeledah,
+      jam_geledah: jamGeledah,
+      LOKASI_GELEDAH: lokasiGeledah,
+      lokasi_geledah: lokasiGeledah,
+      URAIAN_HASIL_GELEDAH: uraianHasilGeledah,
+      uraian_hasil_geledah: uraianHasilGeledah,
+      NO_SPRIN_GELEDAH: noSprinGeledah,
+      no_sprin_geledah: noSprinGeledah,
+      TGL_SPRIN_GELEDAH: tglSprinGeledah,
+      tgl_sprin_geledah: tglSprinGeledah,
+      TGL_BA_GELEDAH: tglBaGeledah,
+      tgl_ba_geledah: tglBaGeledah,
+      NO_SURAT_IZIN_GELEDAH: noSuratIzinGeledah,
+      no_surat_izin_geledah: noSuratIzinGeledah,
+      TGL_SURAT_IZIN_GELEDAH: tglSuratIzinGeledah,
+      tgl_surat_izin_geledah: tglSuratIzinGeledah,
+      NO_TAP_IZIN_GELEDAH: noTapIzinGeledah,
+      no_tap_izin_geledah: noTapIzinGeledah,
+      TGL_TAP_IZIN_GELEDAH: tglTapIzinGeledah,
+      tgl_tap_izin_geledah: tglTapIzinGeledah,
+      NAMA_PENGHUNI_GELEDAH: namaPenghuniGeledah,
+      nama_penghuni_geledah: namaPenghuniGeledah,
+      NIK_PENGHUNI_GELEDAH: nikPenghuniGeledah,
+      nik_penghuni_geledah: nikPenghuniGeledah,
+      TTL_PENGHUNI_GELEDAH: ttlPenghuniGeledah,
+      ttl_penghuni_geledah: ttlPenghuniGeledah,
+      PEKERJAAN_PENGHUNI_GELEDAH: pekerjaanPenghuniGeledah,
+      pekerjaan_penghuni_geledah: pekerjaanPenghuniGeledah,
+      KEWARGANEGARAAN_PENGHUNI_GELEDAH: kewarganegaraanPenghuniGeledah,
+      kewarganegaraan_penghuni_geledah: kewarganegaraanPenghuniGeledah,
+      AGAMA_PENGHUNI_GELEDAH: agamaPenghuniGeledah,
+      agama_penghuni_geledah: agamaPenghuniGeledah,
+      ALAMAT_PENGHUNI_GELEDAH: alamatPenghuniGeledah,
+      alamat_penghuni_geledah: alamatPenghuniGeledah,
+      ...penangguhanAlihEntries,
+      ...pembantaranLanjutanEntries,
+      ...penghentianRjEntries,
+      HARI_HAN_PU: waktuHanPuTags.HARI_HAN_PU,
+      hari_han_pu: waktuHanPuTags.HARI_HAN_PU,
+      TANGGAL_HAN_PU: waktuHanPuTags.TANGGAL_HAN_PU,
+      tanggal_han_pu: waktuHanPuTags.TANGGAL_HAN_PU,
+      BULAN_HAN_PU: waktuHanPuTags.BULAN_HAN_PU,
+      bulan_han_pu: waktuHanPuTags.BULAN_HAN_PU,
+      TAHUN_HAN_PU: waktuHanPuTags.TAHUN_HAN_PU,
+      tahun_han_pu: waktuHanPuTags.TAHUN_HAN_PU,
+      TERBILANG_TAHUN_HAN_PU: waktuHanPuTags.TERBILANG_TAHUN_HAN_PU,
+      terbilang_tahun_han_pu: waktuHanPuTags.TERBILANG_TAHUN_HAN_PU,
+      JAM_HAN_PU: waktuHanPuTags.JAM_HAN_PU,
+      jam_han_pu: waktuHanPuTags.JAM_HAN_PU,
+      TEMPAT_HAN_PU: tempatHanPu,
+      tempat_han_pu: tempatHanPu,
+      HARI_HAN_PN1: waktuHanPn1Tags.HARI_HAN_PN1,
+      hari_han_pn1: waktuHanPn1Tags.HARI_HAN_PN1,
+      TANGGAL_HAN_PN1: waktuHanPn1Tags.TANGGAL_HAN_PN1,
+      tanggal_han_pn1: waktuHanPn1Tags.TANGGAL_HAN_PN1,
+      BULAN_HAN_PN1: waktuHanPn1Tags.BULAN_HAN_PN1,
+      bulan_han_pn1: waktuHanPn1Tags.BULAN_HAN_PN1,
+      TAHUN_HAN_PN1: waktuHanPn1Tags.TAHUN_HAN_PN1,
+      tahun_han_pn1: waktuHanPn1Tags.TAHUN_HAN_PN1,
+      TERBILANG_TAHUN_HAN_PN1: waktuHanPn1Tags.TERBILANG_TAHUN_HAN_PN1,
+      terbilang_tahun_han_pn1: waktuHanPn1Tags.TERBILANG_TAHUN_HAN_PN1,
+      JAM_HAN_PN1: waktuHanPn1Tags.JAM_HAN_PN1,
+      jam_han_pn1: waktuHanPn1Tags.JAM_HAN_PN1,
+      TEMPAT_HAN_PN1: tempatHanPn1,
+      tempat_han_pn1: tempatHanPn1,
+      HARI_HAN_PN2: waktuHanPn2Tags.HARI_HAN_PN2,
+      hari_han_pn2: waktuHanPn2Tags.HARI_HAN_PN2,
+      TANGGAL_HAN_PN2: waktuHanPn2Tags.TANGGAL_HAN_PN2,
+      tanggal_han_pn2: waktuHanPn2Tags.TANGGAL_HAN_PN2,
+      BULAN_HAN_PN2: waktuHanPn2Tags.BULAN_HAN_PN2,
+      bulan_han_pn2: waktuHanPn2Tags.BULAN_HAN_PN2,
+      TAHUN_HAN_PN2: waktuHanPn2Tags.TAHUN_HAN_PN2,
+      tahun_han_pn2: waktuHanPn2Tags.TAHUN_HAN_PN2,
+      TERBILANG_TAHUN_HAN_PN2: waktuHanPn2Tags.TERBILANG_TAHUN_HAN_PN2,
+      terbilang_tahun_han_pn2: waktuHanPn2Tags.TERBILANG_TAHUN_HAN_PN2,
+      JAM_HAN_PN2: waktuHanPn2Tags.JAM_HAN_PN2,
+      jam_han_pn2: waktuHanPn2Tags.JAM_HAN_PN2,
+      TEMPAT_HAN_PN2: tempatHanPn2,
+      tempat_han_pn2: tempatHanPn2,
+      TEMPAT_AKHIR_HAN: tempatAkhirHan,
+      tempat_akhir_han: tempatAkhirHan,
       NO_SPRIN_HAN: effectiveNoSprinHan,
       TGL_SPRIN_HAN: effectiveTglSprinHan,
       NO_PANJANG_HAN_KN: effectivePanjangHanKn,
-      TGL_PANJANG_HAN_KN: effectiveTglSprinHanKn,
+      TGL_PANJANG_HAN_KN: effectiveTglPanjangHanKn,
+      TANGGAL_PANJANG_HAN_KN: effectiveTglPanjangHanKn,
       PANJANG_HAN_KN: effectivePanjangHanKn,
       panjang_han_kn: effectivePanjangHanKn,
       NO_SPRIN_HAN_KN: effectiveNoSprinHanKn,
@@ -7235,7 +10432,8 @@ function normalizeDocxXml(zip) {
       TGL_SPRIN_HAN_PN1: effectiveTglSprinHanPn1,
       tgl_sprin_han_pn1: effectiveTglSprinHanPn1,
       NO_TAP_HAN_PN_1: effectiveTapHanPn1,
-      TGL_TAP_HAN_PN_1: effectiveTglSprinHanPn1,
+      TGL_TAP_HAN_PN_1: effectiveTglTapHanPn1,
+      TANGGAL_TAP_HAN_PN_1: effectiveTglTapHanPn1,
       TAP_HAN_PN_1: effectiveTapHanPn1,
       tap_han_pn_1: effectiveTapHanPn1,
       NO_SPRIN_HAN_PN_2: effectiveNoSprinHanPn2,
@@ -7249,7 +10447,8 @@ function normalizeDocxXml(zip) {
       TGL_SPRIN_HAN_PN2: effectiveTglSprinHanPn2,
       tgl_sprin_han_pn2: effectiveTglSprinHanPn2,
       NO_TAP_HAN_PN_2: effectiveTapHanPn2,
-      TGL_TAP_HAN_PN_2: effectiveTglSprinHanPn2,
+      TGL_TAP_HAN_PN_2: effectiveTglTapHanPn2,
+      TANGGAL_TAP_HAN_PN_2: effectiveTglTapHanPn2,
       TAP_HAN_PN_2: effectiveTapHanPn2,
       tap_han_pn_2: effectiveTapHanPn2,
 
@@ -8725,13 +11924,52 @@ function normalizeDocxXml(zip) {
       ? effectiveNomorSurat
       : (cleanInput.NOMOR_BERKAS_PERKARA || cleanInput.nomor_berkas_perkara || cleanInput.NO_BERKAS_PERKARA || cleanInput.no_berkas_perkara || activeCase?.nomor_berkas_perkara || activeCase?.no_berkas_perkara || activeCase?.no_bp || '');
 
-    // 2. Pengantar BP Tahap I -> alias {NOMOR_PENGANTAR_TAHAP_1}
+    // 2. Pengantar BP Tahap I -> alias {NOMOR_PENGANTAR_TAHAP_1}, {NO_PENGANTAR_TAHAP_1}, {TANGGAL_PENGANTAR_TAHAP_1}
+    const resolvedTahap1Arch = getDokumenRef(archivedDocs, ['PENGANTAR_BP_TAHAP1', 'PENGANTAR_TAHAP_1', 'PENGANTAR_TAHAP1', 'PENGANTAR_BP_TAHAP_1']);
     const nomorPengantarTahap1 = (isPengantarTahap1 && effectiveNomorSurat)
       ? effectiveNomorSurat
-      : (cleanInput.NOMOR_PENGANTAR_TAHAP_1 || cleanInput.nomor_pengantar_tahap_1 || cleanInput.NOMOR_PENGANTAR_TAHAP1 || cleanInput.nomor_pengantar_tahap1 || activeCase?.nomor_pengantar_tahap_1 || activeCase?.no_pengantar_tahap_1 || '');
+      : pickNonEmpty(
+        isValidOfficialDocNumber(cleanInput.NOMOR_PENGANTAR_TAHAP_1) ? cleanInput.NOMOR_PENGANTAR_TAHAP_1 : '',
+        isValidOfficialDocNumber(cleanInput.nomor_pengantar_tahap_1) ? cleanInput.nomor_pengantar_tahap_1 : '',
+        isValidOfficialDocNumber(cleanInput.NO_PENGANTAR_TAHAP_1) ? cleanInput.NO_PENGANTAR_TAHAP_1 : '',
+        isValidOfficialDocNumber(cleanInput.no_pengantar_tahap_1) ? cleanInput.no_pengantar_tahap_1 : '',
+        isValidOfficialDocNumber(cleanInput.NOMOR_PENGANTAR_TAHAP1) ? cleanInput.NOMOR_PENGANTAR_TAHAP1 : '',
+        isValidOfficialDocNumber(cleanInput.nomor_pengantar_tahap1) ? cleanInput.nomor_pengantar_tahap1 : '',
+        isValidOfficialDocNumber(cleanInput.NO_PENGANTAR_TAHAP1) ? cleanInput.NO_PENGANTAR_TAHAP1 : '',
+        resolvedTahap1Arch.docNo,
+        activeCase?.nomor_pengantar_tahap_1,
+        activeCase?.no_pengantar_tahap_1
+      );
+    const rawTanggalPengantarTahap1 = (isPengantarTahap1 && effectiveTanggalSurat)
+      ? effectiveTanggalSurat
+      : pickNonEmpty(
+        !isPlaceholderVal(cleanInput.TANGGAL_PENGANTAR_TAHAP_1) ? cleanInput.TANGGAL_PENGANTAR_TAHAP_1 : '',
+        !isPlaceholderVal(cleanInput.tanggal_pengantar_tahap_1) ? cleanInput.tanggal_pengantar_tahap_1 : '',
+        !isPlaceholderVal(cleanInput.TGL_PENGANTAR_TAHAP_1) ? cleanInput.TGL_PENGANTAR_TAHAP_1 : '',
+        !isPlaceholderVal(cleanInput.tgl_pengantar_tahap_1) ? cleanInput.tgl_pengantar_tahap_1 : '',
+        !isPlaceholderVal(cleanInput.TANGGAL_PENGANTAR_TAHAP1) ? cleanInput.TANGGAL_PENGANTAR_TAHAP1 : '',
+        !isPlaceholderVal(cleanInput.TGL_PENGANTAR_TAHAP1) ? cleanInput.TGL_PENGANTAR_TAHAP1 : '',
+        resolvedTahap1Arch.rawDate,
+        activeCase?.tgl_pengantar_tahap_1
+      );
+    const tanggalPengantarTahap1 = resolvedTahap1Arch.formattedDate || formatTanggalIndonesia(rawTanggalPengantarTahap1) || '';
 
-    // 3. Pengantar BP Kembali P-19 -> alias {NOMOR_PENGANTAR_KEMBALI_P19}, {TANGGAL_PENGANTAR_KEMBALI_P19}, dll.
+    // 3. Pengantar BP Kembali P-19 -> alias {NOMOR_PENGANTAR_KEMBALI_P19}, {TANGGAL_PENGANTAR_KEMBALI_P19}, & {SURAT_P19}
     const resolvedP19Archive = resolvePengantarKembaliP19FromArchive(archivedDocs, activeCase);
+    const suratP19Ref = getDokumenRef(archivedDocs, ['SURAT_P19', 'P19_KN', 'P19']);
+    const resolvedSuratP19 = pickNonEmpty(
+      !isPlaceholderVal(cleanInput.SURAT_P19) ? cleanInput.SURAT_P19 : '',
+      !isPlaceholderVal(cleanInput.surat_p19) ? cleanInput.surat_p19 : '',
+      !isPlaceholderVal(cleanInput.NO_SURAT_P19) ? cleanInput.NO_SURAT_P19 : '',
+      !isPlaceholderVal(cleanInput.NOMOR_SURAT_P19) ? cleanInput.NOMOR_SURAT_P19 : '',
+      !isPlaceholderVal(cleanInput.NO_P19_KN) ? cleanInput.NO_P19_KN : '',
+      !isPlaceholderVal(resolvedP19Archive?.metaObj?.SURAT_P19) ? resolvedP19Archive.metaObj.SURAT_P19 : '',
+      !isPlaceholderVal(resolvedP19Archive?.metaObj?.NO_SURAT_P19) ? resolvedP19Archive.metaObj.NO_SURAT_P19 : '',
+      !isPlaceholderVal(resolvedP19Archive?.metaObj?.NO_P19_KN) ? resolvedP19Archive.metaObj.NO_P19_KN : '',
+      suratP19Ref.docNo,
+      activeCase?.surat_p19,
+      activeCase?.references?.surat_p19
+    );
     const manualNoP19 = pickNonEmpty(
       isValidOfficialDocNumber(cleanInput.NOMOR_PENGANTAR_KEMBALI_P19) ? cleanInput.NOMOR_PENGANTAR_KEMBALI_P19 : '',
       isValidOfficialDocNumber(cleanInput.nomor_pengantar_kembali_p19) ? cleanInput.nomor_pengantar_kembali_p19 : '',
@@ -8795,8 +12033,30 @@ function normalizeDocxXml(zip) {
 
     finalPayload.NOMOR_PENGANTAR_TAHAP_1 = nomorPengantarTahap1;
     finalPayload.nomor_pengantar_tahap_1 = nomorPengantarTahap1;
+    finalPayload.NO_PENGANTAR_TAHAP_1 = nomorPengantarTahap1;
+    finalPayload.no_pengantar_tahap_1 = nomorPengantarTahap1;
     finalPayload.NOMOR_PENGANTAR_TAHAP1 = nomorPengantarTahap1;
     finalPayload.nomor_pengantar_tahap1 = nomorPengantarTahap1;
+    finalPayload.NO_PENGANTAR_TAHAP1 = nomorPengantarTahap1;
+    finalPayload.no_pengantar_tahap1 = nomorPengantarTahap1;
+    finalPayload.TANGGAL_PENGANTAR_TAHAP_1 = tanggalPengantarTahap1;
+    finalPayload.tanggal_pengantar_tahap_1 = tanggalPengantarTahap1;
+    finalPayload.TGL_PENGANTAR_TAHAP_1 = tanggalPengantarTahap1;
+    finalPayload.tgl_pengantar_tahap_1 = tanggalPengantarTahap1;
+    finalPayload.TANGGAL_PENGANTAR_TAHAP1 = tanggalPengantarTahap1;
+    finalPayload.tanggal_pengantar_tahap1 = tanggalPengantarTahap1;
+    finalPayload.TGL_PENGANTAR_TAHAP1 = tanggalPengantarTahap1;
+    finalPayload.tgl_pengantar_tahap1 = tanggalPengantarTahap1;
+    if (resolvedSuratP19) {
+      finalPayload.SURAT_P19 = resolvedSuratP19;
+      finalPayload.surat_p19 = resolvedSuratP19;
+      finalPayload.NO_SURAT_P19 = resolvedSuratP19;
+      finalPayload.no_surat_p19 = resolvedSuratP19;
+      finalPayload.NOMOR_SURAT_P19 = resolvedSuratP19;
+      finalPayload.nomor_surat_p19 = resolvedSuratP19;
+      finalPayload.NO_P19_KN = resolvedSuratP19;
+      finalPayload.no_p19_kn = resolvedSuratP19;
+    }
 
     [
       'NOMOR_PENGANTAR_KEMBALI_P19',
@@ -8876,16 +12136,28 @@ function normalizeDocxXml(zip) {
     finalPayload.no_sprin_gas_sidik_lanjutan = noSprinGasSidikLanjutan;
     finalPayload.TGL_SPRIN_GAS_SIDIK_LANJUTAN = tglSprinGasSidikLanjutan;
     finalPayload.tgl_sprin_gas_sidik_lanjutan = tglSprinGasSidikLanjutan;
-    finalPayload.NO_SP_HENTI_SIDIK = noSpHentiSidik;
-    finalPayload.no_sp_henti_sidik = noSpHentiSidik;
-    finalPayload.TGL_SP_HENTI_SIDIK = tglSpHentiSidik;
-    finalPayload.tgl_sp_henti_sidik = tglSpHentiSidik;
-    finalPayload.TANGGAL_SP_HENTI_SIDIK = tglSpHentiSidik;
-    finalPayload.NO_TAP_HENTI_SIDIK = noTapHentiSidik;
-    finalPayload.no_tap_henti_sidik = noTapHentiSidik;
-    finalPayload.TGL_TAP_HENTI_SIDIK = tglTapHentiSidik;
-    finalPayload.tgl_tap_henti_sidik = tglTapHentiSidik;
-    finalPayload.TANGGAL_TAP_HENTI_SIDIK = tglTapHentiSidik;
+    finalPayload.NO_SP_HENTI_SIDIK = noSpHentiSidik || penghentianRjPayloadTags.NO_SP_HENTI_SIDIK || '';
+    finalPayload.no_sp_henti_sidik = finalPayload.NO_SP_HENTI_SIDIK;
+    finalPayload.NOMOR_SP_HENTI_SIDIK = finalPayload.NO_SP_HENTI_SIDIK;
+    finalPayload.TGL_SP_HENTI_SIDIK = tglSpHentiSidik || penghentianRjPayloadTags.TGL_SP_HENTI_SIDIK || '';
+    finalPayload.tgl_sp_henti_sidik = finalPayload.TGL_SP_HENTI_SIDIK;
+    finalPayload.TANGGAL_SP_HENTI_SIDIK = finalPayload.TGL_SP_HENTI_SIDIK;
+    finalPayload.NO_TAP_HENTI_SIDIK = noTapHentiSidik || penghentianRjPayloadTags.NO_TAP_HENTI_SIDIK || '';
+    finalPayload.no_tap_henti_sidik = finalPayload.NO_TAP_HENTI_SIDIK;
+    finalPayload.NOMOR_TAP_HENTI_SIDIK = finalPayload.NO_TAP_HENTI_SIDIK;
+    finalPayload.TGL_TAP_HENTI_SIDIK = tglTapHentiSidik || penghentianRjPayloadTags.TGL_TAP_HENTI_SIDIK || '';
+    finalPayload.tgl_tap_henti_sidik = finalPayload.TGL_TAP_HENTI_SIDIK;
+    finalPayload.TANGGAL_TAP_HENTI_SIDIK = finalPayload.TGL_TAP_HENTI_SIDIK;
+    finalPayload.NO_TAP_CABUT_HENTI_SIDIK = penghentianRjPayloadTags.NO_TAP_CABUT_HENTI_SIDIK || '';
+    finalPayload.no_tap_cabut_henti_sidik = finalPayload.NO_TAP_CABUT_HENTI_SIDIK;
+    finalPayload.TGL_TAP_CABUT_HENTI_SIDIK = penghentianRjPayloadTags.TGL_TAP_CABUT_HENTI_SIDIK || '';
+    finalPayload.tgl_tap_cabut_henti_sidik = finalPayload.TGL_TAP_CABUT_HENTI_SIDIK;
+    finalPayload.TANGGAL_TAP_CABUT_HENTI_SIDIK = finalPayload.TGL_TAP_CABUT_HENTI_SIDIK;
+    finalPayload.NO_PUTUSAN_PRAPID = penghentianRjPayloadTags.NO_PUTUSAN_PRAPID || '';
+    finalPayload.no_putusan_prapid = finalPayload.NO_PUTUSAN_PRAPID;
+    finalPayload.TGL_PUTUSAN_PRAPID = penghentianRjPayloadTags.TGL_PUTUSAN_PRAPID || '';
+    finalPayload.tgl_putusan_prapid = finalPayload.TGL_PUTUSAN_PRAPID;
+    finalPayload.TANGGAL_PUTUSAN_PRAPID = finalPayload.TGL_PUTUSAN_PRAPID;
 
     finalPayload.TANGGAL_RESUME = tanggalResume;
     finalPayload.tanggal_resume = tanggalResume;
@@ -9226,6 +12498,88 @@ function normalizeDocxXml(zip) {
     if (finalEffectiveNoHp) {
       finalPayload.NO_HP = finalEffectiveNoHp;
       finalPayload.no_hp = finalEffectiveNoHp;
+    } else if (penanganNoHp) {
+      finalPayload.NO_HP = penanganNoHp;
+      finalPayload.no_hp = penanganNoHp;
+    }
+    if (!finalPayload.KERJA_TSK && finalPayload.PEKERJAAN) {
+      finalPayload.KERJA_TSK = finalPayload.PEKERJAAN;
+      finalPayload.kerja_tsk = finalPayload.PEKERJAAN;
+    }
+    if (!finalPayload.ALAMAT_TSK && finalPayload.ALAMAT) {
+      finalPayload.ALAMAT_TSK = finalPayload.ALAMAT;
+      finalPayload.alamat_tsk = finalPayload.ALAMAT;
+    }
+
+    // Default Tujuan & Alamat Surat Pemberitahuan Keluarga (10.3, 10.4, 13.1, 14.0, 14.1a, 14.3a, 14.5a)
+    if (isFamilyNotificationTemplate(canonicalTplCode || tplCode, tplName)) {
+      const targetNameForFamily = String(
+        finalPayload.NAMA_TERSANGKA ||
+        finalPayload.NAMA_TSK ||
+        namaTersangka ||
+        ''
+      ).replace(/\s+dkk\.?$/i, '').trim();
+      const targetAddrForFamily = String(
+        finalPayload.ALAMAT_TERSANGKA ||
+        finalPayload.ALAMAT_TSK ||
+        finalPayload.ALAMAT ||
+        alamat ||
+        ''
+      ).trim();
+      const curTujuanFam = String(finalPayload.TUJUAN_SURAT || '').trim();
+      if (!curTujuanFam || isPlaceholderVal(curTujuanFam) || /^KELUARGA TERSANGKA\s*\.+$/i.test(curTujuanFam)) {
+        const autoTujuanFam = targetNameForFamily ? `KELUARGA TERSANGKA ${targetNameForFamily}` : 'KELUARGA TERSANGKA';
+        finalPayload.TUJUAN_SURAT = autoTujuanFam;
+        finalPayload.tujuan_surat = autoTujuanFam;
+      }
+      const curAlamatFam = String(finalPayload.ALAMAT_TUJUAN || '').trim();
+      if ((!curAlamatFam || isPlaceholderVal(curAlamatFam) || /^tempat$/i.test(curAlamatFam)) && targetAddrForFamily) {
+        finalPayload.ALAMAT_TUJUAN = targetAddrForFamily;
+        finalPayload.alamat_tujuan = targetAddrForFamily;
+      }
+    }
+
+    // Default Tujuan & Alamat Surat Permintaan Persetujuan / Izin Penggeledahan ke KPN (03 & 04)
+    if (penggeledahanCfg.isKpnSurat) {
+      const curTujuanKpn = String(finalPayload.TUJUAN_SURAT || '').trim();
+      if (!curTujuanKpn || isPlaceholderVal(curTujuanKpn)) {
+        finalPayload.TUJUAN_SURAT = 'KETUA PENGADILAN NEGERI KOLAKA';
+        finalPayload.tujuan_surat = 'KETUA PENGADILAN NEGERI KOLAKA';
+      }
+      const curAlamatKpn = String(finalPayload.ALAMAT_TUJUAN || '').trim();
+      if (!curAlamatKpn || isPlaceholderVal(curAlamatKpn) || /^tempat$/i.test(curAlamatKpn)) {
+        finalPayload.ALAMAT_TUJUAN = 'Kolaka';
+        finalPayload.alamat_tujuan = 'Kolaka';
+      }
+    }
+
+    // Default Tujuan Surat Permohonan Rawat Inap / Pengambilan Tahanan RS (14 & 17)
+    if (pembantaranLanjutanCfgPayload.isHospitalSurat) {
+      const curTujuanRs = String(finalPayload.TUJUAN_SURAT || '').trim();
+      if (!curTujuanRs || /^(\.{2,}|\u2026+|-|null|undefined)$/i.test(curTujuanRs)) {
+        finalPayload.TUJUAN_SURAT = 'DIREKTUR/KEPALA RUMAH SAKIT ...';
+        finalPayload.tujuan_surat = 'DIREKTUR/KEPALA RUMAH SAKIT ...';
+      }
+      const curAlamatRs = String(finalPayload.ALAMAT_TUJUAN || '').trim();
+      const targetAddrRs = String(finalPayload.ALAMAT_RUMAH_SAKIT || '').trim();
+      if ((!curAlamatRs || isPlaceholderVal(curAlamatRs) || /^tempat$/i.test(curAlamatRs)) && targetAddrRs) {
+        finalPayload.ALAMAT_TUJUAN = targetAddrRs;
+        finalPayload.alamat_tujuan = targetAddrRs;
+      }
+    }
+
+    // Default Tujuan & Alamat Surat Pemberitahuan Penghentian Penyidikan ke PU / Kejaksaan (25 & 30)
+    if (penghentianRjCfgPayload.isKejaksaanSurat) {
+      const curTujuanPu = String(finalPayload.TUJUAN_SURAT || '').trim();
+      if (!curTujuanPu || isPlaceholderVal(curTujuanPu)) {
+        finalPayload.TUJUAN_SURAT = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+        finalPayload.tujuan_surat = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+      }
+      const curAlamatPu = String(finalPayload.ALAMAT_TUJUAN || '').trim();
+      if (!curAlamatPu || isPlaceholderVal(curAlamatPu) || /^tempat$/i.test(curAlamatPu)) {
+        finalPayload.ALAMAT_TUJUAN = 'Kolaka';
+        finalPayload.alamat_tujuan = 'Kolaka';
+      }
     }
 
     // Resolusi Per-Subjek Rujukan Surat Panggilan Ke-1 -> Surat Panggilan Ke-2 (Saksi & Tersangka)
@@ -9948,6 +13302,130 @@ function normalizeDocxXml(zip) {
 
     // Kunci akhir tanggal surat aktif, masa berlaku, & atasan penandatangan agar selalu sama persis dengan baseDataMap
     const ACTIVE_DATE_KEYS_FROM_BASE = [
+      'NOMOR_SURAT', 'nomor_surat',
+      'NO_SURAT', 'no_surat',
+      'DOC_NO', 'doc_no',
+      'NOMOR_SURAT_HEADER', 'nomor_surat_header',
+      'TUJUAN_SURAT', 'tujuan_surat',
+      'ALAMAT_TUJUAN', 'alamat_tujuan',
+      'NO_SPRIN_KAP', 'no_sprin_kap',
+      'TGL_SPRIN_KAP', 'tgl_sprin_kap',
+      'TANGGAL_SPRIN_KAP', 'tanggal_sprin_kap',
+      'NO_SPRIN_LEPAS_KAP', 'no_sprin_lepas_kap',
+      'NOMOR_SPRIN_LEPAS_KAP', 'nomor_sprin_lepas_kap',
+      'TGL_SPRIN_LEPAS_KAP', 'tgl_sprin_lepas_kap',
+      'TANGGAL_SPRIN_LEPAS_KAP', 'tanggal_sprin_lepas_kap',
+      'HARI_LEPAS_KAP', 'hari_lepas_kap',
+      'TANGGAL_LEPAS_KAP', 'tanggal_lepas_kap',
+      'TGL_LEPAS_KAP', 'tgl_lepas_kap',
+      'BULAN_LEPAS_KAP', 'bulan_lepas_kap',
+      'TAHUN_LEPAS_KAP', 'tahun_lepas_kap',
+      'TERBILANG_TAHUN_LEPAS_KAP', 'terbilang_tahun_lepas_kap',
+      'JAM_LEPAS_KAP', 'jam_lepas_kap',
+      'NAMA_SAKSI_1', 'nama_saksi_1',
+      'TTL_SAKSI_1', 'ttl_saksi_1',
+      'PEKERJAAN_SAKSI_1', 'pekerjaan_saksi_1',
+      'KERJA_SAKSI_1', 'kerja_saksi_1',
+      'KEWARGANEGARAAN_SAKSI_1', 'kewarganegaraan_saksi_1',
+      'AGAMA_SAKSI_1', 'agama_saksi_1',
+      'ALAMAT_SAKSI_1', 'alamat_saksi_1',
+      'NAMA_SAKSI_2', 'nama_saksi_2',
+      'TTL_SAKSI_2', 'ttl_saksi_2',
+      'PEKERJAAN_SAKSI_2', 'pekerjaan_saksi_2',
+      'KERJA_SAKSI_2', 'kerja_saksi_2',
+      'KEWARGANEGARAAN_SAKSI_2', 'kewarganegaraan_saksi_2',
+      'AGAMA_SAKSI_2', 'agama_saksi_2',
+      'ALAMAT_SAKSI_2', 'alamat_saksi_2',
+      'JABATAN_SAKSI_1', 'jabatan_saksi_1',
+      'JABATAN_SAKSI_2', 'jabatan_saksi_2',
+      'HARI_GELEDAH', 'hari_geledah',
+      'TANGGAL_GELEDAH', 'tanggal_geledah',
+      'BULAN_GELEDAH', 'bulan_geledah',
+      'TAHUN_GELEDAH', 'tahun_geledah',
+      'TERBILANG_TAHUN_GELEDAH', 'terbilang_tahun_geledah',
+      'JAM_GELEDAH', 'jam_geledah',
+      'LOKASI_GELEDAH', 'lokasi_geledah',
+      'URAIAN_HASIL_GELEDAH', 'uraian_hasil_geledah',
+      'NO_SPRIN_GELEDAH', 'no_sprin_geledah',
+      'TGL_SPRIN_GELEDAH', 'tgl_sprin_geledah',
+      'TGL_BA_GELEDAH', 'tgl_ba_geledah',
+      'NO_SURAT_IZIN_GELEDAH', 'no_surat_izin_geledah',
+      'TGL_SURAT_IZIN_GELEDAH', 'tgl_surat_izin_geledah',
+      'NO_TAP_IZIN_GELEDAH', 'no_tap_izin_geledah',
+      'TGL_TAP_IZIN_GELEDAH', 'tgl_tap_izin_geledah',
+      'NAMA_PENGHUNI_GELEDAH', 'nama_penghuni_geledah',
+      'NIK_PENGHUNI_GELEDAH', 'nik_penghuni_geledah',
+      'TTL_PENGHUNI_GELEDAH', 'ttl_penghuni_geledah',
+      'PEKERJAAN_PENGHUNI_GELEDAH', 'pekerjaan_penghuni_geledah',
+      'KEWARGANEGARAAN_PENGHUNI_GELEDAH', 'kewarganegaraan_penghuni_geledah',
+      'AGAMA_PENGHUNI_GELEDAH', 'agama_penghuni_geledah',
+      'ALAMAT_PENGHUNI_GELEDAH', 'alamat_penghuni_geledah',
+      ...PENANGGUHAN_ALIH_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()]),
+      ...PEMBANTARAN_LANJUTAN_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()]),
+      ...PENGHENTIAN_RJ_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()]),
+      'NO_TAP_CABUT_HENTI_SIDIK', 'no_tap_cabut_henti_sidik',
+      'TGL_TAP_CABUT_HENTI_SIDIK', 'tgl_tap_cabut_henti_sidik',
+      'TANGGAL_TAP_CABUT_HENTI_SIDIK', 'tanggal_tap_cabut_henti_sidik',
+      'NO_PUTUSAN_PRAPID', 'no_putusan_prapid',
+      'TGL_PUTUSAN_PRAPID', 'tgl_putusan_prapid',
+      'TANGGAL_PUTUSAN_PRAPID', 'tanggal_putusan_prapid',
+      'HARI_HAN_PU', 'hari_han_pu',
+      'TANGGAL_HAN_PU', 'tanggal_han_pu',
+      'BULAN_HAN_PU', 'bulan_han_pu',
+      'TAHUN_HAN_PU', 'tahun_han_pu',
+      'TERBILANG_TAHUN_HAN_PU', 'terbilang_tahun_han_pu',
+      'JAM_HAN_PU', 'jam_han_pu',
+      'TEMPAT_HAN_PU', 'tempat_han_pu',
+      'HARI_HAN_PN1', 'hari_han_pn1',
+      'TANGGAL_HAN_PN1', 'tanggal_han_pn1',
+      'BULAN_HAN_PN1', 'bulan_han_pn1',
+      'TAHUN_HAN_PN1', 'tahun_han_pn1',
+      'TERBILANG_TAHUN_HAN_PN1', 'terbilang_tahun_han_pn1',
+      'JAM_HAN_PN1', 'jam_han_pn1',
+      'TEMPAT_HAN_PN1', 'tempat_han_pn1',
+      'HARI_HAN_PN2', 'hari_han_pn2',
+      'TANGGAL_HAN_PN2', 'tanggal_han_pn2',
+      'BULAN_HAN_PN2', 'bulan_han_pn2',
+      'TAHUN_HAN_PN2', 'tahun_han_pn2',
+      'TERBILANG_TAHUN_HAN_PN2', 'terbilang_tahun_han_pn2',
+      'JAM_HAN_PN2', 'jam_han_pn2',
+      'TEMPAT_HAN_PN2', 'tempat_han_pn2',
+      'TEMPAT_AKHIR_HAN', 'tempat_akhir_han',
+      'PANJANG_HAN_KN', 'panjang_han_kn',
+      'NO_PANJANG_HAN_KN', 'no_panjang_han_kn',
+      'TGL_PANJANG_HAN_KN', 'tgl_panjang_han_kn',
+      'TANGGAL_PANJANG_HAN_KN', 'tanggal_panjang_han_kn',
+      'NO_SPRIN_HAN_KN', 'no_sprin_han_kn',
+      'TGL_SPRIN_HAN_KN', 'tgl_sprin_han_kn',
+      'TAP_HAN_PN_1', 'tap_han_pn_1',
+      'NO_TAP_HAN_PN_1', 'no_tap_han_pn_1',
+      'TGL_TAP_HAN_PN_1', 'tgl_tap_han_pn_1',
+      'TANGGAL_TAP_HAN_PN_1', 'tanggal_tap_han_pn_1',
+      'NO_SPRIN_HAN_PN_1', 'no_sprin_han_pn_1',
+      'TGL_SPRIN_HAN_PN_1', 'tgl_sprin_han_pn_1',
+      'TAP_HAN_PN_2', 'tap_han_pn_2',
+      'NO_TAP_HAN_PN_2', 'no_tap_han_pn_2',
+      'TGL_TAP_HAN_PN_2', 'tgl_tap_han_pn_2',
+      'TANGGAL_TAP_HAN_PN_2', 'tanggal_tap_han_pn_2',
+      'NO_SPRIN_HAN_PN_2', 'no_sprin_han_pn_2',
+      'NO_SPRIN_HAN_PN2', 'no_sprin_han_pn2',
+      'TGL_SPRIN_HAN_PN_2', 'tgl_sprin_han_pn_2',
+      'TGL_SPRIN_HAN_PN2', 'tgl_sprin_han_pn2',
+      'NOMOR_PENGANTAR_TAHAP_1', 'nomor_pengantar_tahap_1',
+      'NO_PENGANTAR_TAHAP_1', 'no_pengantar_tahap_1',
+      'TANGGAL_PENGANTAR_TAHAP_1', 'tanggal_pengantar_tahap_1',
+      'TGL_PENGANTAR_TAHAP_1', 'tgl_pengantar_tahap_1',
+      'NOMOR_PENGANTAR_KEMBALI_P19', 'nomor_pengantar_kembali_p19',
+      'NO_PENGANTAR_KEMBALI_P19', 'no_pengantar_kembali_p19',
+      'TANGGAL_PENGANTAR_KEMBALI_P19', 'tanggal_pengantar_kembali_p19',
+      'TGL_PENGANTAR_KEMBALI_P19', 'tgl_pengantar_kembali_p19',
+      'SURAT_P19', 'surat_p19',
+      'NO_SURAT_P19', 'no_surat_p19',
+      'NOMOR_SURAT_P19', 'nomor_surat_p19',
+      'NO_P19_KN', 'no_p19_kn',
+      'NO_P21_KN', 'no_p21_kn',
+      'SURAT_P21', 'surat_p21',
+      'TGL_P21_KN', 'tgl_p21_kn',
       'TANGGAL_SURAT', 'tanggal_surat',
       'TGL_SURAT', 'tgl_surat',
       'DOC_DATE', 'doc_date',
