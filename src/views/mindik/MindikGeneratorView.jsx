@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   FileSignature,
-  FileText,
   Lock,
   Unlock,
   Check,
@@ -13,14 +12,12 @@ import {
   RefreshCw,
   Calendar,
   Users,
-  Shield,
   Search,
   Layers,
   Info,
   Eye,
   X,
   UserCheck,
-  ChevronRight,
   ChevronDown,
   Phone,
   Sparkles,
@@ -41,7 +38,6 @@ import {
   resolveChainedDetentionDates,
   resolveFirstSummonsDocForSubject,
   assignFirstSummonsReferenceTags,
-  INDIVIDUAL_SUSPECT_TEMPLATES,
   isIndividualSuspectTemplate,
   isFamilyNotificationTemplate,
   getIssuedDocumentForSuspect,
@@ -67,19 +63,15 @@ import {
   PENANGGUHAN_ALIH_PERSIST_KEYS,
   getPembantaranLanjutanConfig,
   resolvePembantaranLanjutanTagValues,
-  PEMBANTARAN_LANJUTAN_TAG_KEYS,
   PEMBANTARAN_LANJUTAN_PERSIST_KEYS,
   getPenghentianRjConfig,
   extractPelaporProfileFromCase,
   resolvePenghentianRjTagValues,
-  PENGHENTIAN_RJ_TAG_KEYS,
   PENGHENTIAN_RJ_PERSIST_KEYS,
   PASAL_24_ALASAN_PENGHENTIAN_OPTIONS
 } from '../../services/mindikGenerator';
 import {
-  MINDIK_PRESETS,
-  MINDIK_CATEGORY_TABS,
-  MINDIK_CODE_TO_CATEGORY
+  MINDIK_PRESETS
 } from '../../constants/mindikPresets';
 import {
   toCanonicalMindikCode,
@@ -92,6 +84,16 @@ import {
   DOCUMENTS_LOCAL_STORAGE_KEY,
   upsertDocumentToSupabaseSafe
 } from '../../services/localDataSyncService';
+import './MindikTree.css';
+import MindikTreePanel, {
+  MindikSuspectSwitcher,
+  MindikInspectorContainer
+} from '../../components/mindikTree/MindikTreePanel';
+import {
+  buildMindikTreeModel,
+  PARENT_TO_AUTO_OPEN_BRANCH,
+  triggerMtreeClickSpark
+} from '../../components/mindikTree/mindikTreeConfig';
 
 const GELEDAH_DRAFT_STORAGE_PREFIX = 'emindik_geledah_draft_';
 const GELEDAH_PERSIST_KEYS = [
@@ -343,9 +345,7 @@ export default function MindikGeneratorView({
   const [selectedTemplateCode, setSelectedTemplateCode] = useState(
     initialTemplate ? (initialTemplate.code || initialTemplate.template_code) : 'SPRIN_SIDIK'
   );
-  const [templateFilter, setTemplateFilter] = useState('ALL'); // 'ALL' | 'UTAMA' | 'TERBUKA' | 'TERKUNCI'
   const [templateSearch, setTemplateSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   // --- STATE FORM GENERATOR & MODAL UI ---
   const [formValues, setFormValues] = useState({});
@@ -1195,6 +1195,204 @@ export default function MindikGeneratorView({
     if (!baseCurrentTemplate) return null;
     return resolveMultiSuspectTemplateVariant(baseCurrentTemplate, allTemplates, detectedSuspectCount);
   }, [baseCurrentTemplate, allTemplates, detectedSuspectCount]);
+
+  // --- STATE & HANDLER POHON MINDIK AKORDEON PROGRESIF ---
+  const [openStageId, setOpenStageId] = useState('STAGE_2_SIDIK_TSK');
+  const [openBranchId, setOpenBranchId] = useState('');
+  const [unlockAllPrerequisites, setUnlockAllPrerequisites] = useState(false);
+  const [recentlyOpenedStageId, setRecentlyOpenedStageId] = useState('');
+  const [recentlyOpenedBranchId, setRecentlyOpenedBranchId] = useState('');
+  const [recentlyClickedDocCode, setRecentlyClickedDocCode] = useState('');
+  const [recentlyDoneDocCode, setRecentlyDoneDocCode] = useState('');
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 960 : false
+  );
+  const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(max-width: 959px)');
+    const syncViewport = () => setIsMobileViewport(mq.matches);
+    syncViewport();
+    if (mq.addEventListener) {
+      mq.addEventListener('change', syncViewport);
+      return () => mq.removeEventListener('change', syncViewport);
+    }
+    mq.addListener(syncViewport);
+    return () => mq.removeListener(syncViewport);
+  }, []);
+
+  // Daftar template terdeduplikasi kanonik untuk Pohon Mindik (menghindari duplikat *_MORE_1_* / >1 Tsk)
+  const treeDeduplicatedTemplates = useMemo(() => {
+    const rawList = Array.isArray(allTemplates) ? allTemplates : [];
+    const rawCodeSet = new Set(
+      rawList.map((t) => String(t?.code || t?.template_code || '').toUpperCase().trim())
+    );
+    const seenCanonicalInList = new Set();
+    return rawList.filter((template) => {
+      const upperCode = String(template?.code || template?.template_code || template?.id || '').toUpperCase().trim();
+      const rawTitleUpper = String(template?.title || template?.name || '').toUpperCase().trim();
+      const canonical = toCanonicalMindikCode(upperCode, template?.title || template?.name || '');
+
+      const isMultiSubjectDuplicateCode =
+        /_(?:MORE|LEBIH|LEBIH_DARI)_1(?:_(?:TSK|TERSANGKA|TERLAPOR))?$/.test(upperCode) ||
+        /_([1-6])_(?:TSK|TERSANGKA|TERLAPOR)$/.test(upperCode) ||
+        /\b(?:LEBIH DARI 1|>\s*1)\s*(?:TERSANGKA|TERLAPOR|TSK)\b/.test(rawTitleUpper);
+
+      if (isMultiSubjectDuplicateCode && (rawCodeSet.has(canonical) || seenCanonicalInList.has(canonical))) {
+        return false;
+      }
+      if (seenCanonicalInList.has(canonical) && upperCode !== canonical) {
+        return false;
+      }
+      seenCanonicalInList.add(canonical);
+      return true;
+    });
+  }, [allTemplates]);
+
+  const mindikTreeStages = useMemo(() => {
+    return buildMindikTreeModel({
+      templates: treeDeduplicatedTemplates,
+      activeCaseDocs,
+      currentCase,
+      activeSuspect,
+      searchQuery: templateSearch,
+      unlockAllPrerequisites
+    });
+  }, [
+    treeDeduplicatedTemplates,
+    activeCaseDocs,
+    currentCase,
+    activeSuspect,
+    templateSearch,
+    unlockAllPrerequisites
+  ]);
+
+  const triggerStageSweep = (stageId) => {
+    if (!stageId) return;
+    setRecentlyOpenedStageId('');
+    window.setTimeout(() => setRecentlyOpenedStageId(stageId), 10);
+    window.setTimeout(() => setRecentlyOpenedStageId((cur) => (cur === stageId ? '' : cur)), 680);
+  };
+
+  const triggerBranchSweep = (branchId) => {
+    if (!branchId) return;
+    setRecentlyOpenedBranchId('');
+    window.setTimeout(() => setRecentlyOpenedBranchId(branchId), 10);
+    window.setTimeout(() => setRecentlyOpenedBranchId((cur) => (cur === branchId ? '' : cur)), 680);
+  };
+
+  const handleToggleStageAccordion = (stage) => {
+    if (!stage) return;
+    if (openStageId === stage.id) {
+      setOpenStageId('');
+      setOpenBranchId('');
+      return;
+    }
+    setOpenStageId(stage.id);
+    triggerStageSweep(stage.id);
+
+    // Smart Auto-Open: bila Tahap tidak memiliki rootDocs, buka otomatis sub-cabang pertama yang sudah terbuka prasyaratnya
+    const hasRootDocs = Array.isArray(stage.rootDocs) && stage.rootDocs.length > 0;
+    const branchesList = Array.isArray(stage.branches) ? stage.branches : [];
+    if (!hasRootDocs && branchesList.length > 0) {
+      const autoBranch = branchesList.find((b) => b.isUnlocked) || branchesList[0];
+      setOpenBranchId(autoBranch.id);
+      triggerBranchSweep(autoBranch.id);
+    } else {
+      setOpenBranchId('');
+    }
+  };
+
+  const handleToggleBranchAccordion = (branch, stage) => {
+    if (!branch) return;
+    if (stage && openStageId !== stage.id) {
+      setOpenStageId(stage.id);
+    }
+    if (openBranchId === branch.id) {
+      setOpenBranchId('');
+      return;
+    }
+    setOpenBranchId(branch.id);
+    triggerBranchSweep(branch.id);
+  };
+
+  const handleSelectTreeDoc = (docEntry) => {
+    if (!docEntry) return;
+    const targetCode = docEntry.selectCode || docEntry.code;
+    const targetCanonical = docEntry.canonicalCode || toCanonicalMindikCode(targetCode, docEntry.title || '');
+
+    // Pastikan objek template tersedia bila berupa preset virtual yang belum tersinkron Studio
+    if (docEntry.templateObj?.isVirtualPreset) {
+      setAllTemplates((prev) => {
+        const list = Array.isArray(prev) ? prev : [];
+        const exists = list.some(
+          (t) => toCanonicalMindikCode(t?.code || t?.template_code, t?.title || t?.name || '') === targetCanonical
+        );
+        return exists ? list : [...list, docEntry.templateObj];
+      });
+    }
+
+    setRecentlyClickedDocCode('');
+    window.setTimeout(() => setRecentlyClickedDocCode(targetCanonical), 10);
+    window.setTimeout(
+      () => setRecentlyClickedDocCode((cur) => (cur === targetCanonical ? '' : cur)),
+      620
+    );
+
+    setSelectedTemplateCode(targetCode);
+    if (isMobileViewport) {
+      setIsMobileSheetOpen(true);
+    }
+  };
+
+  const handleSelectSuspectChip = (suspectObj) => {
+    if (!suspectObj) return;
+    if (suspectObj.id) {
+      setSelectedSuspectId(suspectObj.id);
+    }
+    const normSubjList = Array.isArray(allCaseSubjects?.tersangka) && allCaseSubjects.tersangka.length > 0
+      ? allCaseSubjects.tersangka
+      : (Array.isArray(allCaseSubjects?.all) ? allCaseSubjects.all : []);
+    const sId = suspectObj.id ? String(suspectObj.id).trim() : '';
+    const sName = String(suspectObj.nama || suspectObj.nama_lengkap || suspectObj.name || '').trim().toLowerCase();
+
+    const matched = normSubjList.find((cand) => {
+      if (sId && cand.id && String(cand.id).trim() === sId) return true;
+      const cName = String(cand.nama || cand.nama_lengkap || cand.name || '').trim().toLowerCase();
+      return Boolean(sName && cName && cName === sName);
+    }) || suspectObj;
+
+    if (matched._uid) {
+      setSelectedTargetSubjectKeys([matched._uid]);
+    }
+    applyUniversalSelectedSubjects([matched]);
+  };
+
+  const triggerDocGeneratedEffects = (codeStr) => {
+    const canonical = toCanonicalMindikCode(codeStr || activeCanonicalCode, currentTemplate?.title || '');
+    if (!canonical) return;
+
+    // 4. Pijar Emerald ring saat dokumen baru saja dibuat
+    setRecentlyDoneDocCode('');
+    window.setTimeout(() => setRecentlyDoneDocCode(canonical), 15);
+    window.setTimeout(() => setRecentlyDoneDocCode((cur) => (cur === canonical ? '' : cur)), 920);
+
+    // Smart Auto-Open: otomatis buka sub-cabang turunan utama & beri toast notifikasi
+    const autoOpenCfg = PARENT_TO_AUTO_OPEN_BRANCH[canonical];
+    if (autoOpenCfg) {
+      setOpenStageId(autoOpenCfg.stageId);
+      setOpenBranchId(autoOpenCfg.branchId);
+      triggerStageSweep(autoOpenCfg.stageId);
+      triggerBranchSweep(autoOpenCfg.branchId);
+      if (autoOpenCfg.message) {
+        setFeedbackNotice({
+          type: 'success',
+          message: autoOpenCfg.message
+        });
+      }
+    }
+  };
 
   // Sidik jari deterministik arsip perkara aktif agar efek sinkronisasi tidak bergantung pada .length saja
   const activeCaseDocsSignature = useMemo(() => {
@@ -2157,113 +2355,6 @@ export default function MindikGeneratorView({
     handleInputChange('NOMOR_SURAT', updated, { skipNoUrutSync: true });
   };
 
-  // Jalur 7 Tahap Interactive Mindik Pipeline Stepper
-  const pipelineSteps = useMemo(() => {
-    const hasValidLp = Boolean(currentCase && (currentCase.nomor_lp || currentCase.no_lp));
-    const sprinSidikDoc = resolveLatestArchiveDoc(activeCaseDocs, ['SPRIN_SIDIK', 'SPRIN_SIDIK_MORE_5'], false);
-    const spGasDoc = resolveLatestArchiveDoc(activeCaseDocs, ['SPGAS_SIDIK', 'SPGAS_SIDIK_MORE_5'], false);
-    const spdpDoc = resolveLatestArchiveDoc(activeCaseDocs, ['SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20'], false);
-    const tapTskDoc = resolveLatestArchiveDoc(activeCaseDocs, ['TAP_TSK'], false);
-    const upayaPaksaDoc = resolveLatestArchiveDoc(activeCaseDocs, [
-      'SPRIN_KAP_DAN_BA', 'SPGAS_KAP', 'SPRIN_BAWA_LEWAT_KAP', 'BA_HAK_TSK', 'SPRIN_LEPAS_KAP_DAN_BA',
-      'SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA', 'SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA',
-      'SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA', 'SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA',
-      'SPRIN_HAN_DAN_BA', 'MINTA_PANJANG_HAN_40_KN', 'SPRIN_PANJANG_HAN_40_KN_DAN_BA',
-      'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA',
-      'MINTA_PANJANG_HAN_30_KPN1', 'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA',
-      'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA',
-      'MINTA_PANJANG_HAN_30_KPN2', 'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
-      'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA',
-      'SPRIN_KELUAR_HAN'
-    ], false);
-    const berkasDoc = resolveLatestArchiveDoc(activeCaseDocs, [
-      'SAMPUL_BERKAS_PERKARA', 'PENGANTAR_BP_TAHAP1', 'TANDA_TERIMA_TAHAP1',
-      'PENGANTAR_BP_KEMBALI_P19', 'TANDA_TERIMA_KEMBALI_P19', 'PENGANTAR_TAHAP2'
-    ], false);
-
-    const hasSprinSidik = Boolean(sprinSidikDoc && isValidOfficialDocNumber(sprinSidikDoc.doc_number));
-    const hasSpGas = Boolean(spGasDoc && isValidOfficialDocNumber(spGasDoc.doc_number));
-    const hasSpdp = Boolean(spdpDoc && isValidOfficialDocNumber(spdpDoc.doc_number));
-    const hasTapTsk = Boolean(tapTskDoc && isValidOfficialDocNumber(tapTskDoc.doc_number));
-    const hasUpayaPaksa = Boolean(upayaPaksaDoc && isValidOfficialDocNumber(upayaPaksaDoc.doc_number));
-    const hasBerkas = Boolean(berkasDoc && isValidOfficialDocNumber(berkasDoc.doc_number));
-
-    const activeCat = MINDIK_CODE_TO_CATEGORY[activeCanonicalCode] || '';
-
-    return [
-      {
-        num: 1,
-        label: '1. LP',
-        targetCategory: 'ALL',
-        done: hasValidLp,
-        unlocked: Boolean(currentCase),
-        active: false,
-        docNumber: currentCase?.nomor_lp || currentCase?.no_lp || '',
-        docDate: currentCase?.tanggal_lp || currentCase?.sprin_date || ''
-      },
-      {
-        num: 2,
-        label: '2. Sprin Sidik',
-        targetCategory: 'SP_SIDIK',
-        done: hasSprinSidik,
-        unlocked: hasValidLp,
-        active: activeCanonicalCode.startsWith('SPRIN_SIDIK'),
-        docNumber: sprinSidikDoc?.doc_number || '',
-        docDate: sprinSidikDoc?.tgl_surat || ''
-      },
-      {
-        num: 3,
-        label: '3. SP Gas',
-        targetCategory: 'SP_SIDIK',
-        done: hasSpGas,
-        unlocked: hasSprinSidik,
-        active: activeCanonicalCode.startsWith('SPGAS_SIDIK'),
-        docNumber: spGasDoc?.doc_number || '',
-        docDate: spGasDoc?.tgl_surat || ''
-      },
-      {
-        num: 4,
-        label: '4. SPDP',
-        targetCategory: 'SPDP',
-        done: hasSpdp,
-        unlocked: hasSprinSidik,
-        active: activeCat === 'SPDP',
-        docNumber: spdpDoc?.doc_number || '',
-        docDate: spdpDoc?.tgl_surat || ''
-      },
-      {
-        num: 5,
-        label: '5. Tap Tsk',
-        targetCategory: 'TERSANGKA',
-        done: hasTapTsk,
-        unlocked: hasSprinSidik,
-        active: activeCanonicalCode === 'TAP_TSK' || activeCat === 'TERSANGKA',
-        docNumber: tapTskDoc?.doc_number || '',
-        docDate: tapTskDoc?.tgl_surat || ''
-      },
-      {
-        num: 6,
-        label: '6. Upaya Paksa',
-        targetCategory: 'PENAHANAN',
-        done: hasUpayaPaksa,
-        unlocked: hasSprinSidik && hasTapTsk,
-        active: activeCat === 'PENAHANAN',
-        docNumber: upayaPaksaDoc?.doc_number || '',
-        docDate: upayaPaksaDoc?.tgl_surat || ''
-      },
-      {
-        num: 7,
-        label: '7. Berkas',
-        targetCategory: 'BERKAS_PERKARA',
-        done: hasBerkas,
-        unlocked: hasSprinSidik && hasSpdp && hasTapTsk,
-        active: activeCat === 'BERKAS_PERKARA',
-        docNumber: berkasDoc?.doc_number || '',
-        docDate: berkasDoc?.tgl_surat || ''
-      }
-    ];
-  }, [currentCase, activeCaseDocs, activeCanonicalCode]);
-
   // Listener tombol Esc untuk menutup modal preview & modal info
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -2283,51 +2374,24 @@ export default function MindikGeneratorView({
       return { allowed: false, unlocked: false, reason: 'Pilih template dokumen terlebih dahulu.', isLocked: true };
     }
     const tplCode = currentTemplate.code || currentTemplate.template_code || '';
-    return checkPrerequisite(tplCode, selectedCase, activeCaseDocs);
-  }, [currentTemplate, selectedCase, activeCaseDocs]);
-
-  // Saring Daftar Template Berdasarkan Filter & Pencarian (Pertahankan 1 Tombol Menu Utama Dinamis; sembunyikan seluruh duplikat >1 Tsk/Terlapor)
-  const filteredTemplates = useMemo(() => {
-    const rawCodeSet = new Set(
-      (allTemplates || []).map((t) => String(t?.code || t?.template_code || '').toUpperCase().trim())
-    );
-    const seenCanonicalInList = new Set();
-    return allTemplates.filter((template) => {
-      const rawTplCode = (template.code || template.template_code || template.id || '').toUpperCase().trim();
-      const rawTitleUpper = (template.title || template.name || '').toUpperCase().trim();
-      const canonicalCode = toCanonicalMindikCode(rawTplCode, template.title || template.name || '');
-
-      // Sembunyikan sub-varian _MORE_1_*, _LEBIH_1_*, _LEBIH_DARI_1_*, atau _1_TSK s.d. _6_TSK dari daftar tombol menu kiri
-      // bila tombol induk/kanoniknya ada, agar di UI hanya muncul 1 tombol preset dinamis per jenis surat.
-      const isMultiSubjectDuplicateCode =
-        /_(?:MORE|LEBIH|LEBIH_DARI)_1(?:_(?:TSK|TERSANGKA|TERLAPOR))?$/.test(rawTplCode) ||
-        /_([1-6])_(?:TSK|TERSANGKA|TERLAPOR)$/.test(rawTplCode) ||
-        /\b(?:LEBIH DARI 1|>\s*1)\s*(?:TERSANGKA|TERLAPOR|TSK)\b/.test(rawTitleUpper);
-
-      if (isMultiSubjectDuplicateCode && (rawCodeSet.has(canonicalCode) || seenCanonicalInList.has(canonicalCode))) {
-        return false;
-      }
-      if (seenCanonicalInList.has(canonicalCode) && rawTplCode !== canonicalCode) {
-        return false;
-      }
-      seenCanonicalInList.add(canonicalCode);
-
-      const mappedCategory = MINDIK_CODE_TO_CATEGORY[canonicalCode] || MINDIK_CODE_TO_CATEGORY[rawTplCode] || template.category;
-
-      // 1. Cek Kategori
-      const matchesCategory = selectedCategory === 'ALL' || mappedCategory === selectedCategory;
-
-      // 2. Cek Pencarian
-      const query = templateSearch.toLowerCase();
-      const title = (template.title || template.name || '').toLowerCase();
-      const matchesSearch = !query ||
-        title.includes(query) ||
-        rawTplCode.toLowerCase().includes(query) ||
-        canonicalCode.toLowerCase().includes(query);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [allTemplates, templateSearch, selectedCategory]);
+    const res = checkPrerequisite(tplCode, selectedCase, activeCaseDocs);
+    const sanitizedReason = String(res?.reason || '')
+      .replace(/nomor surat sah/gi, 'nomor surat resmi')
+      .replace(/menerbitkan/gi, 'membuat');
+    if (unlockAllPrerequisites) {
+      return {
+        ...res,
+        reason: sanitizedReason,
+        allowed: true,
+        unlocked: true,
+        isLocked: false
+      };
+    }
+    return {
+      ...res,
+      reason: sanitizedReason
+    };
+  }, [currentTemplate, currentCase, selectedCase, activeCaseDocs, unlockAllPrerequisites]);
 
   // Handle Input Perubahan Field Form
   const handleInputChange = (key, value, opts = {}) => {
@@ -3220,6 +3284,7 @@ export default function MindikGeneratorView({
       }
 
       setIsSaved(true);
+      triggerDocGeneratedEffects(canonicalCode);
       if (dbSaveError) {
         setFeedbackNotice({
           type: 'warning',
@@ -3251,7 +3316,8 @@ export default function MindikGeneratorView({
   // Unduh Berkas Fisik .docx ke Komputer Pengguna
   const handleDownloadDocx = async () => {
     if (!currentCase || !currentTemplate) return;
-    if (!activeChainStatus.allowed) {
+    const isAllowedNow = unlockAllPrerequisites || activeChainStatus.allowed;
+    if (!isAllowedNow) {
       setFeedbackNotice({
         type: 'warning',
         message: `Dokumen terkunci: ${activeChainStatus.reason}`
@@ -3298,9 +3364,17 @@ export default function MindikGeneratorView({
         personnelList: personnel
       });
 
+      const canonicalNow = toCanonicalMindikCode(
+        currentTemplate?.code || currentTemplate?.template_code || selectedTemplateCode,
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      triggerDocGeneratedEffects(canonicalNow);
+      const autoCfg = PARENT_TO_AUTO_OPEN_BRANCH[canonicalNow];
       setFeedbackNotice({
         type: 'success',
-        message: `Arsip berhasil disimpan & berkas .docx terunduh.`
+        message: autoCfg?.message
+          ? `Arsip tersimpan & berkas .docx terunduh. ${autoCfg.message}`
+          : 'Arsip berhasil disimpan & berkas .docx terunduh.'
       });
     } catch (err) {
       console.error('[MindikGeneratorView] Gagal membuat file docx:', err);
@@ -3315,9 +3389,11 @@ export default function MindikGeneratorView({
 
   const hasValidDocNo = isValidOfficialDocNumber(formValues.NOMOR_SURAT);
   const hasValidDocDate = Boolean(formValues.TANGGAL_SURAT);
-  const canSaveOrDownload = Boolean(activeChainStatus.allowed && hasValidDocNo && hasValidDocDate);
-  const actionDisabledTooltip = !activeChainStatus.allowed
-    ? (activeChainStatus.reason || 'Syarat formil KUHAP belum terpenuhi.')
+  const effectiveChainAllowed = unlockAllPrerequisites || activeChainStatus.allowed;
+  const sanitizedChainReason = activeChainStatus.reason || 'Syarat formil KUHAP belum terpenuhi.';
+  const canSaveOrDownload = Boolean(effectiveChainAllowed && hasValidDocNo && hasValidDocDate);
+  const actionDisabledTooltip = !effectiveChainAllowed
+    ? sanitizedChainReason
     : !hasValidDocNo
       ? 'Lengkapi Nomor Surat resmi (tidak boleh mengandung ....).'
       : !hasValidDocDate
@@ -3545,7 +3621,7 @@ export default function MindikGeneratorView({
               fontWeight: 700
             }}>
               <CheckCircle2 size={13} color={validDocsCount > 0 ? '#10B981' : '#64748B'} />
-              {isLoadingDocs ? 'Memuat...' : `${validDocsCount} Dokumen Sah`}
+              {isLoadingDocs ? 'Memuat...' : `${validDocsCount} Dokumen Dibuat`}
             </span>
           </div>
         )}
@@ -3600,329 +3676,51 @@ export default function MindikGeneratorView({
         </div>
       </div>
 
-      {/* --- 2. INTERACTIVE MINDIK PIPELINE STEPPER --- */}
-      <div style={{
-        background: '#11161F',
-        borderRadius: '11px',
-        border: '1px solid rgba(148, 163, 184, 0.16)',
-        padding: '10px 14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-            <Shield size={14} color="#FF2A2A" />
-            <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', color: '#CBD5E1', textTransform: 'uppercase' }}>
-              Alur Rantai Formil Mindik (KUHAP)
-            </span>
-          </div>
-          <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-            Klik tahap untuk menyaring daftar template di kolom kiri
-          </span>
-        </div>
+      {/* --- 2. WORKSPACE 2 KOLOM: POHON MINDIK AKORDEON PROGRESIF & INSPECTOR FORM --- */}
+      <div className="mtree-root">
+        <MindikSuspectSwitcher
+          suspects={allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects}
+          selectedSuspectId={selectedSuspectId}
+          activeCaseDocs={activeCaseDocs}
+          onSelectSuspect={handleSelectSuspectChip}
+        />
 
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          overflowX: 'auto',
-          paddingBottom: '2px'
-        }}>
-          {pipelineSteps.map((step, idx) => {
-            const tooltipText = step.done
-              ? `${step.label}: ${step.docNumber}${step.docDate ? ` (${formatTanggalIndonesia(step.docDate)})` : ''}`
-              : step.unlocked
-                ? `${step.label} — Prasyarat terpenuhi, siap diterbitkan`
-                : `${step.label} — Terkunci (dokumen prasyarat belum terarsip sah)`;
+        <div className="mtree-workspace">
+          <MindikTreePanel
+            stages={mindikTreeStages}
+            selectedTemplateCode={selectedTemplateCode}
+            activeCanonicalCode={activeCanonicalCode}
+            openStageId={openStageId}
+            openBranchId={openBranchId}
+            onToggleStage={handleToggleStageAccordion}
+            onToggleBranch={handleToggleBranchAccordion}
+            onSelectDoc={handleSelectTreeDoc}
+            searchQuery={templateSearch}
+            onSearchChange={setTemplateSearch}
+            unlockAllPrerequisites={unlockAllPrerequisites}
+            onToggleUnlockAll={() => setUnlockAllPrerequisites((prev) => !prev)}
+            recentlyOpenedStageId={recentlyOpenedStageId}
+            recentlyOpenedBranchId={recentlyOpenedBranchId}
+            recentlyClickedDocCode={recentlyClickedDocCode}
+            recentlyDoneDocCode={recentlyDoneDocCode}
+            isLoadingTemplates={isLoadingTemplates}
+          />
 
-            const borderColor = step.active
-              ? '#FF2A2A'
-              : step.done
-                ? 'rgba(16, 185, 129, 0.48)'
-                : step.unlocked
-                  ? 'rgba(148, 163, 184, 0.28)'
-                  : 'rgba(148, 163, 184, 0.12)';
-
-            const bgColor = step.active
-              ? 'rgba(255, 42, 42, 0.16)'
-              : step.done
-                ? 'rgba(16, 185, 129, 0.10)'
-                : step.unlocked
-                  ? '#161D2A'
-                  : 'rgba(11, 14, 20, 0.7)';
-
-            return (
-              <React.Fragment key={step.num}>
-                <button
-                  type="button"
-                  title={tooltipText}
-                  onClick={() => setSelectedCategory(step.targetCategory)}
-                  style={{
-                    flex: '1 0 auto',
-                    minWidth: '116px',
-                    padding: '7px 10px',
-                    borderRadius: '8px',
-                    border: `1px solid ${borderColor}`,
-                    background: bgColor,
-                    color: step.active || step.done || step.unlocked ? '#FFFFFF' : '#64748B',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '6px',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'border-color 150ms ease, background 150ms ease'
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                      {step.label}
-                    </div>
-                    <div className="mono" style={{
-                      fontSize: '9.5px',
-                      color: step.done ? '#10B981' : (step.active ? '#FCA5A5' : '#94A3B8'),
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      maxWidth: '110px'
-                    }}>
-                      {step.done ? (step.docNumber || 'Sah') : (step.unlocked ? 'Siap' : 'Terkunci')}
-                    </div>
-                  </div>
-
-                  {step.done ? (
-                    <span style={{
-                      width: '18px',
-                      height: '18px',
-                      borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.2)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      <Check size={11} color="#10B981" />
-                    </span>
-                  ) : !step.unlocked ? (
-                    <Lock size={12} color="#64748B" style={{ flexShrink: 0 }} />
-                  ) : (
-                    <Unlock size={12} color={step.active ? '#FF2A2A' : '#CBD5E1'} style={{ flexShrink: 0 }} />
-                  )}
-                </button>
-
-                {idx < pipelineSteps.length - 1 && (
-                  <ChevronRight size={14} color="rgba(148, 163, 184, 0.4)" style={{ flexShrink: 0 }} />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* --- 3. WORKSPACE 2 KOLOM (KIRI ~35% KATALOG, KANAN ~65% FORM AKTIF + STICKY FOOTER) --- */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-        {/* KOLOM KIRI (lg:col-span-4): KATALOG FORMAT MINDIK */}
-        <div
-          className="lg:col-span-4"
-          style={{
-            background: '#11161F',
-            borderRadius: '12px',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
-            padding: '14px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <FileText size={15} color="#FF2A2A" />
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.04em' }}>
-                KATALOG MINDIK
-              </span>
-            </div>
-            <span className="mono" style={{
-              fontSize: '10.5px',
-              fontWeight: 700,
-              color: '#CBD5E1',
-              background: '#161D2A',
-              padding: '2px 8px',
-              borderRadius: '6px',
-              border: '1px solid rgba(148, 163, 184, 0.16)'
-            }}>
-              {filteredTemplates.length} Format
-            </span>
-          </div>
-
-          {/* Filter Kategori Dropdown + Pencarian */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <select
-              value={selectedCategory ?? 'ALL'}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="form-select"
+          <MindikInspectorContainer
+            isMobile={isMobileViewport}
+            isOpen={isMobileSheetOpen}
+            pauseDialog={isPreviewModalOpen || isCaseDetailModalOpen || isTeamModalOpen}
+            title={currentTemplate?.title || currentTemplate?.name || 'Form Dokumen Mindik'}
+            onClose={() => setIsMobileSheetOpen(false)}
+          >
+            {/* KOLOM KANAN: FORM AKTIF DOKUMEN MINDIK */}
+            <div
               style={{
-                width: '100%',
-                height: '36px',
-                background: '#0B0E14',
-                borderColor: 'rgba(148, 163, 184, 0.24)',
-                color: '#FFFFFF',
-                fontSize: '12px',
-                fontWeight: 700,
-                padding: '0 10px'
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px'
               }}
             >
-              {MINDIK_CATEGORY_TABS.map((tab) => (
-                <option key={tab.id} value={tab.id}>
-                  Kategori: {tab.label}
-                </option>
-              ))}
-            </select>
-
-            <div style={{ position: 'relative' }}>
-              <Search size={14} color="#94A3B8" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
-              <input
-                type="text"
-                placeholder="Cari kode atau judul format..."
-                value={templateSearch ?? ''}
-                onChange={(e) => setTemplateSearch(e.target.value)}
-                className="form-input"
-                style={{
-                  width: '100%',
-                  height: '35px',
-                  paddingLeft: '32px',
-                  fontSize: '12px',
-                  background: '#0B0E14',
-                  borderColor: 'rgba(148, 163, 184, 0.22)',
-                  color: '#FFFFFF'
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Daftar Template Scrollable Tinggi Penuh */}
-          <div style={{
-            maxHeight: '640px',
-            overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            paddingRight: '3px'
-          }}>
-            {isLoadingTemplates ? (
-              <div style={{ textAlign: 'center', padding: '28px 10px', color: '#94A3B8', fontSize: '12px' }}>
-                Memuat daftar format template...
-              </div>
-            ) : filteredTemplates.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '28px 10px', color: '#94A3B8', fontSize: '12px' }}>
-                Tidak ada format dokumen yang cocok.
-              </div>
-            ) : (
-              filteredTemplates.map((tpl) => {
-                const tplCode = tpl.code || tpl.template_code || '';
-                const tplTitle = tpl.title || tpl.name || tplCode;
-                const canonCode = toCanonicalMindikCode(tplCode, tplTitle);
-                const evalRes = checkPrerequisite(tplCode, selectedCase, activeCaseDocs);
-                const isSelected = (selectedTemplateCode || '').toUpperCase().trim() === tplCode.toUpperCase().trim();
-                const isLocked = !evalRes.allowed;
-                const archivedDoc = resolveLatestArchiveDoc(activeCaseDocs, [canonCode, tplCode], true);
-                const hasValidArchive = Boolean(archivedDoc && isValidOfficialDocNumber(archivedDoc.doc_number));
-
-                return (
-                  <button
-                    key={tpl.id || tplCode}
-                    type="button"
-                    onClick={() => setSelectedTemplateCode(tplCode)}
-                    style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '10px 11px',
-                      borderRadius: '9px',
-                      background: isSelected
-                        ? 'rgba(255, 42, 42, 0.16)'
-                        : (isLocked ? 'rgba(11, 14, 20, 0.72)' : '#161D2A'),
-                      border: isSelected
-                        ? '1.5px solid #FF2A2A'
-                        : (isLocked ? '1px solid rgba(148, 163, 184, 0.10)' : '1px solid rgba(148, 163, 184, 0.18)'),
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      opacity: isLocked && !isSelected ? 0.68 : 1,
-                      transition: 'all 140ms ease'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', minWidth: 0 }}>
-                      {isLocked ? (
-                        <Lock size={13} color="#FF2A2A" style={{ flexShrink: 0, marginTop: '2px' }} />
-                      ) : hasValidArchive ? (
-                        <CheckCircle2 size={13} color="#10B981" style={{ flexShrink: 0, marginTop: '2px' }} />
-                      ) : (
-                        <Unlock size={13} color="#CBD5E1" style={{ flexShrink: 0, marginTop: '2px' }} />
-                      )}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          color: '#FFFFFF',
-                          lineHeight: 1.3
-                        }}>
-                          {tplTitle}
-                        </div>
-                        <div className="mono" style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>
-                          {canonCode}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
-                      {hasValidArchive && (
-                        <span style={{
-                          fontSize: '9.5px',
-                          fontWeight: 800,
-                          padding: '2px 7px',
-                          borderRadius: '999px',
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          border: '1px solid rgba(16, 185, 129, 0.45)',
-                          color: '#10B981',
-                          whiteSpace: 'nowrap'
-                        }}>
-                          Tersimpan
-                        </span>
-                      )}
-                      {isLocked && evalRes.badge && (
-                        <span style={{
-                          fontSize: '9.5px',
-                          fontWeight: 700,
-                          padding: '2px 7px',
-                          borderRadius: '6px',
-                          background: 'rgba(255, 42, 42, 0.14)',
-                          border: '1px solid rgba(255, 42, 42, 0.35)',
-                          color: '#FF3B3B',
-                          whiteSpace: 'nowrap'
-                        }}>
-                          {evalRes.badge}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* KOLOM KANAN (lg:col-span-8): FORM AKTIF DOKUMEN MINDIK */}
-        <div
-          className="lg:col-span-8"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '14px'
-          }}
-        >
           <div style={{
             background: '#11161F',
             borderRadius: '12px',
@@ -7535,24 +7333,29 @@ export default function MindikGeneratorView({
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => setIsPreviewModalOpen(true)}
-                disabled={!activeChainStatus.allowed}
-                title={!activeChainStatus.allowed ? activeChainStatus.reason : 'Pratinjau naskah dinas melalui Microsoft Office Online Viewer'}
+                onClick={(e) => {
+                  triggerMtreeClickSpark(e);
+                  setIsPreviewModalOpen(true);
+                }}
+                disabled={!effectiveChainAllowed}
+                title={!effectiveChainAllowed ? sanitizedChainReason : 'Pratinjau naskah dinas melalui Microsoft Office Online Viewer'}
                 style={{
+                  position: 'relative',
                   padding: '9px 14px',
                   borderRadius: '8px',
                   background: '#161D2A',
                   border: '1px solid rgba(148, 163, 184, 0.30)',
-                  color: activeChainStatus.allowed ? '#FFFFFF' : '#64748B',
+                  color: effectiveChainAllowed ? '#FFFFFF' : '#64748B',
                   fontSize: '12px',
                   fontWeight: 700,
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '7px',
-                  cursor: activeChainStatus.allowed ? 'pointer' : 'not-allowed',
-                  opacity: activeChainStatus.allowed ? 1 : 0.55
+                  cursor: effectiveChainAllowed ? 'pointer' : 'not-allowed',
+                  opacity: effectiveChainAllowed ? 1 : 0.55
                 }}
               >
+                <span className="mtree-spark-clip" aria-hidden="true" />
                 <Eye size={14} />
                 <span>1. Pratinjau Dokumen</span>
               </button>
@@ -7560,9 +7363,13 @@ export default function MindikGeneratorView({
               <button
                 type="button"
                 disabled={isSaving || !canSaveOrDownload}
-                onClick={handleSaveArchive}
+                onClick={(e) => {
+                  triggerMtreeClickSpark(e);
+                  handleSaveArchive();
+                }}
                 title={actionDisabledTooltip || 'Simpan metadata & nomor resmi dokumen ke Arsip Perkara'}
                 style={{
+                  position: 'relative',
                   padding: '9px 14px',
                   borderRadius: '8px',
                   background: isSaved ? 'rgba(16, 185, 129, 0.16)' : '#161D2A',
@@ -7577,16 +7384,21 @@ export default function MindikGeneratorView({
                   opacity: canSaveOrDownload ? 1 : 0.55
                 }}
               >
+                <span className="mtree-spark-clip" aria-hidden="true" />
                 {isSaving ? <RefreshCw size={14} className="animate-spin" /> : (isSaved ? <CheckCircle2 size={14} /> : <Save size={14} />)}
                 <span>{isSaving ? 'Menyimpan...' : (isSaved ? '2. Tersimpan di Arsip' : '2. Simpan ke Arsip')}</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleDownloadDocx}
+                onClick={(e) => {
+                  triggerMtreeClickSpark(e);
+                  handleDownloadDocx();
+                }}
                 disabled={isGenerating || !canSaveOrDownload}
                 title={actionDisabledTooltip || 'Unduh dokumen .docx resmi (otomatis menyimpan arsip jika belum tersimpan)'}
                 style={{
+                  position: 'relative',
                   padding: '9px 16px',
                   borderRadius: '8px',
                   background: canSaveOrDownload ? '#FF2A2A' : '#161D2A',
@@ -7602,11 +7414,14 @@ export default function MindikGeneratorView({
                   opacity: canSaveOrDownload ? 1 : 0.55
                 }}
               >
+                <span className="mtree-spark-clip" aria-hidden="true" />
                 {isGenerating ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
                 <span>{isGenerating ? 'Memproses...' : '3. Unduh .docx'}</span>
               </button>
             </div>
           </div>
+        </div>
+          </MindikInspectorContainer>
         </div>
       </div>
 
