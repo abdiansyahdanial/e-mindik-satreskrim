@@ -460,7 +460,7 @@ export default function DumasModeSelectModal({
               margin: '0 0 8px 0',
               textTransform: 'uppercase'
             }}>
-              Memindai {selectedFiles.length > 1 ? `${selectedFiles.length} Lembar Dokumen` : 'Dokumen'} via Smart OCR Presisi...
+              Memindai {selectedFiles.length > 1 ? `${selectedFiles.length} Lembar Dokumen` : 'Dokumen'} via Smart OCR Satreskrim...
             </h3>
 
             {/* Sub-step indicator */}
@@ -595,7 +595,7 @@ export default function DumasModeSelectModal({
               marginBottom: '12px'
             }}>
               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#FF2A2A' }}></span>
-              STANDAR ADMINISTRASI PENYIDIKAN PRESISI
+              STANDAR ADMINISTRASI PENYIDIKAN
             </div>
             <h2 style={{
               fontSize: '24px',
@@ -819,7 +819,7 @@ export default function DumasModeSelectModal({
                   OPSI A: INPUT DUMAS BARU
                 </h3>
                 <p style={{ color: 'rgba(203, 213, 225, 0.78)', fontSize: '12px', lineHeight: 1.5, margin: 0, fontFamily: 'Inter, sans-serif' }}>
-                  Ketikkan secara manual identitas pelapor, multi-saksi, terlapor, pasal, dan uraian kejadian menggunakan formulir 3 kolom presisi standar Satreskrim.
+                  Ketikkan secara manual identitas pelapor, multi-saksi, terlapor, pasal, dan uraian kejadian menggunakan formulir 3 kolom terstruktur standar Satreskrim.
                 </p>
 
                 {/* Feature Bullet Points */}

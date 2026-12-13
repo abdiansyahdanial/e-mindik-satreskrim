@@ -409,7 +409,7 @@ export default function LoginPage({ onLoginSuccess }) {
       </div>
 
       <div className="auth-top-tag">
-        E-MINDIK PRESISI • SATRESKRIM POLRES KOLTIM
+        E-MINDIK • SATRESKRIM POLRES KOLTIM
       </div>
 
       {/* Main Split Panel Auth Card */}
@@ -560,7 +560,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 ) : (
                   <>
                     <LogIn size={16} />
-                    <span>Masuk ke Sistem Presisi</span>
+                    <span>Masuk ke Sistem</span>
                   </>
                 )}
               </button>
@@ -919,7 +919,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 Sistem Administrasi Penyidikan Digital
               </h2>
               <p className="overlay-desc">
-                Satreskrim Polres Kolaka Timur - Mewujudkan pelayanan penegakan hukum yang Presisi dan transparan.
+                Satreskrim Polres Kolaka Timur - Mewujudkan pelayanan penegakan hukum yang profesional dan transparan.
               </p>
               <button 
                 type="button" 

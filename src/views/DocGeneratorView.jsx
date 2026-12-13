@@ -3165,7 +3165,7 @@ export default function DocGeneratorView({
             <span>Studio Generator Administrasi Penyidikan (E-Mindik)</span>
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Render dokumen otomatis dari master fisik Microsoft Word (.docx) di Supabase Storage dengan injeksi data perkara presisi.
+            Render dokumen otomatis dari master fisik Microsoft Word (.docx) di Supabase Storage dengan injeksi data perkara terstruktur.
           </p>
         </div>
 

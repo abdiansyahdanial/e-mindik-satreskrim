@@ -1438,7 +1438,7 @@ export default function DumasDetailView({
         >
           <div className="flex items-center gap-2 text-xs text-[#F8FAFC] font-sans" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#F8FAFC' }}>
             <span className="w-2 h-2 rounded-full bg-[#FF2A2A]" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#FF2A2A' }}></span>
-            <span>Siap dicetak standar dinas Satreskrim Presisi dilengkapi QR-Code Verifikasi &amp; SHA-256</span>
+            <span>Siap dicetak standar dinas Satreskrim dilengkapi QR-Code Verifikasi &amp; SHA-256</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>

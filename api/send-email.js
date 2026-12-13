@@ -157,7 +157,7 @@ export default async function handler(req, res) {
                 </div>
 
                 <p style="font-size: 12px; line-height: 1.6; color: #94A3B8;">
-                  Setelah permohonan disetujui, Anda akan menerima email notifikasi resmi bahwa akun telah aktif dan siap digunakan untuk manajemen perkara dan pencetakan dokumen mindik presisi.
+                  Setelah permohonan disetujui, Anda akan menerima email notifikasi resmi bahwa akun telah aktif dan siap digunakan untuk manajemen perkara dan pencetakan dokumen mindik.
                 </p>
               </div>
               <div class="footer">
@@ -310,7 +310,7 @@ export default async function handler(req, res) {
 
               <p style="font-size: 13px; line-height: 1.6; color: #CBD5E1;">
                 Yth. <strong>${pangkat} ${nama}</strong> (NRP: ${nrp}),<br/>
-                Kini Anda telah memiliki wewenang penuh untuk masuk ke dalam sistem <strong>e-Mindik Satreskrim Polres Kolaka Timur</strong>. Anda dapat mulai mengelola berkas perkara pidana, menyusun administrasi penyidikan standar, dan mencetak dokumen presisi.
+                Kini Anda telah memiliki wewenang penuh untuk masuk ke dalam sistem <strong>e-Mindik Satreskrim Polres Kolaka Timur</strong>. Anda dapat mulai mengelola berkas perkara pidana, menyusun administrasi penyidikan standar, dan mencetak dokumen mindik.
               </p>
 
               <table>

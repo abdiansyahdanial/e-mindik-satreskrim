@@ -334,7 +334,7 @@ export default function DumasListView({
             <div className="flex items-center flex-wrap gap-2 mb-2.5">
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FFFFFF] text-[#0B0E14] text-[11px] font-mono font-bold tracking-wider shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#FF2A2A]"></span>
-                SISTEM INFORMASI REGISTRASI DUMAS PRESISI
+                SISTEM INFORMASI REGISTRASI DUMAS
               </div>
               {isSpkt && (
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[rgba(245,158,11,0.16)] border border-[rgba(245,158,11,0.55)] text-[#FBBF24] text-[10.5px] font-mono font-bold tracking-wider">

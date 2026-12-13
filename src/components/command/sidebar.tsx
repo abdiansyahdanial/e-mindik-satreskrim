@@ -110,9 +110,6 @@ export function Sidebar({ forceExpanded = false, onNavigate, className }: Sideba
           </span>
           <span className={cn('flex flex-1 items-center justify-between transition-opacity duration-300', fade(expanded))}>
             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-white">Super Admin</span>
-            <span className="rounded-[2px] border border-white/15 px-1.5 py-0.5 font-mono text-[9px] tracking-[0.2em] text-slate-400">
-              PRESISI
-            </span>
           </span>
         </div>
 
@@ -191,7 +188,7 @@ export function Sidebar({ forceExpanded = false, onNavigate, className }: Sideba
         <div className="flex h-12 items-center gap-3 border-t border-white/[0.07] px-5">
           <span className="flex w-11 shrink-0 justify-center font-mono text-[10px] text-slate-500">v2.1</span>
           <span className={cn('whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.2em] text-slate-500 transition-opacity duration-300', fade(expanded))}>
-            Mindik Presisi // Online
+            E-Mindik // Online
           </span>
         </div>
       </div>

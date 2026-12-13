@@ -242,7 +242,7 @@ export default function ExpandingSidebar({
               {isSuperAdmin ? 'SUPER ADMIN' : isAdmin ? 'ADMIN SATKER' : isSpkt ? 'PETUGAS SPKT' : 'PENYIDIK ANGGOTA'}
             </span>
           </div>
-          <span className="es-role-tag">{isSpkt ? 'LOKET' : 'PRESISI'}</span>
+          {isSpkt && <span className="es-role-tag">LOKET</span>}
         </div>
 
         {/* Navigation List */}
@@ -323,7 +323,7 @@ export default function ExpandingSidebar({
             <div className="es-pulse-dot" title="Sistem Real-Time Online" />
             <div className="es-footer-text">
               <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.04em' }}>
-                MINDIK PRESISI
+                E-MINDIK
               </div>
             </div>
           </div>
