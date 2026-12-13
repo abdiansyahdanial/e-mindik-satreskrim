@@ -150,6 +150,7 @@ Sesuai [[.agentrules]]:
 - `TERSANGKA` (Penetapan, Pemberitahuan & Panggilan Tersangka)
 - `SITA_GELEDAH` (Penyitaan & Penggeledahan `01`–`05`)
 - `SAKSI_KORBAN` (Panggilan Saksi, Hak & Visum)
+- `HAK` (Pemenuhan & Pemulihan Hak)
 - `PENAHANAN` (Penangkapan, Pelepasan, Penahanan, Perpanjangan, Penangguhan/Pengalihan `06`–`13`, Pembantaran/Rawat Inap/Lanjutan/Kabur `14`–`22`, Pengeluaran Tahanan)
 - `PENGHENTIAN` (Penghentian / SP3 & Keadilan Restoratif `23`–`34`)
 - `BERKAS_PERKARA` (Sampul, Pengantar Tahap I, Tanda Terima, P-19, Tahap II)
@@ -172,3 +173,26 @@ Sesuai [[.agentrules]]:
    - Penghentian Gelar Perkara Bersama PU — Pasal 62 ayat (2) & (3) KUHAP 2025 (`28`–`30`): `28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU` (`S-1.5`), `29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU` (`S-1.6`), `30_SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU` (`S-1.7`).
    - Penghentian Keadilan Restoratif / RJ — Perpol No. 8 Tahun 2021 (`31`–`34`): `31_SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF` (`A.15`), `32_SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ` (`A.15.1`), `33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF` (`A.16`), `34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ` (`A.16.1`).
    - Tag utama (`PENGHENTIAN_RJ_TAG_KEYS`, 8): `ALASAN_PENGHENTIAN_SIDIK` (10 alasan Pasal 24 KUHAP 2025 + manual), `TGL_GELAR_BERSAMA_PU` (fallback `TANGGAL_GELAR_PERKARA`), `NO_TAP_HENTI_LIDIK`, `TGL_TAP_HENTI_LIDIK`, serta 4 identitas pelapor S.Tap RJ (`JENIS_KELAMIN_PELAPOR`, `TTL_PELAPOR`, `PEKERJAAN_PELAPOR`, `ALAMAT_PELAPOR`), lengkap dengan sinkronisasi `NO_SP_HENTI_SIDIK`, `TGL_SP_HENTI_SIDIK`, `NO_TAP_HENTI_SIDIK`, `TGL_TAP_HENTI_SIDIK`, `NO_TAP_CABUT_HENTI_SIDIK`, `TGL_TAP_CABUT_HENTI_SIDIK`, `NO_PUTUSAN_PRAPID`, dan `TGL_PUTUSAN_PRAPID`.
+
+---
+
+## 7. Ekspansi Tahap 6–8 (33 Dokumen Baru) & Pohon Mindik Akordeon Progresif (Tahap 9)
+
+### A. Arsitektur Modular & Helper Tahap 6–8 (`src/services/mindikStagesHelpers.js`, `src/components/mindik/*`)
+1. **Tahap 6 — Helper Identitas 11-Butir & 11 Dokumen Tambahan (`AUDIT_TAHAP_6_DOCS_11`, `TAHAP_6_TAG_KEYS`: 123 tag):**
+   - Helper `buildPerson11Tags(personObj, suffix)` untuk `KORBAN`, `SAKSI`, `PIHAK`, `PENGUASA` + `{NIK_SAKSI_1}` / `{NIK_SAKSI_2}` melalui panel `<PersonIdentity11Form />` dan `<Tahap6FormPanel />`.
+   - 11 dokumen (`01`–`11`): `BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II` (`S-50.4`), `VER_LUKA` (`S-48`), `VER_PSIKIATRI` (`S-48`), `BA_CARI_SAKSI` (`S-5.16`), `SPRIN_BAWA_SAKSI_DAN_BA` (`S-5.2`/`S-5.3`), `SPRIN_BAWA_TSK_DAN_BA` (`S-5.7`/`S-5.8`), `SPRIN_BAWA_LEWAT_KAP` (`S-5.14`/`S-5.15`), `PEMBERITAHUAN_TAP_TSK` (`S-4.1`), `PEMBERITAHUAN_TAP_TSK_JPU` (`S-4.1`), `PENGIRIMAN_KEMBALI_SPDP_P20` (`S-2.2`), dan `SPRIN_BUNGKUS_SEGEL` (`S-16`/`S-16.1`).
+2. **Tahap 7 — Klarifikasi, SP2HP, DPO & DPB (`AUDIT_TAHAP_7_DOCS_15`, `TAHAP_7_TAG_KEYS`: 88 tag):**
+   - 15 dokumen (`01`–`15`) dengan panel `<Tahap7FormPanel />`: `SURAT_UNDANGAN_KLARIFIKASI` (`A.6`), `SP2HP_PENYELIDIKAN` (`S-51.1`), `SP2HP_PENYIDIKAN` (`S-51.1`), kelompok DPO (`04`–`09`, `S-23` s.d. `S-23.6`, Per-Suspect Locking), dan kelompok DPB (`10`–`15`, `S-24` s.d. `S-24.5`).
+3. **Tahap 8 — 7 Berita Acara Pemenuhan & Pemulihan Hak (`AUDIT_TAHAP_8_DOCS_7`, `TAHAP_8_TAG_KEYS`: 10 tag):**
+   - 7 dokumen `S-38.3` (`16`–`22`) dengan `<Tahap8FormPanel />`: `BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA` (`16`, per-suspect), Saksi (`17`), Korban (`18`), Penyandang Disabilitas (`19`), Perempuan (`20`), Orang Lanjut Usia (`21`), dan `BA_PEMULIHAN_HAK` (`22`, per-suspect), disertai pintasan 1-klik **"Salin Identitas Pihak"** pada `<PersonIdentity11Form />`.
+
+### B. Pohon Mindik Akordeon Progresif & Efek Pijar Klik — Tahap 9 (`src/components/mindikTree/*`, `src/views/mindik/MindikTree.css`)
+- **Pemetaan Penuh 6 Tahap KUHAP 2025 (`MINDIK_TREE_STAGES` di `mindikTreeConfig.js`):**
+  1. `STAGE_1_LIDIK` — Tahap 1: Penyelidikan (`SPRIN_LIDIK`, `SPGAS_LIDIK`, `SURAT_UNDANGAN_KLARIFIKASI`, `SP2HP_PENYELIDIKAN` + `BRANCH_1_RJ_LIDIK`: `A.15.1 -> A.15`).
+  2. `STAGE_2_SIDIK_TSK` — Tahap 2: Dasar Penyidikan & Penetapan Tersangka (`SPRIN_SIDIK`, `SPGAS_SIDIK`, `SPDP_*`, `SP2HP_PENYIDIKAN`, `TAP_TSK` + `BRANCH_2_TAP_TSK_HAK` [`PEMBERITAHUAN_TAP_TSK`, `PEMBERITAHUAN_TAP_TSK_JPU`, `BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA`] + `BRANCH_2_SIDIK_LANJUTAN` [`SPRIN_SIDIK_TAMBAHAN`, `SPGAS_SIDIK_TAMBAHAN`, `PENGIRIMAN_KEMBALI_SPDP_P20`, `SPRIN_SIDIK_LANJUTAN`, `SPGAS_SIDIK_LANJUTAN`]).
+  3. `STAGE_3_PANGGIL_GELEDAH_SITA` — Tahap 3: Pemanggilan, Visum, Penggeledahan, Penyitaan, DPO/DPB & BA Hak (`8` Sub-Cabang: `BRANCH_3_PANGGILAN` + `BA_CARI_SAKSI`, `BRANCH_3_VISUM`, `BRANCH_3_GELEDAH_MENDESAK`, `BRANCH_3_GELEDAH_IZIN_PN`, `BRANCH_3_PENYITAAN`, `BRANCH_3_DPO` [`04`–`09`], `BRANCH_3_DPB` [`10`–`15`], `BRANCH_3_PEMENUHAN_PEMULIHAN_HAK` [`17`–`22`]).
+  4. `STAGE_4_PENANGKAPAN` — Tahap 4: Penangkapan (`SPRIN_KAP_DAN_BA` + `BRANCH_4_TINDAK_LANJUT_KAP` + `BRANCH_4_PELEPASAN_KAP`).
+  5. `STAGE_5_PENAHANAN` — Tahap 5: Penahanan (`SPRIN_HAN_DAN_BA` + sub-cabang pemberitahuan/perpanjangan `13.1`, `14.0`–`14.6`, penangguhan/pengalihan `06`–`13`, pembantaran/rawat inap/lanjutan/kabur `14`–`22`, dan pengeluaran tahanan `SPRIN_KELUAR_HAN`).
+  6. `STAGE_6_PEMBERKASAN_PENGHENTIAN` — Tahap 6: Pemberkasan & Penghentian (`BRANCH_6_PELIMPAHAN`, `BRANCH_6_SP3_UMUM`, `BRANCH_6_SP3_GELAR_PU`, `BRANCH_6_RJ_SIDIK`), beserta fallback kategori terpisah untuk template kustom Studio.
+- **Tata Letak & Isolasi CSS (`MindikTree.css`, `MindikTreePanel.jsx`):** Grid 2 kolom (`>=960px`: pohon akordeon eksklusif 2 tingkat di kiri + inspector sticky di kanan; `<960px`: bottom sheet `<dialog>`), switcher chip per-tersangka (`MindikSuspectSwitcher`), seluruh selector terisolasi di bawah prefix `.mtree-*` dengan palet gelap/crimson eksisting, status terminologi `"Dibuat"`/`"Buat"`, serta 4 efek pijar saat klik (`.mtree-pijar-open`, `.mtree-spark-clip` + `triggerMtreeClickSpark`, `.mtree-pijar-click`, `.mtree-pijar-done`).

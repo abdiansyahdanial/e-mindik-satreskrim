@@ -71,14 +71,14 @@ export const MINDIK_TREE_STAGES = [
     rootDocs: [
       {
         code: 'SPRIN_LIDIK',
-        badge: 'A.3 / S.P.Lidik',
+        badge: 'A.5 / SP.Lidik',
         shortTitle: 'Surat Perintah Penyelidikan (SP.Lidik)',
         requiresDocs: [],
         unlockLabel: 'Dasar Penyelidikan'
       },
       {
         code: 'SPGAS_LIDIK',
-        badge: 'SP.Gas.Lidik',
+        badge: 'A.5.2 / SP.Gas.Lidik',
         shortTitle: 'Surat Perintah Tugas Penyelidikan',
         requiresDocs: ['SPRIN_LIDIK'],
         unlockLabel: 'Buat SP.Lidik di atas terlebih dahulu'
@@ -101,7 +101,7 @@ export const MINDIK_TREE_STAGES = [
     branches: [
       {
         id: 'BRANCH_1_RJ_LIDIK',
-        title: 'Penghentian Penyelidikan (Keadilan Restoratif)',
+        title: 'Penghentian Penyelidikan (Keadilan Restoratif / RJ)',
         subtitle: 'Mekanisme RJ tahap penyelidikan (Perpol 8/2021)',
         isOptional: true,
         isPrimaryDescendant: false,
@@ -127,12 +127,12 @@ export const MINDIK_TREE_STAGES = [
     id: 'STAGE_2_SIDIK_TSK',
     stageNumber: 2,
     title: 'Tahap 2 — Dasar Penyidikan & Penetapan Tersangka',
-    subtitle: 'SP.Sidik, SPDP, dan Penetapan Tersangka',
+    subtitle: 'SP.Sidik (S-1), SP.Gas (S-1.2), SPDP (S-2), SP2HP Sidik, & S.Tap Tersangka (S-4)',
     scopeLabel: 'Level Perkara',
     perSuspect: false,
     requiredStageDocs: [],
     lockHint: 'Pilih Berkas Perkara (LP) aktif.',
-    primaryBranchId: 'BRANCH_2_SIDIK_LANJUTAN',
+    primaryBranchId: 'BRANCH_2_TAP_TSK_HAK',
     rootDocs: [
       {
         code: 'SPRIN_SIDIK',
@@ -144,12 +144,6 @@ export const MINDIK_TREE_STAGES = [
         code: 'SPGAS_SIDIK',
         badge: 'S-1.2',
         shortTitle: 'Surat Perintah Tugas Penyidikan',
-        requiresDocs: ['SPRIN_SIDIK']
-      },
-      {
-        code: 'SP2HP_PENYIDIKAN',
-        badge: 'S-51.1 Sidik',
-        shortTitle: 'SP2HP Penyidikan',
         requiresDocs: ['SPRIN_SIDIK']
       },
       {
@@ -166,7 +160,7 @@ export const MINDIK_TREE_STAGES = [
       },
       {
         code: 'SPDP_LIDIK_ANON',
-        badge: 'S-2.2',
+        badge: 'S-2.2 Anon',
         shortTitle: 'SPDP (Dalam Lidik / Anon)',
         requiresDocs: ['SPRIN_SIDIK']
       },
@@ -177,9 +171,9 @@ export const MINDIK_TREE_STAGES = [
         requiresDocs: ['SPRIN_SIDIK']
       },
       {
-        code: 'PENGIRIMAN_KEMBALI_SPDP_P20',
-        badge: 'S-2.2 / P-20',
-        shortTitle: 'Pengiriman Kembali SPDP Setelah P-20',
+        code: 'SP2HP_PENYIDIKAN',
+        badge: 'S-51.1 Sidik',
+        shortTitle: 'SP2HP Penyidikan',
         requiresDocs: ['SPRIN_SIDIK']
       },
       {
@@ -188,52 +182,76 @@ export const MINDIK_TREE_STAGES = [
         shortTitle: 'S.Tap Penetapan Tersangka',
         requiresDocs: ['SPRIN_SIDIK'],
         perSuspect: true
-      },
-      {
-        code: 'PEMBERITAHUAN_TAP_TSK',
-        badge: 'S-4.1 Tsk',
-        shortTitle: 'Pemberitahuan Penetapan Tersangka ke Tersangka',
-        requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
-        perSuspect: true
-      },
-      {
-        code: 'PEMBERITAHUAN_TAP_TSK_JPU',
-        badge: 'S-4.1 PU',
-        shortTitle: 'Pemberitahuan Penetapan Tersangka ke Penuntut Umum',
-        requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
-        perSuspect: true
       }
     ],
     branches: [
       {
+        id: 'BRANCH_2_TAP_TSK_HAK',
+        title: 'Pemberitahuan & Hak Penetapan Tersangka',
+        subtitle: 'Pemberitahuan Tap Tsk ke Tersangka/PU (S-4.1) & BA Pembacaan Hak Tersangka (S-38.3)',
+        isOptional: false,
+        isPrimaryDescendant: true,
+        progressiveChain: false,
+        requiresParentDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
+        unlockHint: 'Terbuka otomatis setelah SP.Sidik (S-1) dan S.Tap Tersangka (S-4) dibuat.',
+        docs: [
+          {
+            code: 'PEMBERITAHUAN_TAP_TSK',
+            badge: 'S-4.1 (08 Tsk)',
+            shortTitle: 'Pemberitahuan Penetapan Tersangka ke Tersangka',
+            requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
+            perSuspect: true
+          },
+          {
+            code: 'PEMBERITAHUAN_TAP_TSK_JPU',
+            badge: 'S-4.1 (09 PU)',
+            shortTitle: 'Pemberitahuan Penetapan Tersangka ke Penuntut Umum',
+            requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
+            perSuspect: true
+          },
+          {
+            code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',
+            badge: 'S-38.3 (16 Tsk)',
+            shortTitle: 'BA Pemberitahuan & Pembacaan Hak Tersangka',
+            requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
+            perSuspect: true
+          }
+        ]
+      },
+      {
         id: 'BRANCH_2_SIDIK_LANJUTAN',
-        title: 'Penyidikan Tambahan, Lanjutan & Tim > 5 Penyidik',
-        subtitle: 'Sprin Tambahan, Sidik Lanjutan Pasca Prapid, dan Varian >5 Penyidik',
+        title: 'Penyidikan Tambahan, Lanjutan & SPDP P-20',
+        subtitle: 'Sprin Tambahan (4/4.1), Kirim Kembali SPDP P-20 (10), Sidik Lanjutan (4.2/4.3) & >5 Penyidik',
         isOptional: true,
         isPrimaryDescendant: false,
         progressiveChain: false,
         requiresParentDocs: ['SPRIN_SIDIK'],
-        unlockHint: 'Terbuka otomatis setelah SP.Sidik dibuat.',
+        unlockHint: 'Terbuka otomatis setelah SP.Sidik (S-1) dibuat.',
         docs: [
           {
             code: 'SPRIN_SIDIK_TAMBAHAN',
-            badge: 'S-1.3',
+            badge: 'S-1.3 (4)',
             shortTitle: 'Sprin Penyidikan Tambahan'
           },
           {
             code: 'SPGAS_SIDIK_TAMBAHAN',
-            badge: 'S-1.4',
+            badge: 'S-1.4 (4.1)',
             shortTitle: 'SP.Gas Penyidikan Tambahan',
             requiresDocs: ['SPRIN_SIDIK_TAMBAHAN']
           },
           {
+            code: 'PENGIRIMAN_KEMBALI_SPDP_P20',
+            badge: 'S-2.2 (10 / P-20)',
+            shortTitle: 'Pengiriman Kembali SPDP Setelah P-20'
+          },
+          {
             code: 'SPRIN_SIDIK_LANJUTAN',
-            badge: 'S-1.10',
+            badge: 'S-1.10 (4.2)',
             shortTitle: 'Sprin Penyidikan Lanjutan Pasca Prapid'
           },
           {
             code: 'SPGAS_SIDIK_LANJUTAN',
-            badge: 'S-1.11',
+            badge: 'S-1.11 (4.3)',
             shortTitle: 'SP.Gas Penyidikan Lanjutan Pasca Prapid',
             requiresDocs: ['SPRIN_SIDIK_LANJUTAN']
           },
@@ -254,19 +272,19 @@ export const MINDIK_TREE_STAGES = [
   {
     id: 'STAGE_3_PANGGIL_GELEDAH_SITA',
     stageNumber: 3,
-    title: 'Tahap 3 — Pemanggilan, Penggeledahan & Penyitaan',
-    subtitle: 'Panggilan Saksi/Tersangka, Geledah Rumah, Sita BB & Visum',
+    title: 'Tahap 3 — Pemanggilan, Visum, Geledah, Sita, DPO/DPB & BA Hak',
+    subtitle: 'Panggilan & Membawa, Visum, Geledah Mendesak/Izin PN, Sita/Segel BB, DPO, DPB & BA Hak',
     scopeLabel: 'Level Perkara',
     perSuspect: false,
     requiredStageDocs: ['SPRIN_SIDIK'],
-    lockHint: 'Buat SP.Sidik di Tahap 2 untuk membuka Tahap 3.',
+    lockHint: 'Buat SP.Sidik (S-1) di Tahap 2 untuk membuka Tahap 3.',
     primaryBranchId: 'BRANCH_3_PANGGILAN',
     rootDocs: [],
     branches: [
       {
         id: 'BRANCH_3_PANGGILAN',
-        title: 'Surat Panggilan Saksi & Tersangka',
-        subtitle: 'Panggilan Ke-1, Ke-2, dan Sprin Membawa (Sub-Cabang Utama)',
+        title: 'Panggilan & Membawa Saksi/Tersangka',
+        subtitle: 'Panggilan Saksi 1->2, Membawa/Pencarian Saksi, serta Panggilan & Membawa Tersangka',
         isPrimaryDescendant: true,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK'],
@@ -285,8 +303,14 @@ export const MINDIK_TREE_STAGES = [
           },
           {
             code: 'SPRIN_BAWA_SAKSI_DAN_BA',
-            badge: 'S-5.2 & S-5.3',
+            badge: 'S-5.2 & S-5.3 (05)',
             shortTitle: 'Sprin & BA Membawa Saksi',
+            requiresDocs: ['SPRIN_SIDIK', 'SPGL_SAKSI_1']
+          },
+          {
+            code: 'BA_CARI_SAKSI',
+            badge: 'S-5.16 (04)',
+            shortTitle: 'Berita Acara Pencarian Saksi',
             requiresDocs: ['SPRIN_SIDIK', 'SPGL_SAKSI_1']
           },
           {
@@ -305,7 +329,7 @@ export const MINDIK_TREE_STAGES = [
           },
           {
             code: 'SPRIN_BAWA_TSK_DAN_BA',
-            badge: 'S-5.7 & S-5.8',
+            badge: 'S-5.7 & S-5.8 (06)',
             shortTitle: 'Sprin & BA Membawa Tersangka',
             requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK', 'SPGL_TSK_1'],
             perSuspect: true
@@ -313,42 +337,62 @@ export const MINDIK_TREE_STAGES = [
         ]
       },
       {
+        id: 'BRANCH_3_VISUM',
+        title: 'Permintaan Visum Medis',
+        subtitle: 'Surat Permintaan Visum et Repertum (02) & Visum et Psikiatrikum (03)',
+        isPrimaryDescendant: false,
+        progressiveChain: false,
+        requiresParentDocs: ['SPRIN_SIDIK'],
+        docs: [
+          {
+            code: 'VER_LUKA',
+            badge: 'S-48 (02 VER)',
+            shortTitle: 'Surat Permintaan Visum et Repertum'
+          },
+          {
+            code: 'VER_PSIKIATRI',
+            badge: 'S-48 (03 VEP)',
+            shortTitle: 'Surat Permintaan Visum et Psikiatrikum'
+          }
+        ]
+      },
+      {
         id: 'BRANCH_3_GELEDAH_MENDESAK',
-        title: 'Penggeledahan Mendesak (Tanpa Izin Awal PN)',
-        subtitle: 'Sprin & BA Geledah Rumah Mendesak -> Persetujuan KPN',
+        title: 'Penggeledahan Rumah Mendesak',
+        subtitle: 'Sprin & BA Geledah Rumah Mendesak (02) -> Permintaan Persetujuan KPN (03)',
         isPrimaryDescendant: false,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK'],
         docs: [
           {
             code: 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK',
-            badge: 'S-15 / S-15.2',
+            badge: 'S-15 / S-15.2 (02)',
             shortTitle: 'Sprin & BA Penggeledahan Rumah Mendesak'
           },
           {
             code: 'SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN',
-            badge: 'S-15.3',
-            shortTitle: 'Permintaan Persetujuan Geledah ke KPN',
+            badge: 'S-15.3 (03)',
+            shortTitle: 'Permintaan Persetujuan Penggeledahan ke KPN',
             requiresDocs: ['SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK']
           }
         ]
       },
       {
         id: 'BRANCH_3_GELEDAH_IZIN_PN',
-        title: 'Penggeledahan dengan Izin Ketua PN',
-        subtitle: 'Permintaan Izin KPN -> Sprin & BA Geledah Rumah Setelah Izin PN',
+        title: 'Penggeledahan Rumah Izin PN',
+        subtitle: 'Permintaan Izin KPN (04) -> Sprin & BA Geledah Rumah Setelah Izin PN (05)',
         isPrimaryDescendant: false,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK'],
         docs: [
           {
             code: 'SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN',
-            badge: 'S-15.5',
+            badge: 'S-15.5 (04)',
             shortTitle: 'Permintaan Izin Penggeledahan ke KPN'
           },
           {
             code: 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN',
-            badge: 'S-15.7 / S-15.2',
+            badge: 'S-15.7 / S-15.2 (05)',
             shortTitle: 'Sprin & BA Geledah Rumah Setelah Izin PN',
             requiresDocs: ['SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN']
           }
@@ -356,26 +400,27 @@ export const MINDIK_TREE_STAGES = [
       },
       {
         id: 'BRANCH_3_PENYITAAN',
-        title: 'Penyitaan & Pengelolaan Barang Bukti',
-        subtitle: 'Sprin Sita, Izin Sita KPN, Pembungkusan Segel, & Titip Rawat BB',
+        title: 'Penyitaan & Bungkus/Segel Barang Bukti',
+        subtitle: 'Sprin Penyitaan Umum (6), Pembungkusan & Penyegelan BB (11), Izin & Titip Rawat BB',
         isPrimaryDescendant: false,
         progressiveChain: false,
         requiresParentDocs: ['SPRIN_SIDIK'],
         docs: [
           {
             code: 'SPRIN_SITA_UMUM',
-            badge: 'SP.Sita',
+            badge: 'SP.Sita (6)',
             shortTitle: 'Surat Perintah Penyitaan Umum'
+          },
+          {
+            code: 'SPRIN_BUNGKUS_SEGEL',
+            badge: 'S-17.7 & S-17.8 (11)',
+            shortTitle: 'Sprin & BA Pembungkusan & Penyegelan BB',
+            requiresDocs: ['SPRIN_SITA_UMUM']
           },
           {
             code: 'IZIN_SITA_PN',
             badge: 'Izin PN',
             shortTitle: 'Permohonan Izin Sita ke Pengadilan Negeri'
-          },
-          {
-            code: 'SPRIN_BUNGKUS_SEGEL',
-            badge: 'S-17.7 & S-17.8',
-            shortTitle: 'Sprin & BA Pembungkusan & Penyegelan BB'
           },
           {
             code: 'MOHON_TITIP_RAWAT_BB',
@@ -390,9 +435,63 @@ export const MINDIK_TREE_STAGES = [
         ]
       },
       {
+        id: 'BRANCH_3_DPO',
+        title: 'Daftar Pencarian Orang (DPO)',
+        subtitle: 'Penerbitan DPO (04), Bantuan Satker Lain (05), BA Pencarian/Serah Diri (06/07) & Pencabutan (08/09)',
+        isOptional: true,
+        isPrimaryDescendant: false,
+        progressiveChain: true,
+        requiresParentDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
+        unlockHint: 'Memerlukan SP.Sidik (S-1) dan S.Tap Tersangka (S-4).',
+        docs: [
+          {
+            code: 'DAFTAR_PENCARIAN_ORANG_DPO',
+            badge: 'S-23 (04 DPO)',
+            shortTitle: 'Daftar Pencarian Orang (DPO)',
+            requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
+            perSuspect: true
+          },
+          {
+            code: 'SURAT_BANTUAN_PENCARIAN_DPO_SATKER_LAIN',
+            badge: 'S-23.1 (05)',
+            shortTitle: 'Surat Bantuan Pencarian DPO ke Satker Lain',
+            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
+            perSuspect: true
+          },
+          {
+            code: 'BERITA_ACARA_PENCARIAN_ORANG_DPO',
+            badge: 'S-23.2 (06)',
+            shortTitle: 'BA Pencarian Orang (DPO)',
+            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
+            perSuspect: true
+          },
+          {
+            code: 'BERITA_ACARA_PENYERAHAN_DIRI_DPO',
+            badge: 'S-23.3 (07)',
+            shortTitle: 'BA Penyerahan Diri (DPO)',
+            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
+            perSuspect: true
+          },
+          {
+            code: 'PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO',
+            badge: 'S-23.5 (08)',
+            shortTitle: 'Pencabutan Daftar Pencarian Orang (DPO)',
+            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
+            perSuspect: true
+          },
+          {
+            code: 'SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN',
+            badge: 'S-23.6 (09)',
+            shortTitle: 'Pemberitahuan Pencabutan DPO ke Satker Lain',
+            requiresDocs: ['PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO'],
+            perSuspect: true
+          }
+        ]
+      },
+      {
         id: 'BRANCH_3_DPB',
-        title: 'Daftar Pencarian Barang (DPB) & Turunannya',
-        subtitle: 'Penerbitan DPB (S-24), Bantuan Satker Lain, BA Pencarian/Penyerahan & Pencabutan',
+        title: 'Daftar Pencarian Barang (DPB)',
+        subtitle: 'Penerbitan DPB (10), Bantuan Satker Lain (11), BA Pencarian/Penyerahan (12/13) & Pencabutan (14/15)',
         isOptional: true,
         isPrimaryDescendant: false,
         progressiveChain: true,
@@ -401,85 +500,45 @@ export const MINDIK_TREE_STAGES = [
         docs: [
           {
             code: 'DAFTAR_PENCARIAN_BARANG_DPB',
-            badge: 'S-24 (DPB)',
+            badge: 'S-24 (10 DPB)',
             shortTitle: 'Daftar Pencarian Barang (DPB)'
           },
           {
             code: 'SURAT_BANTUAN_PENCARIAN_BARANG_DPB_SATKER_LAIN',
-            badge: 'S-24.1',
+            badge: 'S-24.1 (11)',
             shortTitle: 'Bantuan Pencarian DPB ke Satker Lain',
             requiresDocs: ['DAFTAR_PENCARIAN_BARANG_DPB']
           },
           {
             code: 'BERITA_ACARA_PENCARIAN_BARANG_DPB',
-            badge: 'S-24.2',
+            badge: 'S-24.2 (12)',
             shortTitle: 'BA Pencarian Barang (DPB)',
             requiresDocs: ['DAFTAR_PENCARIAN_BARANG_DPB']
           },
           {
             code: 'BERITA_ACARA_PENYERAHAN_BARANG_DPB',
-            badge: 'S-24.3',
+            badge: 'S-24.3 (13)',
             shortTitle: 'BA Penyerahan Barang DPB',
             requiresDocs: ['DAFTAR_PENCARIAN_BARANG_DPB']
           },
           {
             code: 'PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB',
-            badge: 'S-24.4',
+            badge: 'S-24.4 (14)',
             shortTitle: 'Pencabutan Daftar Pencarian Barang (DPB)',
             requiresDocs: ['DAFTAR_PENCARIAN_BARANG_DPB']
           },
           {
             code: 'SURAT_PEMBERITAHUAN_PENCABUTAN_DPB_SATKER_LAIN',
-            badge: 'S-24.5',
+            badge: 'S-24.5 (15)',
             shortTitle: 'Pemberitahuan Pencabutan DPB ke Satker Lain',
             requiresDocs: ['PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB']
           }
         ]
       },
       {
-        id: 'BRANCH_3_HAK_VISUM',
-        title: 'Pemberitahuan Hak, Visum et Repertum & Pencarian',
-        subtitle: 'BA Hak Korban/Saksi/Perempuan, Pencarian Saksi & Permintaan Visum',
-        isPrimaryDescendant: false,
-        progressiveChain: false,
-        requiresParentDocs: ['SPRIN_SIDIK'],
-        docs: [
-          {
-            code: 'HAK_SAKSI',
-            badge: 'BA Hak',
-            shortTitle: 'BA Pemberitahuan Hak Saksi'
-          },
-          {
-            code: 'HAK_KORBAN',
-            badge: 'BA Hak',
-            shortTitle: 'BA Pemberitahuan Hak Korban'
-          },
-          {
-            code: 'HAK_PEREMPUAN',
-            badge: 'BA Hak',
-            shortTitle: 'BA Pemberitahuan Hak Perempuan'
-          },
-          {
-            code: 'BA_CARI_SAKSI',
-            badge: 'S-5.16',
-            shortTitle: 'Berita Acara Pencarian Saksi'
-          },
-          {
-            code: 'VER_LUKA',
-            badge: 'S-48 (VER)',
-            shortTitle: 'Surat Permintaan Visum et Repertum'
-          },
-          {
-            code: 'VER_PSIKIATRI',
-            badge: 'S-48 (VEP)',
-            shortTitle: 'Surat Permintaan Visum et Psikiatrikum'
-          }
-        ]
-      },
-      {
         id: 'BRANCH_3_PEMENUHAN_PEMULIHAN_HAK',
-        title: 'Pemenuhan & Pemulihan Hak Pihak (S-38.3 — KUHAP 2025)',
-        subtitle: 'BA Pemberitahuan & Pembacaan Hak Tersangka, Saksi, Korban, Disabilitas, Perempuan, Lansia & Pemulihan Hak',
+        title: 'BA Pemenuhan & Pemulihan Hak (S-38.3 — KUHAP 2025)',
+        subtitle: 'BA Hak Saksi, Korban, Disabilitas, Perempuan, Lansia, & BA Pemulihan Hak Pasca Praperadilan',
         isOptional: true,
         isPrimaryDescendant: false,
         progressiveChain: false,
@@ -487,43 +546,51 @@ export const MINDIK_TREE_STAGES = [
         unlockHint: 'Terbuka otomatis setelah SP.Sidik dibuat.',
         docs: [
           {
-            code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',
-            badge: 'S-38.3 (Tsk)',
-            shortTitle: 'BA Pemberitahuan & Pembacaan Hak Tersangka',
-            requiresDocs: ['TAP_TSK'],
-            perSuspect: true
-          },
-          {
             code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',
-            badge: 'S-38.3 (Saksi)',
+            badge: 'S-38.3 (17 Saksi)',
             shortTitle: 'BA Pemberitahuan & Pembacaan Hak Saksi'
           },
           {
             code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN',
-            badge: 'S-38.3 (Korban)',
+            badge: 'S-38.3 (18 Korban)',
             shortTitle: 'BA Pemberitahuan & Pembacaan Hak Korban'
           },
           {
             code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS',
-            badge: 'S-38.3 (Disabilitas)',
+            badge: 'S-38.3 (19 Disabilitas)',
             shortTitle: 'BA Pemberitahuan & Pembacaan Hak Penyandang Disabilitas'
           },
           {
             code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN',
-            badge: 'S-38.3 (Perempuan)',
+            badge: 'S-38.3 (20 Perempuan)',
             shortTitle: 'BA Pemberitahuan & Pembacaan Hak Perempuan'
           },
           {
             code: 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA',
-            badge: 'S-38.3 (Lansia)',
+            badge: 'S-38.3 (21 Lansia)',
             shortTitle: 'BA Pemberitahuan & Pembacaan Hak Orang Lanjut Usia'
           },
           {
             code: 'BA_PEMULIHAN_HAK',
-            badge: 'S-38.3 (Pulih)',
+            badge: 'S-38.3 (22 Pulih)',
             shortTitle: 'Berita Acara Pemulihan Hak (Pasca Praperadilan)',
-            requiresDocs: ['TAP_TSK'],
+            requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
             perSuspect: true
+          },
+          {
+            code: 'HAK_SAKSI',
+            badge: 'BA Hak Saksi (Lama)',
+            shortTitle: 'BA Pemberitahuan Hak Saksi (Format Awal)'
+          },
+          {
+            code: 'HAK_KORBAN',
+            badge: 'BA Hak Korban (Lama)',
+            shortTitle: 'BA Pemberitahuan Hak Korban (Format Awal)'
+          },
+          {
+            code: 'HAK_PEREMPUAN',
+            badge: 'BA Hak Perempuan (Lama)',
+            shortTitle: 'BA Pemberitahuan Hak Perempuan (Format Awal)'
           }
         ]
       }
@@ -532,17 +599,17 @@ export const MINDIK_TREE_STAGES = [
   {
     id: 'STAGE_4_PENANGKAPAN',
     stageNumber: 4,
-    title: 'Tahap 4 — Penangkapan',
-    subtitle: 'Sprin Tangkap, Geledah Badan, Pemberitahuan Keluarga & Pelepasan',
+    title: 'Tahap 4 — Penangkapan & Turunannya',
+    subtitle: 'Sprin & BA Tangkap (10), Geledah Badan (01), Pemberitahuan Keluarga (10.4) & Pelepasan (10.2/10.3)',
     scopeLabel: 'Per Tersangka',
     perSuspect: true,
     requiredStageDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
-    lockHint: 'Buat SP.Sidik dan S.Tap Tersangka terlebih dahulu.',
+    lockHint: 'Buat SP.Sidik (S-1) dan S.Tap Tersangka (S-4) terlebih dahulu.',
     primaryBranchId: 'BRANCH_4_TINDAK_LANJUT_KAP',
     rootDocs: [
       {
         code: 'SPRIN_KAP_DAN_BA',
-        badge: 'S-6 / BA.Kap',
+        badge: 'S-6 / S-6.3 (10)',
         shortTitle: 'Surat Perintah Penangkapan & BA Penangkapan',
         requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
         perSuspect: true
@@ -552,40 +619,40 @@ export const MINDIK_TREE_STAGES = [
       {
         id: 'BRANCH_4_TINDAK_LANJUT_KAP',
         title: 'Tindak Lanjut Penangkapan',
-        subtitle: 'Pemberitahuan keluarga, geledah badan, membawa & hak tersangka',
+        subtitle: 'Pemberitahuan keluarga (10.4), Geledah badan (01), Sprin Tugas (10.1), & Membawa lewat waktu (07)',
         isPrimaryDescendant: true,
         progressiveChain: false,
         requiresParentDocs: ['SPRIN_KAP_DAN_BA'],
-        unlockHint: 'Otomatis terbuka setelah SP.Kap & BA dibuat.',
+        unlockHint: 'Otomatis terbuka setelah SP.Kap & BA (10) dibuat.',
         docs: [
           {
             code: 'SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA',
-            badge: 'S-6.8',
+            badge: 'S-6.8 (10.4)',
             shortTitle: 'Pemberitahuan Penangkapan ke Keluarga',
             perSuspect: true
           },
           {
             code: 'SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN',
-            badge: 'S-6.6 & S-6.7',
+            badge: 'S-6.6 & S-6.7 (01)',
             shortTitle: 'Sprin & BA Penggeledahan Badan/Pakaian',
             perSuspect: true
           },
           {
             code: 'SPGAS_KAP',
-            badge: 'S-6.2',
+            badge: 'S-6.2 (10.1)',
             shortTitle: 'Surat Perintah Tugas Penangkapan',
             perSuspect: true
           },
           {
             code: 'SPRIN_BAWA_LEWAT_KAP',
-            badge: 'S-5.14 & S-5.15',
-            shortTitle: 'Sprin & BA Membawa Tsk Lewat Penangkapan',
+            badge: 'S-5.14 & S-5.15 (07)',
+            shortTitle: 'Sprin & BA Membawa Tsk Lewat Waktu Penangkapan',
             perSuspect: true
           },
           {
             code: 'BA_HAK_TSK',
-            badge: 'BA Hak Tsk',
-            shortTitle: 'BA Pemberitahuan Hak Tersangka',
+            badge: 'BA Hak Tsk (Lama)',
+            shortTitle: 'BA Pemberitahuan Hak Tersangka (Format Awal)',
             perSuspect: true
           }
         ]
@@ -593,77 +660,24 @@ export const MINDIK_TREE_STAGES = [
       {
         id: 'BRANCH_4_PELEPASAN_KAP',
         title: 'Pelepasan Penangkapan',
-        subtitle: 'Jika penangkapan dilepas tanpa penahanan lanjutan',
+        subtitle: 'Sprin & BA Pelepasan (10.2) -> Pemberitahuan Pelepasan ke Keluarga (10.3)',
         isOptional: true,
         isPrimaryDescendant: false,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_KAP_DAN_BA'],
-        unlockHint: 'Terbuka setelah SP.Kap & BA dibuat.',
+        unlockHint: 'Terbuka setelah SP.Kap & BA (10) dibuat.',
         docs: [
           {
             code: 'SPRIN_LEPAS_KAP_DAN_BA',
-            badge: 'S-6.12 & S-6.13',
+            badge: 'S-6.12 & S-6.13 (10.2)',
             shortTitle: 'Sprin & BA Pelepasan Penangkapan',
             perSuspect: true
           },
           {
             code: 'SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA',
-            badge: 'S-6.14',
+            badge: 'S-6.14 (10.3)',
             shortTitle: 'Pemberitahuan Pelepasan Penangkapan ke Keluarga',
             requiresDocs: ['SPRIN_LEPAS_KAP_DAN_BA'],
-            perSuspect: true
-          }
-        ]
-      },
-      {
-        id: 'BRANCH_4_DPO',
-        title: 'Daftar Pencarian Orang (DPO) & Turunannya',
-        subtitle: 'Penerbitan DPO (S-23), Bantuan Satker Lain, BA Pencarian/Serah Diri & Pencabutan',
-        isOptional: true,
-        isPrimaryDescendant: false,
-        progressiveChain: true,
-        requiresParentDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
-        unlockHint: 'Terbuka otomatis setelah SP.Sidik & S.Tap Tersangka dibuat (tanpa menunggu SP.Kap).',
-        docs: [
-          {
-            code: 'DAFTAR_PENCARIAN_ORANG_DPO',
-            badge: 'S-23 (DPO)',
-            shortTitle: 'Daftar Pencarian Orang (DPO)',
-            perSuspect: true
-          },
-          {
-            code: 'SURAT_BANTUAN_PENCARIAN_DPO_SATKER_LAIN',
-            badge: 'S-23.1',
-            shortTitle: 'Bantuan Pencarian DPO ke Satker Lain',
-            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
-            perSuspect: true
-          },
-          {
-            code: 'BERITA_ACARA_PENCARIAN_ORANG_DPO',
-            badge: 'S-23.2',
-            shortTitle: 'BA Pencarian Orang (DPO)',
-            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
-            perSuspect: true
-          },
-          {
-            code: 'BERITA_ACARA_PENYERAHAN_DIRI_DPO',
-            badge: 'S-23.3',
-            shortTitle: 'BA Penyerahan Diri (DPO)',
-            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
-            perSuspect: true
-          },
-          {
-            code: 'PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO',
-            badge: 'S-23.5',
-            shortTitle: 'Pencabutan Daftar Pencarian Orang (DPO)',
-            requiresDocs: ['DAFTAR_PENCARIAN_ORANG_DPO'],
-            perSuspect: true
-          },
-          {
-            code: 'SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN',
-            badge: 'S-23.6',
-            shortTitle: 'Pemberitahuan Pencabutan DPO ke Satker Lain',
-            requiresDocs: ['PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO'],
             perSuspect: true
           }
         ]
@@ -707,8 +721,9 @@ export const MINDIK_TREE_STAGES = [
           },
           {
             code: 'SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA',
-            badge: 'S-7.5',
+            badge: 'S-7.5 (13.1)',
             shortTitle: 'Pemberitahuan Penangkapan & Penahanan ke Keluarga',
+            requiresDocs: ['SPRIN_KAP_DAN_BA', 'SPRIN_HAN_DAN_BA'],
             perSuspect: true
           }
         ]
@@ -925,13 +940,13 @@ export const MINDIK_TREE_STAGES = [
         docs: [
           {
             code: 'SPRIN_KELUAR_HAN',
-            badge: 'SP.Keluar.Han',
-            shortTitle: 'Sprin Pengeluaran Tahanan & BA',
+            badge: 'S-14 / SP.Keluar.Han (17)',
+            shortTitle: 'Sprin & BA Pengeluaran Tahanan',
             perSuspect: true
           },
           {
             code: 'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI',
-            badge: 'S-7.1',
+            badge: 'S-7.1 (22)',
             shortTitle: 'BA Tersangka Melarikan Diri',
             perSuspect: true
           }
@@ -942,63 +957,63 @@ export const MINDIK_TREE_STAGES = [
   {
     id: 'STAGE_6_PEMBERKASAN_PENGHENTIAN',
     stageNumber: 6,
-    title: 'Tahap 6 — Pemberkasan & Penghentian Penyidikan (SP3 / RJ)',
-    subtitle: 'Pengantar Tahap I, P-19, Tahap II, SP3 Umum, Gelar PU & RJ Penyidikan',
+    title: 'Tahap 6 — Pemberkasan (Tahap I & II) atau Penghentian (SP3 / RJ)',
+    subtitle: 'Pelimpahan Berkas Perkara, SP3 Umum, SP3 Gelar Bersama PU & RJ Penyidikan',
     scopeLabel: 'Level Perkara',
     perSuspect: false,
     requiredStageDocs: ['SPRIN_SIDIK'],
-    lockHint: 'Buat SP.Sidik di Tahap 2 terlebih dahulu.',
+    lockHint: 'Buat SP.Sidik (S-1) di Tahap 2 terlebih dahulu.',
     primaryBranchId: 'BRANCH_6_PELIMPAHAN',
     rootDocs: [],
     branches: [
       {
         id: 'BRANCH_6_PELIMPAHAN',
         title: 'Pelimpahan Berkas Perkara (Tahap I -> P-19 -> Tahap II)',
-        subtitle: 'Sampul BP, Pengantar & Tanda Terima Tahap I, P-19, dan Tahap II',
+        subtitle: 'Pengantar Tahap I (18), Sampul & TT (18.1), Kembali P-19 (18.3/18.4), Tahap II (19) & BA Tahap II (01)',
         isPrimaryDescendant: true,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK', 'SPDP', 'TAP_TSK'],
-        unlockHint: 'Memerlukan SP.Sidik, SPDP, dan S.Tap Tersangka.',
+        unlockHint: 'Memerlukan SP.Sidik, SPDP, dan S.Tap Tersangka (S-4).',
         docs: [
           {
-            code: 'SAMPUL_BERKAS_PERKARA',
-            badge: 'Sampul BP',
-            shortTitle: 'Sampul Berkas Perkara (BP)',
-            requiresDocs: ['SPRIN_SIDIK', 'SPDP', 'TAP_TSK']
-          },
-          {
             code: 'PENGANTAR_BP_TAHAP1',
-            badge: 'Tahap I',
+            badge: 'Tahap I (18)',
             shortTitle: 'Surat Pengantar Berkas Perkara (Tahap I)',
             requiresDocs: ['SPRIN_SIDIK', 'SPDP', 'TAP_TSK']
           },
           {
+            code: 'SAMPUL_BERKAS_PERKARA',
+            badge: 'Sampul BP (18.1)',
+            shortTitle: 'Sampul Berkas Perkara (BP)',
+            requiresDocs: ['PENGANTAR_BP_TAHAP1']
+          },
+          {
             code: 'TANDA_TERIMA_TAHAP1',
-            badge: 'TT Tahap I',
+            badge: 'TT Tahap I (18.1)',
             shortTitle: 'Tanda Terima Berkas Perkara Tahap I',
             requiresDocs: ['PENGANTAR_BP_TAHAP1']
           },
           {
             code: 'PENGANTAR_BP_KEMBALI_P19',
-            badge: 'Kembali P-19',
+            badge: 'P-19 (18.3)',
             shortTitle: 'Surat Pengantar Kembali Berkas Perkara (P-19)',
             requiresDocs: ['PENGANTAR_BP_TAHAP1']
           },
           {
             code: 'TANDA_TERIMA_KEMBALI_P19',
-            badge: 'TT P-19',
+            badge: 'TT P-19 (18.4)',
             shortTitle: 'Tanda Terima Pengembalian Berkas Perkara (P-19)',
             requiresDocs: ['PENGANTAR_BP_KEMBALI_P19']
           },
           {
             code: 'PENGANTAR_TAHAP2',
-            badge: 'Tahap II',
+            badge: 'Tahap II (19)',
             shortTitle: 'Surat Pengantar Pengiriman Tsk dan BB Tahap II',
             requiresDocs: ['PENGANTAR_BP_TAHAP1']
           },
           {
             code: 'BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II',
-            badge: 'S-50.4 / BA Tahap II',
+            badge: 'S-50.4 (01 BA Tahap II)',
             shortTitle: 'BA Penyerahan Tersangka & Barang Bukti Tahap II',
             requiresDocs: ['PENGANTAR_BP_TAHAP1']
           }
@@ -1006,65 +1021,65 @@ export const MINDIK_TREE_STAGES = [
       },
       {
         id: 'BRANCH_6_SP3_UMUM',
-        title: 'Penghentian Penyidikan (SP3 Umum & Pencabutan)',
-        subtitle: 'Sprin/S.Tap Henti Sidik (S-1.5..S-1.7) & Pencabutan (S-1.8..S-1.9)',
+        title: 'SP3 Umum & Pencabutan',
+        subtitle: 'S.Tap SP3 (24) -> Sprin SP3 (23) -> Pemberitahuan PU (25); Pencabutan (27 -> 26)',
         isPrimaryDescendant: false,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK'],
         docs: [
           {
-            code: 'SPRIN_PENGHENTIAN_PENYIDIKAN',
-            badge: 'S-1.5',
-            shortTitle: 'Sprin Penghentian Penyidikan'
+            code: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+            badge: 'S-1.6 (24)',
+            shortTitle: 'S.Tap Penghentian Penyidikan (SP3)'
           },
           {
-            code: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
-            badge: 'S-1.6',
-            shortTitle: 'S.Tap Penghentian Penyidikan',
-            requiresDocs: ['SPRIN_PENGHENTIAN_PENYIDIKAN']
+            code: 'SPRIN_PENGHENTIAN_PENYIDIKAN',
+            badge: 'S-1.5 (23)',
+            shortTitle: 'Sprin Penghentian Penyidikan (SP3)',
+            requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN']
           },
           {
             code: 'SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU',
-            badge: 'S-1.7',
+            badge: 'S-1.7 (25)',
             shortTitle: 'Pemberitahuan Penghentian Penyidikan ke PU',
             requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN']
           },
           {
-            code: 'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
-            badge: 'S-1.8',
-            shortTitle: 'Sprin Pencabutan Penghentian Penyidikan',
+            code: 'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+            badge: 'S-1.9 (27)',
+            shortTitle: 'S.Tap Pencabutan Penghentian Penyidikan',
             requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN']
           },
           {
-            code: 'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
-            badge: 'S-1.9',
-            shortTitle: 'S.Tap Pencabutan Penghentian Penyidikan',
-            requiresDocs: ['SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN']
+            code: 'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+            badge: 'S-1.8 (26)',
+            shortTitle: 'Sprin Pencabutan Penghentian Penyidikan',
+            requiresDocs: ['SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN']
           }
         ]
       },
       {
         id: 'BRANCH_6_SP3_GELAR_PU',
-        title: 'Penghentian Penyidikan Setelah Gelar Bersama PU',
-        subtitle: 'Pasal 62 ayat (2) & (3) KUHAP 2025 (S-1.5..S-1.7 Gelar Bersama PU)',
+        title: 'SP3 Gelar Bersama PU',
+        subtitle: 'Pasal 62 ayat (2) & (3) KUHAP 2025: S.Tap (29) -> Sprin (28) -> Pemberitahuan PU (30)',
         isPrimaryDescendant: false,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK'],
         docs: [
           {
-            code: 'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
-            badge: 'S-1.5 Gelar PU',
-            shortTitle: 'Sprin Penghentian Sidik Gelar Bersama PU'
+            code: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+            badge: 'S-1.6 (29 Gelar PU)',
+            shortTitle: 'S.Tap Penghentian Sidik Gelar Bersama PU'
           },
           {
-            code: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
-            badge: 'S-1.6 Gelar PU',
-            shortTitle: 'S.Tap Penghentian Sidik Gelar Bersama PU',
-            requiresDocs: ['SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU']
+            code: 'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+            badge: 'S-1.5 (28 Gelar PU)',
+            shortTitle: 'Sprin Penghentian Sidik Gelar Bersama PU',
+            requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU']
           },
           {
             code: 'SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU',
-            badge: 'S-1.7 Gelar PU',
+            badge: 'S-1.7 (30 Gelar PU)',
             shortTitle: 'Pemberitahuan Penghentian Sidik Gelar PU',
             requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU']
           }
@@ -1072,22 +1087,22 @@ export const MINDIK_TREE_STAGES = [
       },
       {
         id: 'BRANCH_6_RJ_SIDIK',
-        title: 'Keadilan Restoratif / RJ Penyidikan (Perpol 8/2021)',
-        subtitle: 'Penghentian penyidikan melalui mekanisme Keadilan Restoratif (A.16 & A.16.1)',
+        title: 'Keadilan Restoratif / RJ Penyidikan',
+        subtitle: 'Perpol 8/2021: S.Tap RJ (34) -> Sprin RJ (33)',
         isPrimaryDescendant: false,
         progressiveChain: true,
         requiresParentDocs: ['SPRIN_SIDIK'],
         docs: [
           {
-            code: 'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
-            badge: 'A.16',
-            shortTitle: 'Sprin Penghentian Penyidikan / RJ'
+            code: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+            badge: 'A.16.1 (34)',
+            shortTitle: 'S.Tap Penghentian Penyidikan / RJ'
           },
           {
-            code: 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
-            badge: 'A.16.1',
-            shortTitle: 'S.Tap Penghentian Penyidikan / RJ',
-            requiresDocs: ['SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF']
+            code: 'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+            badge: 'A.16 (33)',
+            shortTitle: 'Sprin Penghentian Penyidikan / RJ',
+            requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ']
           }
         ]
       }
@@ -1110,7 +1125,8 @@ export const MAPPED_MINDIK_CODES = new Set(
  */
 export const PARENT_TO_AUTO_OPEN_BRANCH = {
   SPRIN_LIDIK: { stageId: 'STAGE_1_LIDIK', branchId: 'BRANCH_1_RJ_LIDIK', message: 'Cabang lanjutan Penyelidikan & RJ Lidik kini terbuka.' },
-  SPRIN_SIDIK: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_PANGGILAN', message: 'Tahap 3 (Pemanggilan, Geledah & Sita) serta cabang lanjutan Sidik kini terbuka.' },
+  TAP_TSK: { stageId: 'STAGE_2_SIDIK_TSK', branchId: 'BRANCH_2_TAP_TSK_HAK', message: 'Sub-cabang Pemberitahuan Tap Tersangka & BA Hak Tersangka kini terbuka.' },
+  SPRIN_SIDIK: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_PANGGILAN', message: 'Tahap 3 (Pemanggilan, Visum, Geledah, Sita, DPO/DPB & BA Hak) serta cabang lanjutan Sidik kini terbuka.' },
   SPRIN_KAP_DAN_BA: { stageId: 'STAGE_4_PENANGKAPAN', branchId: 'BRANCH_4_TINDAK_LANJUT_KAP', message: 'Sub-cabang Tindak Lanjut Penangkapan telah dibuka otomatis.' },
   SPRIN_HAN_DAN_BA: { stageId: 'STAGE_5_PENAHANAN', branchId: 'BRANCH_5_PEMBERITAHUAN_HAN', message: 'Sub-cabang Pemberitahuan Penahanan & Rantai Perpanjangan kini terbuka.' },
   MINTA_PANJANG_HAN_40_KN: { stageId: 'STAGE_5_PENAHANAN', branchId: 'BRANCH_5_PERPANJANGAN_HAN', message: 'Langkah berikutnya (Sprin & BA Perpanjangan Han PU 40 Hari) kini terbuka.' },
@@ -1118,10 +1134,10 @@ export const PARENT_TO_AUTO_OPEN_BRANCH = {
   MINTA_PANJANG_HAN_30_KPN1: { stageId: 'STAGE_5_PENAHANAN', branchId: 'BRANCH_5_PERPANJANGAN_HAN', message: 'Langkah berikutnya (Sprin & BA Perpanjangan Han KPN 1) kini terbuka.' },
   SPRIN_PANJANG_HAN_30_KPN1_DAN_BA: { stageId: 'STAGE_5_PENAHANAN', branchId: 'BRANCH_5_PERPANJANGAN_HAN', message: 'Pemberitahuan Keluarga KPN 1 & Permohonan KPN 2 kini terbuka.' },
   MINTA_PANJANG_HAN_30_KPN2: { stageId: 'STAGE_5_PENAHANAN', branchId: 'BRANCH_5_PERPANJANGAN_HAN', message: 'Langkah berikutnya (Sprin & BA Perpanjangan Han KPN 2) kini terbuka.' },
-  PENGANTAR_BP_TAHAP1: { stageId: 'STAGE_6_PEMBERKASAN_PENGHENTIAN', branchId: 'BRANCH_6_PELIMPAHAN', message: 'Tanda Terima Tahap I, Kembali P-19 & Tahap II kini terbuka.' },
+  PENGANTAR_BP_TAHAP1: { stageId: 'STAGE_6_PEMBERKASAN_PENGHENTIAN', branchId: 'BRANCH_6_PELIMPAHAN', message: 'Sampul BP, Tanda Terima Tahap I, Kembali P-19 & Tahap II kini terbuka.' },
   PENGANTAR_BP_KEMBALI_P19: { stageId: 'STAGE_6_PEMBERKASAN_PENGHENTIAN', branchId: 'BRANCH_6_PELIMPAHAN', message: 'Tanda Terima Kembali P-19 kini terbuka.' },
-  DAFTAR_PENCARIAN_ORANG_DPO: { stageId: 'STAGE_4_PENANGKAPAN', branchId: 'BRANCH_4_DPO', message: 'Turunan DPO (Bantuan Satker, BA Pencarian/Serah Diri & Pencabutan) kini terbuka.' },
-  PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: { stageId: 'STAGE_4_PENANGKAPAN', branchId: 'BRANCH_4_DPO', message: 'Surat Pemberitahuan Pencabutan DPO ke Satker Lain kini terbuka.' },
+  DAFTAR_PENCARIAN_ORANG_DPO: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPO', message: 'Turunan DPO (Bantuan Satker, BA Pencarian/Serah Diri & Pencabutan) kini terbuka.' },
+  PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPO', message: 'Surat Pemberitahuan Pencabutan DPO ke Satker Lain kini terbuka.' },
   DAFTAR_PENCARIAN_BARANG_DPB: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPB', message: 'Turunan DPB (Bantuan Satker, BA Pencarian/Penyerahan & Pencabutan) kini terbuka.' },
   PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPB', message: 'Surat Pemberitahuan Pencabutan DPB ke Satker Lain kini terbuka.' }
 };
