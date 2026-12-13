@@ -5,6 +5,8 @@ import {
   TAHAP_8_STATUS_PIHAK_OPTIONS
 } from '../../services/mindikGenerator';
 import PersonIdentity11Form, { TwoWitnessBaCards } from './PersonIdentity11Form';
+import { MindikDatePicker } from './MindikDatePicker';
+import { MindikTimePicker } from './MindikTimePicker';
 
 const BADGE_MAP_T8 = {
   '16_BA_HAK_TSK': 'S-38.3 · HAK TERSANGKA',
@@ -140,24 +142,19 @@ export default function Tahap8FormPanel({
               <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
                 Tanggal Pelaksanaan BA
               </label>
-              <input
-                type="date"
+              <MindikDatePicker
+                compact
                 value={effBaDate}
-                onChange={(e) => handleInputChange('TANGGAL_BA_HAK_DATE', e.target.value)}
-                className="form-input mono"
-                style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                onChange={(iso) => handleInputChange('TANGGAL_BA_HAK_DATE', iso)}
               />
             </div>
             <div>
               <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
                 Jam (WITA)
               </label>
-              <input
-                type="time"
+              <MindikTimePicker
                 value={effBaTime}
-                onChange={(e) => handleInputChange('JAM_BA_HAK_TIME', e.target.value)}
-                className="form-input mono"
-                style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                onChange={(t) => handleInputChange('JAM_BA_HAK_TIME', t)}
               />
             </div>
           </div>
@@ -212,12 +209,10 @@ export default function Tahap8FormPanel({
               <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
                 Tgl. Sprin Pemulihan Hak
               </label>
-              <input
-                type="date"
+              <MindikDatePicker
+                compact
                 value={toIsoDateString(formValues.TGL_SPRIN_PULIH_HAK) || ''}
-                onChange={(e) => handleInputChange('TGL_SPRIN_PULIH_HAK', e.target.value)}
-                className="form-input mono"
-                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                onChange={(iso) => handleInputChange('TGL_SPRIN_PULIH_HAK', iso)}
               />
             </div>
             <div>
@@ -237,12 +232,10 @@ export default function Tahap8FormPanel({
               <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
                 Tgl. Putusan Praperadilan
               </label>
-              <input
-                type="date"
+              <MindikDatePicker
+                compact
                 value={toIsoDateString(formValues.TGL_PUTUSAN_PRAPID) || ''}
-                onChange={(e) => handleInputChange('TGL_PUTUSAN_PRAPID', e.target.value)}
-                className="form-input mono"
-                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                onChange={(iso) => handleInputChange('TGL_PUTUSAN_PRAPID', iso)}
               />
             </div>
           </div>

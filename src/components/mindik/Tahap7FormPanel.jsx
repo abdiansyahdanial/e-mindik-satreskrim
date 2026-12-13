@@ -9,6 +9,8 @@ import {
   TAHAP_7_ALASAN_CABUT_DPO_OPTIONS
 } from '../../services/mindikGenerator';
 import PersonIdentity11Form, { TwoWitnessBaCards } from './PersonIdentity11Form';
+import { MindikDatePicker } from './MindikDatePicker';
+import { MindikTimePicker } from './MindikTimePicker';
 
 export default function Tahap7FormPanel({
   tahap7UiCfg,
@@ -105,11 +107,18 @@ export default function Tahap7FormPanel({
                               </div>
                               <div>
                                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Klarifikasi</label>
-                                <input type="date" value={effKlarifDate} onChange={(e) => handleInputChange('TANGGAL_KLARIFIKASI_DATE', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                <MindikDatePicker
+                                  compact
+                                  value={effKlarifDate}
+                                  onChange={(iso) => handleInputChange('TANGGAL_KLARIFIKASI_DATE', iso)}
+                                />
                               </div>
                               <div>
                                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jam Klarifikasi (WITA)</label>
-                                <input type="time" value={effKlarifTime} onChange={(e) => handleInputChange('JAM_KLARIFIKASI_TIME', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                <MindikTimePicker
+                                  value={effKlarifTime}
+                                  onChange={(t) => handleInputChange('JAM_KLARIFIKASI_TIME', t)}
+                                />
                               </div>
                             </div>
                             <div style={{ fontSize: '11px', color: '#94A3B8' }}>
@@ -165,7 +174,11 @@ export default function Tahap7FormPanel({
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal DPO Induk</label>
-                                      <input type="date" value={toIsoDateString(formValues.TGL_DPO) || ''} onChange={(e) => handleInputChange('TGL_DPO', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                      <MindikDatePicker
+                                        compact
+                                        value={toIsoDateString(formValues.TGL_DPO) || ''}
+                                        onChange={(iso) => handleInputChange('TGL_DPO', iso)}
+                                      />
                                     </div>
                                   </>
                                 )}
@@ -177,7 +190,11 @@ export default function Tahap7FormPanel({
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Pencabutan DPO</label>
-                                      <input type="date" value={toIsoDateString(formValues.TGL_CABUT_DPO) || ''} onChange={(e) => handleInputChange('TGL_CABUT_DPO', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                      <MindikDatePicker
+                                        compact
+                                        value={toIsoDateString(formValues.TGL_CABUT_DPO) || ''}
+                                        onChange={(iso) => handleInputChange('TGL_CABUT_DPO', iso)}
+                                      />
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Bantuan DPO</label>
@@ -185,7 +202,11 @@ export default function Tahap7FormPanel({
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Bantuan DPO</label>
-                                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_BANTUAN_DPO) || ''} onChange={(e) => handleInputChange('TGL_SURAT_BANTUAN_DPO', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                      <MindikDatePicker
+                                        compact
+                                        value={toIsoDateString(formValues.TGL_SURAT_BANTUAN_DPO) || ''}
+                                        onChange={(iso) => handleInputChange('TGL_SURAT_BANTUAN_DPO', iso)}
+                                      />
                                     </div>
                                   </>
                                 )}
@@ -199,7 +220,11 @@ export default function Tahap7FormPanel({
                                 </div>
                                 <div>
                                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Peminta DPO</label>
-                                  <input type="date" value={toIsoDateString(formValues.TGL_SURAT_PEMINTA_DPO) || ''} onChange={(e) => handleInputChange('TGL_SURAT_PEMINTA_DPO', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                  <MindikDatePicker
+                                    compact
+                                    value={toIsoDateString(formValues.TGL_SURAT_PEMINTA_DPO) || ''}
+                                    onChange={(iso) => handleInputChange('TGL_SURAT_PEMINTA_DPO', iso)}
+                                  />
                                 </div>
                                 <div>
                                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. HP / Kontak Petugas / DPO</label>
@@ -287,7 +312,11 @@ export default function Tahap7FormPanel({
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal DPB Induk</label>
-                                      <input type="date" value={toIsoDateString(formValues.TGL_DPB) || ''} onChange={(e) => handleInputChange('TGL_DPB', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                      <MindikDatePicker
+                                        compact
+                                        value={toIsoDateString(formValues.TGL_DPB) || ''}
+                                        onChange={(iso) => handleInputChange('TGL_DPB', iso)}
+                                      />
                                     </div>
                                   </>
                                 )}
@@ -299,7 +328,11 @@ export default function Tahap7FormPanel({
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Pencabutan DPB</label>
-                                      <input type="date" value={toIsoDateString(formValues.TGL_CABUT_DPB) || ''} onChange={(e) => handleInputChange('TGL_CABUT_DPB', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                      <MindikDatePicker
+                                        compact
+                                        value={toIsoDateString(formValues.TGL_CABUT_DPB) || ''}
+                                        onChange={(iso) => handleInputChange('TGL_CABUT_DPB', iso)}
+                                      />
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Bantuan DPB (11)</label>
@@ -307,7 +340,11 @@ export default function Tahap7FormPanel({
                                     </div>
                                     <div>
                                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Bantuan DPB</label>
-                                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_BANTUAN_DPB) || ''} onChange={(e) => handleInputChange('TGL_SURAT_BANTUAN_DPB', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                      <MindikDatePicker
+                                        compact
+                                        value={toIsoDateString(formValues.TGL_SURAT_BANTUAN_DPB) || ''}
+                                        onChange={(iso) => handleInputChange('TGL_SURAT_BANTUAN_DPB', iso)}
+                                      />
                                     </div>
                                   </>
                                 )}
@@ -317,7 +354,11 @@ export default function Tahap7FormPanel({
                                 </div>
                                 <div>
                                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Penetapan Sita PN</label>
-                                  <input type="date" value={toIsoDateString(formValues.TGL_TAP_SITA_DPB) || ''} onChange={(e) => handleInputChange('TGL_TAP_SITA_DPB', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                  <MindikDatePicker
+                                    compact
+                                    value={toIsoDateString(formValues.TGL_TAP_SITA_DPB) || ''}
+                                    onChange={(iso) => handleInputChange('TGL_TAP_SITA_DPB', iso)}
+                                  />
                                 </div>
                                 <div>
                                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nama / Jenis Barang DPB</label>
@@ -437,11 +478,18 @@ export default function Tahap7FormPanel({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Pelaksanaan BA</label>
-                                <input type="date" value={effT7BaDate} onChange={(e) => handleInputChange(`TANGGAL_${t7BaSuf}_DATE`, e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                <MindikDatePicker
+                                  compact
+                                  value={effT7BaDate}
+                                  onChange={(iso) => handleInputChange(`TANGGAL_${t7BaSuf}_DATE`, iso)}
+                                />
                               </div>
                               <div>
                                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jam (WITA)</label>
-                                <input type="time" value={effT7BaTime} onChange={(e) => handleInputChange(`JAM_${t7BaSuf}_TIME`, e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                                <MindikTimePicker
+                                  value={effT7BaTime}
+                                  onChange={(t) => handleInputChange(`JAM_${t7BaSuf}_TIME`, t)}
+                                />
                               </div>
                             </div>
                             <div style={{ padding: '8px 10px', borderRadius: '8px', background: '#11161F', border: '1px solid rgba(148, 163, 184, 0.16)', fontSize: '11px', color: '#94A3B8' }}>

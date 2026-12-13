@@ -117,6 +117,8 @@ import {
   PARENT_TO_AUTO_OPEN_BRANCH,
   triggerMtreeClickSpark
 } from '../../components/mindikTree/mindikTreeConfig';
+import { MindikDatePicker, MindikDateRangePicker } from '../../components/mindik/MindikDatePicker';
+import { MindikTimePicker } from '../../components/mindik/MindikTimePicker';
 
 const GELEDAH_DRAFT_STORAGE_PREFIX = 'emindik_geledah_draft_';
 const GELEDAH_PERSIST_KEYS = [
@@ -4924,29 +4926,6 @@ export default function MindikGeneratorView({
                   </div>
 
                   <div className="md:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '0', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <Calendar size={12} color="#FF2A2A" />
-                      <span>Tanggal Surat:</span>
-                    </label>
-                    <input
-                      type="date"
-                      value={formValues.TANGGAL_SURAT ?? ''}
-                      onChange={(e) => handleInputChange('TANGGAL_SURAT', e.target.value)}
-                      className="form-input mono"
-                      style={{
-                        width: '100%',
-                        fontSize: '12.5px',
-                        background: '#0B0E14',
-                        borderColor: hasValidDocDate ? 'rgba(148, 163, 184, 0.25)' : 'rgba(255, 42, 42, 0.5)',
-                        color: '#FFFFFF'
-                      }}
-                    />
-                    <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
-                      Tercetak di surat:{' '}
-                      <strong style={{ color: '#FFFFFF' }}>
-                        {formValues.TANGGAL_SURAT ? formatTanggalIndonesia(formValues.TANGGAL_SURAT) : '-'}
-                      </strong>
-                    </div>
                     {(() => {
                       const rawCodeNow = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
                       const isSprinKapActive =
@@ -4954,22 +4933,54 @@ export default function MindikGeneratorView({
                         activeCanonicalCode === 'SPRIN_KAP_DAN_BA' ||
                         rawCodeNow === 'SPRIN_KAP' ||
                         rawCodeNow === 'SPRIN_KAP_DAN_BA';
-                      if (!isSprinKapActive) return null;
-                      const masaIso = formValues.TANGGAL_SURAT ? addDaysToIsoDate(formValues.TANGGAL_SURAT, 1) : '';
+                      const masaIso = formValues.MASA_BERLAKU || (formValues.TANGGAL_SURAT ? addDaysToIsoDate(formValues.TANGGAL_SURAT, 1) : '');
                       const masaText = masaIso ? formatTanggalIndonesia(masaIso) : '-';
                       return (
-                        <div style={{
-                          marginTop: '3px',
-                          padding: '4px 8px',
-                          borderRadius: '6px',
-                          background: 'rgba(16, 185, 129, 0.12)',
-                          border: '1px solid rgba(16, 185, 129, 0.35)',
-                          fontSize: '10.5px',
-                          color: '#6EE7B7',
-                          fontWeight: 600
-                        }}>
-                          Masa berlaku 1x24 jam otomatis s.d. <strong style={{ color: '#FFFFFF' }}>{masaText}</strong>
-                        </div>
+                        <>
+                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '0', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <Calendar size={12} color="#FF2A2A" />
+                            <span>{isSprinKapActive ? 'Tanggal Surat & Masa Berlaku (1×24 Jam):' : 'Tanggal Surat:'}</span>
+                          </label>
+                          {isSprinKapActive ? (
+                            <MindikDateRangePicker
+                              preset="tangkap"
+                              startValue={formValues.TANGGAL_SURAT ?? ''}
+                              endValue={masaIso}
+                              startLabel="Tgl Surat"
+                              endLabel="Berakhir 1×24 Jam"
+                              onRangeChange={(s, e) => {
+                                handleInputChange('TANGGAL_SURAT', s);
+                                if (e) handleInputChange('MASA_BERLAKU', e);
+                              }}
+                            />
+                          ) : (
+                            <MindikDatePicker
+                              value={formValues.TANGGAL_SURAT ?? ''}
+                              onChange={(iso) => handleInputChange('TANGGAL_SURAT', iso)}
+                              invalid={!hasValidDocDate}
+                            />
+                          )}
+                          <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
+                            Tercetak di surat:{' '}
+                            <strong style={{ color: '#FFFFFF' }}>
+                              {formValues.TANGGAL_SURAT ? formatTanggalIndonesia(formValues.TANGGAL_SURAT) : '-'}
+                            </strong>
+                          </div>
+                          {isSprinKapActive && (
+                            <div style={{
+                              marginTop: '3px',
+                              padding: '4px 8px',
+                              borderRadius: '6px',
+                              background: 'rgba(16, 185, 129, 0.12)',
+                              border: '1px solid rgba(16, 185, 129, 0.35)',
+                              fontSize: '10.5px',
+                              color: '#6EE7B7',
+                              fontWeight: 600
+                            }}>
+                              Masa berlaku 1x24 jam otomatis s.d. <strong style={{ color: '#FFFFFF' }}>{masaText}</strong>
+                            </div>
+                          )}
+                        </>
                       );
                     })()}
                   </div>
@@ -5948,36 +5959,19 @@ export default function MindikGeneratorView({
                                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                                     Tanggal Menghadap
                                   </label>
-                                  <input
-                                    type="date"
+                                  <MindikDatePicker
+                                    compact
                                     value={effectiveTglPanggilanIso ?? ''}
-                                    onChange={(e) => handleInputChange('TANGGAL_PANGGILAN_ISO', e.target.value)}
-                                    className="form-input mono"
-                                    style={{
-                                      width: '100%',
-                                      fontSize: '12px',
-                                      background: '#0B0E14',
-                                      borderColor: 'rgba(148, 163, 184, 0.24)',
-                                      color: '#FFFFFF'
-                                    }}
+                                    onChange={(iso) => handleInputChange('TANGGAL_PANGGILAN_ISO', iso)}
                                   />
                                 </div>
                                 <div>
                                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                                     Jam Menghadap (WITA)
                                   </label>
-                                  <input
-                                    type="time"
+                                  <MindikTimePicker
                                     value={effectiveJamPanggilanTime ?? '09:00'}
-                                    onChange={(e) => handleInputChange('JAM_PANGGILAN_TIME', e.target.value)}
-                                    className="form-input mono"
-                                    style={{
-                                      width: '100%',
-                                      fontSize: '12px',
-                                      background: '#0B0E14',
-                                      borderColor: 'rgba(148, 163, 184, 0.24)',
-                                      color: '#FFFFFF'
-                                    }}
+                                    onChange={(t) => handleInputChange('JAM_PANGGILAN_TIME', t)}
                                   />
                                 </div>
                                 <div className="sm:col-span-2">
@@ -6295,39 +6289,25 @@ export default function MindikGeneratorView({
                             </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-3">
+                <div className="md:col-span-7">
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                    Mulai Ditahan
+                    Rentang Penahanan (Otomatis {detentionStageUi.durationDays} Hari Inklusif)
                   </label>
-                  <input
-                    type="date"
-                    value={effectiveMulaiHanIso ?? ''}
-                    onChange={(e) => handleInputChange('MULAI_DITAHAN', e.target.value)}
-                    className="form-input mono"
-                    style={{
-                      width: '100%',
-                      fontSize: '12px',
-                      background: '#0B0E14',
-                      borderColor: 'rgba(148, 163, 184, 0.24)',
-                      color: '#FFFFFF'
-                    }}
-                  />
-                </div>
-                <div className="md:col-span-4">
-                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                    Akhir Ditahan (Otomatis {detentionStageUi.durationDays} Hari Inklusif)
-                  </label>
-                  <input
-                    type="date"
-                    value={effectiveAkhirHanIso ?? ''}
-                    onChange={(e) => handleInputChange('AKHIR_DITAHAN', e.target.value)}
-                    className="form-input mono"
-                    style={{
-                      width: '100%',
-                      fontSize: '12px',
-                      background: '#0B0E14',
-                      borderColor: 'rgba(16, 185, 129, 0.38)',
-                      color: '#FFFFFF'
+                  <MindikDateRangePicker
+                    preset={
+                      detentionStageUi.stage === 'SP_HAN'
+                        ? 'tahan20'
+                        : detentionStageUi.stage === 'PU'
+                          ? 'pu40'
+                          : 'pn30'
+                    }
+                    startValue={effectiveMulaiHanIso ?? ''}
+                    endValue={effectiveAkhirHanIso ?? ''}
+                    startLabel="Mulai Ditahan"
+                    endLabel={`Akhir (${detentionStageUi.durationDays} Hr)`}
+                    onRangeChange={(s, e) => {
+                      handleInputChange('MULAI_DITAHAN', s);
+                      if (e) handleInputChange('AKHIR_DITAHAN', e);
                     }}
                   />
                 </div>
@@ -6388,36 +6368,19 @@ export default function MindikGeneratorView({
                       <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                         Tanggal BA HAN
                       </label>
-                      <input
-                        type="date"
+                      <MindikDatePicker
+                        compact
                         value={effectiveTglBaHan ?? ''}
-                        onChange={(e) => handleInputChange('TANGGAL_BA_HAN_DATE', e.target.value)}
-                        className="form-input mono"
-                        style={{
-                          width: '100%',
-                          fontSize: '12px',
-                          background: '#0B0E14',
-                          borderColor: 'rgba(148, 163, 184, 0.24)',
-                          color: '#FFFFFF'
-                        }}
+                        onChange={(iso) => handleInputChange('TANGGAL_BA_HAN_DATE', iso)}
                       />
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                         Jam BA HAN (WITA)
                       </label>
-                      <input
-                        type="time"
+                      <MindikTimePicker
                         value={effectiveJamBaHan ?? '09:00'}
-                        onChange={(e) => handleInputChange('JAM_BA_HAN_TIME', e.target.value)}
-                        className="form-input mono"
-                        style={{
-                          width: '100%',
-                          fontSize: '12px',
-                          background: '#0B0E14',
-                          borderColor: 'rgba(148, 163, 184, 0.24)',
-                          color: '#FFFFFF'
-                        }}
+                        onChange={(t) => handleInputChange('JAM_BA_HAN_TIME', t)}
                       />
                     </div>
                   </div>
@@ -6443,36 +6406,19 @@ export default function MindikGeneratorView({
                         <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                           Tanggal Pelaksanaan Penahanan
                         </label>
-                        <input
-                          type="date"
+                        <MindikDatePicker
+                          compact
                           value={effectiveTglPelaksanaanHan ?? ''}
-                          onChange={(e) => handleInputChange('TANGGAL_PELAKSANAAN_HAN', e.target.value)}
-                          className="form-input mono"
-                          style={{
-                            width: '100%',
-                            fontSize: '12px',
-                            background: '#0B0E14',
-                            borderColor: 'rgba(148, 163, 184, 0.24)',
-                            color: '#FFFFFF'
-                          }}
+                          onChange={(iso) => handleInputChange('TANGGAL_PELAKSANAAN_HAN', iso)}
                         />
                       </div>
                       <div>
                         <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                           Jam Penahanan (WITA)
                         </label>
-                        <input
-                          type="time"
+                        <MindikTimePicker
                           value={effectiveJamPelaksanaanHan ?? '08:30'}
-                          onChange={(e) => handleInputChange('JAM_PELAKSANAAN_HAN_TIME', e.target.value)}
-                          className="form-input mono"
-                          style={{
-                            width: '100%',
-                            fontSize: '12px',
-                            background: '#0B0E14',
-                            borderColor: 'rgba(148, 163, 184, 0.24)',
-                            color: '#FFFFFF'
-                          }}
+                          onChange={(t) => handleInputChange('JAM_PELAKSANAAN_HAN_TIME', t)}
                         />
                       </div>
                     </div>
@@ -6523,44 +6469,34 @@ export default function MindikGeneratorView({
                 {lamaHariHanPreview ? `${lamaHariHanPreview} Hari Inklusif` : 'Hitung Otomatis'}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-              <div>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+              <div className="md:col-span-6">
                 <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                  Tgl Mulai Ditahan
+                  Rentang Masa Tahanan (Mulai s.d. Akhir)
                 </label>
-                <input
-                  type="date"
-                  value={effectiveMulaiHanIso ?? ''}
-                  onChange={(e) => handleInputChange('TANGGAL_MULAI_HAN', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                <MindikDateRangePicker
+                  preset="custom"
+                  startValue={effectiveMulaiHanIso ?? ''}
+                  endValue={effectiveAkhirHanIso ?? ''}
+                  startLabel="Tgl Mulai Ditahan"
+                  endLabel="Tgl Akhir Ditahan"
+                  onRangeChange={(s, e) => {
+                    handleInputChange('TANGGAL_MULAI_HAN', s);
+                    if (e) handleInputChange('TANGGAL_AKHIR_HAN', e);
+                  }}
                 />
               </div>
-              <div>
-                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                  Tgl Akhir Ditahan
-                </label>
-                <input
-                  type="date"
-                  value={effectiveAkhirHanIso ?? ''}
-                  onChange={(e) => handleInputChange('TANGGAL_AKHIR_HAN', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                />
-              </div>
-              <div>
+              <div className="md:col-span-3">
                 <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                   Tanggal Pengeluaran
                 </label>
-                <input
-                  type="date"
+                <MindikDatePicker
+                  compact
                   value={effectiveTglKeluarHan ?? ''}
-                  onChange={(e) => handleInputChange('TANGGAL_KELUAR_HAN_DATE', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  onChange={(iso) => handleInputChange('TANGGAL_KELUAR_HAN_DATE', iso)}
                 />
               </div>
-              <div>
+              <div className="md:col-span-3">
                 <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                   Tempat Pengeluaran
                 </label>
@@ -6609,36 +6545,19 @@ export default function MindikGeneratorView({
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     Tanggal BA KAP
                   </label>
-                  <input
-                    type="date"
+                  <MindikDatePicker
+                    compact
                     value={effectiveTglBaKap ?? ''}
-                    onChange={(e) => handleInputChange('TANGGAL_BA_KAP', e.target.value)}
-                    className="form-input mono"
-                    style={{
-                      width: '100%',
-                      fontSize: '12px',
-                      background: '#0B0E14',
-                      borderColor: 'rgba(148, 163, 184, 0.24)',
-                      color: '#FFFFFF'
-                    }}
+                    onChange={(iso) => handleInputChange('TANGGAL_BA_KAP', iso)}
                   />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     Jam BA KAP (WITA)
                   </label>
-                  <input
-                    type="time"
+                  <MindikTimePicker
                     value={effectiveJamBaKap ?? '09:00'}
-                    onChange={(e) => handleInputChange('JAM_BA_KAP_TIME', e.target.value)}
-                    className="form-input mono"
-                    style={{
-                      width: '100%',
-                      fontSize: '12px',
-                      background: '#0B0E14',
-                      borderColor: 'rgba(148, 163, 184, 0.24)',
-                      color: '#FFFFFF'
-                    }}
+                    onChange={(t) => handleInputChange('JAM_BA_KAP_TIME', t)}
                   />
                 </div>
               </div>
@@ -6664,36 +6583,19 @@ export default function MindikGeneratorView({
                     <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                       Tanggal Penangkapan
                     </label>
-                    <input
-                      type="date"
+                    <MindikDatePicker
+                      compact
                       value={effectiveTglPenangkapan ?? ''}
-                      onChange={(e) => handleInputChange('TANGGAL_PENANGKAPAN', e.target.value)}
-                      className="form-input mono"
-                      style={{
-                        width: '100%',
-                        fontSize: '12px',
-                        background: '#0B0E14',
-                        borderColor: 'rgba(148, 163, 184, 0.24)',
-                        color: '#FFFFFF'
-                      }}
+                      onChange={(iso) => handleInputChange('TANGGAL_PENANGKAPAN', iso)}
                     />
                   </div>
                   <div>
                     <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                       Jam Penangkapan (WITA)
                     </label>
-                    <input
-                      type="time"
+                    <MindikTimePicker
                       value={effectiveJamPenangkapan ?? '08:00'}
-                      onChange={(e) => handleInputChange('JAM_PENANGKAPAN_TIME', e.target.value)}
-                      className="form-input mono"
-                      style={{
-                        width: '100%',
-                        fontSize: '12px',
-                        background: '#0B0E14',
-                        borderColor: 'rgba(148, 163, 184, 0.24)',
-                        color: '#FFFFFF'
-                      }}
+                      onChange={(t) => handleInputChange('JAM_PENANGKAPAN_TIME', t)}
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -6770,24 +6672,19 @@ export default function MindikGeneratorView({
           <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
             Tanggal Pelepasan Penangkapan
           </label>
-          <input
-            type="date"
+          <MindikDatePicker
+            compact
             value={effectiveTglLepasKap ?? ''}
-            onChange={(e) => handleInputChange('TANGGAL_LEPAS_KAP_DATE', e.target.value)}
-            className="form-input mono"
-            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+            onChange={(iso) => handleInputChange('TANGGAL_LEPAS_KAP_DATE', iso)}
           />
         </div>
         <div>
           <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
             Jam Pelepasan (WITA)
           </label>
-          <input
-            type="time"
+          <MindikTimePicker
             value={effectiveJamLepasKap ?? '10:00'}
-            onChange={(e) => handleInputChange('JAM_LEPAS_KAP_TIME', e.target.value)}
-            className="form-input mono"
-            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+            onChange={(t) => handleInputChange('JAM_LEPAS_KAP_TIME', t)}
           />
         </div>
       </div>
@@ -6876,24 +6773,20 @@ export default function MindikGeneratorView({
                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
                   Tgl. Sprin Geledah
                 </label>
-                <input
-                  type="date"
+                <MindikDatePicker
+                  compact
                   value={toIsoDateString(formValues.TGL_SPRIN_GELEDAH) || ''}
-                  onChange={(e) => handleInputChange('TGL_SPRIN_GELEDAH', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  onChange={(iso) => handleInputChange('TGL_SPRIN_GELEDAH', iso)}
                 />
               </div>
               <div>
                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
                   Tgl. BA Geledah (Pelaksanaan)
                 </label>
-                <input
-                  type="date"
+                <MindikDatePicker
+                  compact
                   value={toIsoDateString(formValues.TGL_BA_GELEDAH) || ''}
-                  onChange={(e) => handleInputChange('TGL_BA_GELEDAH', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  onChange={(iso) => handleInputChange('TGL_BA_GELEDAH', iso)}
                 />
               </div>
             </div>
@@ -6918,12 +6811,10 @@ export default function MindikGeneratorView({
                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
                   Tgl. Surat Permintaan Izin KPN
                 </label>
-                <input
-                  type="date"
+                <MindikDatePicker
+                  compact
                   value={toIsoDateString(formValues.TGL_SURAT_IZIN_GELEDAH) || ''}
-                  onChange={(e) => handleInputChange('TGL_SURAT_IZIN_GELEDAH', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  onChange={(iso) => handleInputChange('TGL_SURAT_IZIN_GELEDAH', iso)}
                 />
               </div>
               <div>
@@ -6943,12 +6834,10 @@ export default function MindikGeneratorView({
                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#FDE68A', marginBottom: '3px', display: 'block' }}>
                   Tgl. Penetapan Izin Ketua PN
                 </label>
-                <input
-                  type="date"
+                <MindikDatePicker
+                  compact
                   value={toIsoDateString(formValues.TGL_TAP_IZIN_GELEDAH) || ''}
-                  onChange={(e) => handleInputChange('TGL_TAP_IZIN_GELEDAH', e.target.value)}
-                  className="form-input mono"
-                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(251, 191, 36, 0.35)', color: '#FFFFFF' }}
+                  onChange={(iso) => handleInputChange('TGL_TAP_IZIN_GELEDAH', iso)}
                 />
               </div>
             </div>
@@ -6961,24 +6850,19 @@ export default function MindikGeneratorView({
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     Tanggal BA Penggeledahan
                   </label>
-                  <input
-                    type="date"
+                  <MindikDatePicker
+                    compact
                     value={effectiveTglGeledah ?? ''}
-                    onChange={(e) => handleInputChange('TANGGAL_GELEDAH_DATE', e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(iso) => handleInputChange('TANGGAL_GELEDAH_DATE', iso)}
                   />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     Jam Pelaksanaan Geledah (WITA)
                   </label>
-                  <input
-                    type="time"
+                  <MindikTimePicker
                     value={effectiveJamGeledah ?? '10:00'}
-                    onChange={(e) => handleInputChange('JAM_GELEDAH_TIME', e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(t) => handleInputChange('JAM_GELEDAH_TIME', t)}
                   />
                 </div>
               </div>
@@ -7297,7 +7181,11 @@ export default function MindikGeneratorView({
                 {penangguhanAlihUiCfg.needsMohonTangguh && (
                   <div>
                     <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Permohonan Penangguhan</label>
-                    <input type="date" value={toIsoDateString(formValues.TGL_MOHON_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MOHON_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    <MindikDatePicker
+                      compact
+                      value={toIsoDateString(formValues.TGL_MOHON_TANGGUH_HAN) || ''}
+                      onChange={(iso) => handleInputChange('TGL_MOHON_TANGGUH_HAN', iso)}
+                    />
                   </div>
                 )}
                 {penangguhanAlihUiCfg.needsWajibLapor && (
@@ -7314,7 +7202,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Ketetapan Jaminan/Tanggungan</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_TAP_JAMINAN_HAN) || ''} onChange={(e) => handleInputChange('TGL_TAP_JAMINAN_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_TAP_JAMINAN_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_TAP_JAMINAN_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7326,7 +7218,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Penangguhan Penahanan</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_TANGGUH_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_TANGGUH_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7338,7 +7234,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pencabutan Penangguhan</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_CABUT_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_CABUT_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_CABUT_TANGGUH_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_CABUT_TANGGUH_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7353,16 +7253,22 @@ export default function MindikGeneratorView({
           )}
 
           {penangguhanAlihUiCfg.needsSisaMasaHan && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-              <div>
-                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Mulai Penahanan Lanjutan</label>
-                <input type="date" value={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+              <div className="md:col-span-8">
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Rentang Penahanan Lanjutan (Mulai s.d. Akhir)</label>
+                <MindikDateRangePicker
+                  preset="custom"
+                  startValue={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''}
+                  endValue={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''}
+                  startLabel="Mulai Han Lanjutan"
+                  endLabel="Akhir Han Lanjutan"
+                  onRangeChange={(s, e) => {
+                    handleInputChange('TGL_MULAI_HAN_LANJUTAN', s);
+                    handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e || '');
+                  }}
+                />
               </div>
-              <div>
-                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Akhir Penahanan Lanjutan</label>
-                <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-              </div>
-              <div>
+              <div className="md:col-span-4">
                 <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#34D399', marginBottom: '3px', display: 'block' }}>Sisa Masa Penahanan (Hari)</label>
                 <input type="text" value={formValues.SISA_HARI_HAN ?? computedSisaPreview ?? ''} onChange={(e) => handleInputChange('SISA_HARI_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(16, 185, 129, 0.35)', color: '#FFFFFF' }} />
               </div>
@@ -7383,13 +7289,21 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pengalihan</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_ALIH_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_ALIH_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Permohonan Pengalihan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_MOHON_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MOHON_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  <MindikDatePicker
+                    compact
+                    value={toIsoDateString(formValues.TGL_MOHON_ALIH_HAN) || ''}
+                    onChange={(iso) => handleInputChange('TGL_MOHON_ALIH_HAN', iso)}
+                  />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Penahanan Asal</label>
@@ -7411,13 +7325,19 @@ export default function MindikGeneratorView({
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tempat / Alamat Penahanan Tujuan</label>
                   <input type="text" value={formValues.TEMPAT_HAN_TUJUAN ?? ''} onChange={(e) => handleInputChange('TEMPAT_HAN_TUJUAN', e.target.value)} placeholder="Contoh: Rumah tinggal tersangka di Desa..., Kec..., Kab. Kolaka Timur" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
                 </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Mulai Pengalihan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_MULAI_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Akhir Pengalihan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                <div className="md:col-span-2">
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Periode Pengalihan Penahanan (Mulai s.d. Akhir)</label>
+                  <MindikDateRangePicker
+                    preset="custom"
+                    startValue={toIsoDateString(formValues.TGL_MULAI_ALIH_HAN) || ''}
+                    endValue={toIsoDateString(formValues.TGL_AKHIR_ALIH_HAN) || ''}
+                    startLabel="Mulai Pengalihan"
+                    endLabel="Akhir Pengalihan"
+                    onRangeChange={(s, e) => {
+                      handleInputChange('TGL_MULAI_ALIH_HAN', s);
+                      handleInputChange('TGL_AKHIR_ALIH_HAN', e || '');
+                    }}
+                  />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#34D399', marginBottom: '2px', display: 'block' }}>Lama Pengalihan (Hari)</label>
@@ -7434,24 +7354,19 @@ export default function MindikGeneratorView({
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     Tanggal Berita Acara
                   </label>
-                  <input
-                    type="date"
+                  <MindikDatePicker
+                    compact
                     value={effTglPenBa ?? ''}
-                    onChange={(e) => handleInputChange(`TANGGAL_${penBaSuffix}_DATE`, e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(iso) => handleInputChange(`TANGGAL_${penBaSuffix}_DATE`, iso)}
                   />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     Jam Pelaksanaan BA (WITA)
                   </label>
-                  <input
-                    type="time"
+                  <MindikTimePicker
                     value={effJamPenBa ?? '10:00'}
-                    onChange={(e) => handleInputChange(`JAM_${penBaSuffix}_TIME`, e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(t) => handleInputChange(`JAM_${penBaSuffix}_TIME`, t)}
                   />
                 </div>
               </div>
@@ -7600,11 +7515,19 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Keterangan Dokter</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_DOKTER) || ''} onChange={(e) => handleInputChange('TGL_SURAT_DOKTER', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SURAT_DOKTER) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SURAT_DOKTER', iso)}
+                      />
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Mulai Rawat Inap</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_MULAI_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_MULAI_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_MULAI_RAWAT_INAP) || ''}
+                        onChange={(iso) => handleInputChange('TGL_MULAI_RAWAT_INAP', iso)}
+                      />
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Hasil Diagnosa Dokter</label>
@@ -7621,11 +7544,19 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Ket. Sehat Dokter</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_DOKTER_SEHAT) || ''} onChange={(e) => handleInputChange('TGL_SURAT_DOKTER_SEHAT', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SURAT_DOKTER_SEHAT) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SURAT_DOKTER_SEHAT', iso)}
+                      />
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Selesai Rawat Inap</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SELESAI_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_SELESAI_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SELESAI_RAWAT_INAP) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SELESAI_RAWAT_INAP', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7638,7 +7569,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Permohonan Rawat Inap</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_SURAT_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SURAT_RAWAT_INAP) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SURAT_RAWAT_INAP', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7651,7 +7586,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pembantaran</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_BANTAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_BANTAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_BANTAR_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_BANTAR_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7664,7 +7603,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pencabutan Pembantaran</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_CABUT_BANTAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_CABUT_BANTAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_CABUT_BANTAR_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_CABUT_BANTAR_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7677,7 +7620,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pengeluaran Tahanan</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_KELUAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_KELUAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_KELUAR_HAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_KELUAR_HAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7742,7 +7689,11 @@ export default function MindikGeneratorView({
                     </div>
                     <div>
                       <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Penahanan Lanjutan</label>
-                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                      <MindikDatePicker
+                        compact
+                        value={toIsoDateString(formValues.TGL_SPRIN_HAN_LANJUTAN) || ''}
+                        onChange={(iso) => handleInputChange('TGL_SPRIN_HAN_LANJUTAN', iso)}
+                      />
                     </div>
                   </>
                 )}
@@ -7774,16 +7725,22 @@ export default function MindikGeneratorView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Mulai Penahanan Lanjutan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div className="md:col-span-8">
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Rentang Penahanan Lanjutan (Mulai s.d. Akhir)</label>
+                  <MindikDateRangePicker
+                    preset="custom"
+                    startValue={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''}
+                    endValue={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''}
+                    startLabel="Mulai Han Lanjutan"
+                    endLabel="Akhir Han Lanjutan"
+                    onRangeChange={(s, e) => {
+                      handleInputChange('TGL_MULAI_HAN_LANJUTAN', s);
+                      handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e || '');
+                    }}
+                  />
                 </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Akhir Penahanan Lanjutan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                </div>
-                <div>
+                <div className="md:col-span-4">
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#D8B4FE', marginBottom: '3px', display: 'block' }}>Sisa Masa Penahanan (Hari)</label>
                   <input type="text" value={formValues.SISA_HARI_HAN ?? computedPemSisaPreview ?? ''} onChange={(e) => handleInputChange('SISA_HARI_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(168, 85, 247, 0.4)', color: '#FFFFFF' }} />
                 </div>
@@ -7814,24 +7771,19 @@ export default function MindikGeneratorView({
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     {pembantaranLanjutanUiCfg.needsKabur ? 'Tanggal Kejadian / BA Melarikan Diri' : 'Tanggal Berita Acara'}
                   </label>
-                  <input
-                    type="date"
+                  <MindikDatePicker
+                    compact
                     value={effTglPemBa ?? ''}
-                    onChange={(e) => handleInputChange(`TANGGAL_${pemBaSuffix}_DATE`, e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(iso) => handleInputChange(`TANGGAL_${pemBaSuffix}_DATE`, iso)}
                   />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                     {pembantaranLanjutanUiCfg.needsKabur ? 'Jam Kejadian (WITA)' : 'Jam Pelaksanaan BA (WITA)'}
                   </label>
-                  <input
-                    type="time"
+                  <MindikTimePicker
                     value={effJamPemBa ?? '10:00'}
-                    onChange={(e) => handleInputChange(`JAM_${pemBaSuffix}_TIME`, e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(t) => handleInputChange(`JAM_${pemBaSuffix}_TIME`, t)}
                   />
                 </div>
               </div>
@@ -7952,12 +7904,10 @@ export default function MindikGeneratorView({
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
                     Tanggal Gelar Perkara Bersama PU
                   </label>
-                  <input
-                    type="date"
+                  <MindikDatePicker
+                    compact
                     value={toIsoDateString(formValues.TGL_GELAR_BERSAMA_PU) || ''}
-                    onChange={(e) => handleInputChange('TGL_GELAR_BERSAMA_PU', e.target.value)}
-                    className="form-input mono"
-                    style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    onChange={(iso) => handleInputChange('TGL_GELAR_BERSAMA_PU', iso)}
                   />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', fontSize: '11px', color: '#94A3B8', paddingTop: '14px' }}>
@@ -7981,7 +7931,11 @@ export default function MindikGeneratorView({
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Putusan Praperadilan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_PUTUSAN_PRAPID) || ''} onChange={(e) => handleInputChange('TGL_PUTUSAN_PRAPID', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  <MindikDatePicker
+                    compact
+                    value={toIsoDateString(formValues.TGL_PUTUSAN_PRAPID) || ''}
+                    onChange={(iso) => handleInputChange('TGL_PUTUSAN_PRAPID', iso)}
+                  />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. SP Penghentian Penyidikan (23/28/33)</label>
@@ -7989,7 +7943,11 @@ export default function MindikGeneratorView({
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. SP Penghentian Penyidikan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_SP_HENTI_SIDIK) || ''} onChange={(e) => handleInputChange('TGL_SP_HENTI_SIDIK', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  <MindikDatePicker
+                    compact
+                    value={toIsoDateString(formValues.TGL_SP_HENTI_SIDIK) || ''}
+                    onChange={(iso) => handleInputChange('TGL_SP_HENTI_SIDIK', iso)}
+                  />
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. S.Tap Penghentian Penyidikan (24/29/34)</label>
@@ -7997,7 +7955,11 @@ export default function MindikGeneratorView({
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. S.Tap Penghentian Penyidikan</label>
-                  <input type="date" value={toIsoDateString(formValues.TGL_TAP_HENTI_SIDIK) || ''} onChange={(e) => handleInputChange('TGL_TAP_HENTI_SIDIK', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  <MindikDatePicker
+                    compact
+                    value={toIsoDateString(formValues.TGL_TAP_HENTI_SIDIK) || ''}
+                    onChange={(iso) => handleInputChange('TGL_TAP_HENTI_SIDIK', iso)}
+                  />
                 </div>
               </div>
             </div>
@@ -8128,6 +8090,7 @@ export default function MindikGeneratorView({
                           const label = f.label || f.field_label || key;
                           const isMasaBerlakuKey = MASA_BERLAKU_FIELD_KEY_SET.has(upperKey);
                           const isDateField = f.field_type === 'date' || isMasaBerlakuKey;
+                          const isTimeField = f.field_type === 'time' || /^JAM_/i.test(upperKey) || upperKey.endsWith('_JAM');
                           const rawFieldVal = isMasaBerlakuKey
                             ? (formValues[key] || formValues.MASA_BERLAKU || formValues.TANGGAL_BERLAKU || formValues.BERLAKU_SAMPAI || '')
                             : (formValues[key] ?? '');
@@ -8138,20 +8101,34 @@ export default function MindikGeneratorView({
                               <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
                                 {label}
                               </label>
-                              <input
-                                type={isDateField ? 'date' : 'text'}
-                                value={inputValue ?? ''}
-                                onChange={(e) => handleInputChange(key, e.target.value)}
-                                className={`form-input ${isDateField ? 'mono' : ''}`}
-                                placeholder={f.placeholder || ''}
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.22)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
+                              {isDateField ? (
+                                <MindikDatePicker
+                                  compact
+                                  value={inputValue ?? ''}
+                                  onChange={(iso) => handleInputChange(key, iso)}
+                                  placeholder={f.placeholder || 'Pilih tanggal...'}
+                                />
+                              ) : isTimeField ? (
+                                <MindikTimePicker
+                                  value={inputValue ?? ''}
+                                  onChange={(t) => handleInputChange(key, t)}
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={inputValue ?? ''}
+                                  onChange={(e) => handleInputChange(key, e.target.value)}
+                                  className="form-input"
+                                  placeholder={f.placeholder || ''}
+                                  style={{
+                                    width: '100%',
+                                    fontSize: '12px',
+                                    background: '#0B0E14',
+                                    borderColor: 'rgba(148, 163, 184, 0.22)',
+                                    color: '#FFFFFF'
+                                  }}
+                                />
+                              )}
                             </div>
                           );
                         })}
