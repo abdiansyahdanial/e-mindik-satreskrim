@@ -68,8 +68,31 @@ import {
   extractPelaporProfileFromCase,
   resolvePenghentianRjTagValues,
   PENGHENTIAN_RJ_PERSIST_KEYS,
-  PASAL_24_ALASAN_PENGHENTIAN_OPTIONS
+  PASAL_24_ALASAN_PENGHENTIAN_OPTIONS,
+  buildPerson11Tags,
+  getTahap6Config,
+  resolveTahap6TagValues,
+  TAHAP_6_TAG_KEYS,
+  TAHAP_6_PERSIST_KEYS,
+  TAHAP_6_WAKTU_SUFFIXES,
+  getTahap7Config,
+  resolveTahap7TagValues,
+  TAHAP_7_TAG_KEYS,
+  TAHAP_7_PERSIST_KEYS,
+  TAHAP_7_DPO_PERSIST_KEYS,
+  TAHAP_7_DPB_PERSIST_KEYS,
+  TAHAP_7_CASE_PERSIST_KEYS,
+  getTahap8Config,
+  resolveTahap8TagValues,
+  TAHAP_8_TAG_KEYS,
+  TAHAP_8_PERSIST_KEYS,
+  TAHAP_8_SUSPECT_PERSIST_KEYS,
+  TAHAP_8_CASE_PERSIST_KEYS
 } from '../../services/mindikGenerator';
+import { TwoWitnessBaCards } from '../../components/mindik/PersonIdentity11Form';
+import Tahap6FormPanel from '../../components/mindik/Tahap6FormPanel';
+import Tahap7FormPanel from '../../components/mindik/Tahap7FormPanel';
+import Tahap8FormPanel from '../../components/mindik/Tahap8FormPanel';
 import {
   MINDIK_PRESETS
 } from '../../constants/mindikPresets';
@@ -117,8 +140,8 @@ const GELEDAH_PERSIST_KEYS = [
   'KEWARGANEGARAAN_PENGHUNI_GELEDAH',
   'AGAMA_PENGHUNI_GELEDAH',
   'ALAMAT_PENGHUNI_GELEDAH',
-  'NAMA_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1', 'JABATAN_SAKSI_1',
-  'NAMA_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2', 'JABATAN_SAKSI_2'
+  'NAMA_SAKSI_1', 'NIK_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1', 'JABATAN_SAKSI_1',
+  'NAMA_SAKSI_2', 'NIK_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2', 'JABATAN_SAKSI_2'
 ];
 
 const readGeledahDraft = (caseId) => {
@@ -304,6 +327,260 @@ const writePenghentianRjDraft = (targetCase, valuesObj) => {
   targetCase.references = {
     ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
     penghentianRj: merged
+  };
+  return merged;
+};
+
+const TAHAP_6_DRAFT_STORAGE_PREFIX = 'emindik_tahap6_draft_';
+const readTahap6Draft = (caseId) => {
+  if (!caseId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${TAHAP_6_DRAFT_STORAGE_PREFIX}${caseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeTahap6Draft = (targetCase, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const existingRef =
+    targetCase.references?.tahap6 && typeof targetCase.references.tahap6 === 'object'
+      ? targetCase.references.tahap6
+      : {};
+  const merged = {
+    ...existingRef,
+    ...readTahap6Draft(targetCase.id)
+  };
+  TAHAP_6_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${TAHAP_6_DRAFT_STORAGE_PREFIX}${targetCase.id}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    tahap6: merged
+  };
+  return merged;
+};
+
+const DPO_DRAFT_STORAGE_PREFIX = 'emindik_dpo_draft_';
+const readDpoDraft = (caseId, targetSuspect = null) => {
+  if (!caseId) return {};
+  const subjKey = getPenangguhanSuspectStorageKey(targetSuspect);
+  try {
+    const raw = window.localStorage.getItem(`${DPO_DRAFT_STORAGE_PREFIX}${caseId}::${subjKey}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeDpoDraft = (targetCase, targetSuspect, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const subjKey = getPenangguhanSuspectStorageKey(targetSuspect);
+  const rootRef =
+    targetCase.references?.dpo && typeof targetCase.references.dpo === 'object'
+      ? targetCase.references.dpo
+      : {};
+  const existingScoped =
+    rootRef[subjKey] && typeof rootRef[subjKey] === 'object' ? rootRef[subjKey] : {};
+  const merged = {
+    ...existingScoped,
+    ...readDpoDraft(targetCase.id, targetSuspect)
+  };
+  TAHAP_7_DPO_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${DPO_DRAFT_STORAGE_PREFIX}${targetCase.id}::${subjKey}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    dpo: {
+      ...rootRef,
+      [subjKey]: merged
+    }
+  };
+  return merged;
+};
+
+const DPB_DRAFT_STORAGE_PREFIX = 'emindik_dpb_draft_';
+const readDpbDraft = (caseId) => {
+  if (!caseId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${DPB_DRAFT_STORAGE_PREFIX}${caseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeDpbDraft = (targetCase, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const existingRef =
+    targetCase.references?.dpb && typeof targetCase.references.dpb === 'object'
+      ? targetCase.references.dpb
+      : {};
+  const merged = {
+    ...existingRef,
+    ...readDpbDraft(targetCase.id)
+  };
+  TAHAP_7_DPB_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${DPB_DRAFT_STORAGE_PREFIX}${targetCase.id}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    dpb: merged
+  };
+  return merged;
+};
+
+const TAHAP_7_CASE_DRAFT_STORAGE_PREFIX = 'emindik_tahap7_case_draft_';
+const readTahap7CaseDraft = (caseId) => {
+  if (!caseId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${TAHAP_7_CASE_DRAFT_STORAGE_PREFIX}${caseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeTahap7CaseDraft = (targetCase, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const existingRef =
+    targetCase.references?.tahap7Case && typeof targetCase.references.tahap7Case === 'object'
+      ? targetCase.references.tahap7Case
+      : {};
+  const merged = {
+    ...existingRef,
+    ...readTahap7CaseDraft(targetCase.id)
+  };
+  TAHAP_7_CASE_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${TAHAP_7_CASE_DRAFT_STORAGE_PREFIX}${targetCase.id}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    tahap7Case: merged
+  };
+  return merged;
+};
+
+const TAHAP_8_TSK_DRAFT_STORAGE_PREFIX = 'emindik_tahap8_tsk_draft_';
+const readTahap8TskDraft = (caseId, suspectObj) => {
+  if (!caseId) return {};
+  const subjKey = getPenangguhanSuspectStorageKey(suspectObj);
+  try {
+    const raw = window.localStorage.getItem(`${TAHAP_8_TSK_DRAFT_STORAGE_PREFIX}${caseId}::${subjKey}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeTahap8TskDraft = (targetCase, targetSuspect, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const subjKey = getPenangguhanSuspectStorageKey(targetSuspect);
+  const rootRef =
+    targetCase.references?.tahap8Suspect && typeof targetCase.references.tahap8Suspect === 'object'
+      ? targetCase.references.tahap8Suspect
+      : {};
+  const existingScoped =
+    rootRef[subjKey] && typeof rootRef[subjKey] === 'object' ? rootRef[subjKey] : {};
+  const merged = {
+    ...existingScoped,
+    ...readTahap8TskDraft(targetCase.id, targetSuspect)
+  };
+  TAHAP_8_SUSPECT_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${TAHAP_8_TSK_DRAFT_STORAGE_PREFIX}${targetCase.id}::${subjKey}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    tahap8Suspect: {
+      ...rootRef,
+      [subjKey]: merged
+    }
+  };
+  return merged;
+};
+
+const TAHAP_8_CASE_DRAFT_STORAGE_PREFIX = 'emindik_tahap8_case_draft_';
+const readTahap8CaseDraft = (caseId) => {
+  if (!caseId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${TAHAP_8_CASE_DRAFT_STORAGE_PREFIX}${caseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeTahap8CaseDraft = (targetCase, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const existingRef =
+    targetCase.references?.tahap8Case && typeof targetCase.references.tahap8Case === 'object'
+      ? targetCase.references.tahap8Case
+      : {};
+  const merged = {
+    ...existingRef,
+    ...readTahap8CaseDraft(targetCase.id)
+  };
+  TAHAP_8_CASE_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${TAHAP_8_CASE_DRAFT_STORAGE_PREFIX}${targetCase.id}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    tahap8Case: merged
   };
   return merged;
 };
@@ -685,6 +962,7 @@ export default function MindikGeneratorView({
 
     // 1. Pelapor / Korban
     const rawPelapor = [
+      ...caseSuspects.filter(s => s && (s.status === 'pelapor' || s.status === 'korban')),
       ...(Array.isArray(currentCase.pelapor_list) ? currentCase.pelapor_list : []),
       ...(Array.isArray(refs.pelapor_list) ? refs.pelapor_list : []),
       ...(Array.isArray(currentCase.victims) ? currentCase.victims : []),
@@ -693,7 +971,16 @@ export default function MindikGeneratorView({
     if (currentCase.nama_pelapor || currentCase.pelapor_name || currentCase.pelapor) {
       rawPelapor.push({
         nama: currentCase.nama_pelapor || currentCase.pelapor_name || currentCase.pelapor,
-        alamat: currentCase.locus || ''
+        nik: currentCase.pelapor_nik || refs.pelapor_nik || '',
+        kewarganegaraan: currentCase.pelapor_kewarganegaraan || refs.pelapor_kewarganegaraan || 'Indonesia',
+        jenis_kelamin: currentCase.pelapor_jk || currentCase.pelapor_jenis_kelamin || refs.pelapor_jk || '',
+        ttl: currentCase.pelapor_ttl || refs.pelapor_ttl || '',
+        umur: currentCase.pelapor_umur || refs.pelapor_umur || '',
+        pekerjaan: currentCase.pelapor_pekerjaan || refs.pelapor_pekerjaan || '',
+        pendidikan: currentCase.pelapor_pendidikan || refs.pelapor_pendidikan || '',
+        agama: currentCase.pelapor_agama || refs.pelapor_agama || 'Islam',
+        status_kawin: currentCase.pelapor_status_kawin || currentCase.pelapor_status_pernikahan || refs.pelapor_status_kawin || '',
+        alamat: currentCase.pelapor_alamat || refs.pelapor_alamat || currentCase.locus || ''
       });
     }
 
@@ -875,6 +1162,7 @@ export default function MindikGeneratorView({
         next.ALAMAT_SAKSI = normSaksi.alamat || '';
         next.TTL_SAKSI = normSaksi.ttl || '';
         next.NIK_SAKSI = normSaksi.nik || '-';
+        Object.assign(next, buildPerson11Tags(normSaksi, 'SAKSI'));
         const spglSaksi1Match = resolveFirstSummonsDocForSubject(activeCaseDocs, 'SAKSI', normSaksi);
         if (spglSaksi1Match.found && spglSaksi1Match.docNo) {
           assignFirstSummonsReferenceTags(
@@ -948,6 +1236,10 @@ export default function MindikGeneratorView({
 
         const rawCodeSubj = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
         const titleSubj = currentTemplate?.title || currentTemplate?.name || '';
+        if (primary._category === 'PELAPOR' || primary._category === 'KORBAN') {
+          const normKorban = normalizeSubjectRecord(primary, 0, 'Korban') || primary;
+          Object.assign(next, buildPerson11Tags(normKorban, 'KORBAN'));
+        }
         if (isFamilyNotificationTemplate(rawCodeSubj || activeCanonicalCode, titleSubj)) {
           const curTujuanF = String(next.TUJUAN_SURAT || '').trim();
           if (!curTujuanF || /^(\.{2,}|\u2026+|-)$/.test(curTujuanF) || /^KELUARGA TERSANGKA/i.test(curTujuanF)) {
@@ -959,6 +1251,21 @@ export default function MindikGeneratorView({
           if ((!curAlamatF || /^(\.{2,}|\u2026+|-|Tempat)$/i.test(curAlamatF)) && normPrimary.alamat) {
             next.ALAMAT_TUJUAN = normPrimary.alamat;
             next.alamat_tujuan = normPrimary.alamat;
+          }
+        } else {
+          const t6SubjCfg = getTahap6Config(rawCodeSubj || activeCanonicalCode, titleSubj);
+          if (t6SubjCfg.needsTapTskNotice === 'TSK') {
+            const curTujuanTap = String(next.TUJUAN_SURAT || '').trim();
+            if (!curTujuanTap || /^(\.{2,}|\u2026+|-)$/.test(curTujuanTap) || /^…+\.\s*\(SELAKU TERSANGKA\)$/i.test(curTujuanTap) || /Selaku Tersangka$/i.test(curTujuanTap)) {
+              const tapTujuan = normPrimary.nama ? `${normPrimary.nama} Selaku Tersangka` : 'Selaku Tersangka';
+              next.TUJUAN_SURAT = tapTujuan;
+              next.tujuan_surat = tapTujuan;
+            }
+            const curAlamatTap = String(next.ALAMAT_TUJUAN || '').trim();
+            if ((!curAlamatTap || /^(\.{2,}|\u2026+|-|Tempat)$/i.test(curAlamatTap)) && normPrimary.alamat) {
+              next.ALAMAT_TUJUAN = normPrimary.alamat;
+              next.alamat_tujuan = normPrimary.alamat;
+            }
           }
         }
         const detCfgSubj = getDetentionStageConfig(rawCodeSubj || activeCanonicalCode, titleSubj);
@@ -1018,6 +1325,44 @@ export default function MindikGeneratorView({
               ? pemLocalDraft[pk]
               : (pemSubjTags[pk] ?? '');
             next[pk] = v;
+          });
+        }
+        const t7SubjCfg = getTahap7Config(rawCodeSubj || activeCanonicalCode, titleSubj);
+        if (t7SubjCfg.isDpoGroup) {
+          const dpoSubjTags = resolveTahap7TagValues({
+            cleanInput: {},
+            archivedDocs: activeCaseDocs,
+            activeCase: currentCase,
+            targetSuspect: normPrimary,
+            tahap7Cfg: t7SubjCfg,
+            activeRawDate: next.TANGGAL_SURAT,
+            forFormUi: true
+          });
+          const dpoLocalDraft = readDpoDraft(currentCase?.id, normPrimary);
+          TAHAP_7_DPO_PERSIST_KEYS.forEach((dk) => {
+            const dv = dpoLocalDraft[dk] !== undefined && String(dpoLocalDraft[dk]).trim() !== ''
+              ? dpoLocalDraft[dk]
+              : (dpoSubjTags[dk] ?? '');
+            next[dk] = dv;
+          });
+        }
+        const t8SubjCfg = getTahap8Config(rawCodeSubj || activeCanonicalCode, titleSubj);
+        if (t8SubjCfg.perSuspect) {
+          const t8SubjTags = resolveTahap8TagValues({
+            cleanInput: {},
+            archivedDocs: activeCaseDocs,
+            activeCase: currentCase,
+            targetSuspect: normPrimary,
+            tahap8Cfg: t8SubjCfg,
+            activeRawDate: next.TANGGAL_SURAT,
+            forFormUi: true
+          });
+          const t8LocalDraft = readTahap8TskDraft(currentCase?.id, normPrimary);
+          TAHAP_8_SUSPECT_PERSIST_KEYS.forEach((tk) => {
+            const tv = t8LocalDraft[tk] !== undefined && String(t8LocalDraft[tk]).trim() !== ''
+              ? t8LocalDraft[tk]
+              : (t8SubjTags[tk] ?? '');
+            next[tk] = tv;
           });
         }
       }
@@ -1902,6 +2247,248 @@ export default function MindikGeneratorView({
           }
         }
 
+        const tahap6TplCfg = getTahap6Config(
+          rawUpperCode || canonicalCode,
+          currentTemplate.title || currentTemplate.name || ''
+        );
+        if (tahap6TplCfg.isTahap6Doc) {
+          const savedT6State = {
+            ...(currentCase?.references?.tahap6 && typeof currentCase.references.tahap6 === 'object'
+              ? currentCase.references.tahap6
+              : {}),
+            ...readTahap6Draft(currentCase?.id)
+          };
+          const targetTskInit6 =
+            (Array.isArray(nextValues.__SELECTED_SUBJECTS__) && nextValues.__SELECTED_SUBJECTS__[0]) ||
+            activeSuspect ||
+            caseSuspects[0] ||
+            null;
+          const resolvedT6Init = resolveTahap6TagValues({
+            cleanInput: { ...savedT6State, ...nextValues },
+            archivedDocs: activeCaseDocs,
+            activeCase: currentCase,
+            targetSuspect: targetTskInit6,
+            allSubjects: {
+              korban: allCaseSubjects.pelapor,
+              pelapor: allCaseSubjects.pelapor,
+              saksi: allCaseSubjects.saksi
+            },
+            tahap6Cfg: tahap6TplCfg,
+            activeRawDate: finalIsoDate,
+            forFormUi: true
+          });
+          TAHAP_6_PERSIST_KEYS.forEach((tk) => {
+            const curVal = String(nextValues[tk] || '').trim();
+            const isDotPh = /^(\.{2,}|\u2026+|-)$/.test(curVal);
+            const cand = resolvedT6Init[tk] ?? savedT6State[tk];
+            if ((!curVal || isDotPh) && cand !== undefined && String(cand).trim() !== '') {
+              nextValues[tk] = String(cand);
+            }
+          });
+          if (tahap6TplCfg.needsWaktuBA && tahap6TplCfg.baSuffix) {
+            const suf = tahap6TplCfg.baSuffix;
+            const dField = `TANGGAL_${suf}_DATE`;
+            const tField = `JAM_${suf}_TIME`;
+            if (isNewTplState || !toIsoDateString(nextValues[dField])) {
+              nextValues[dField] = toIsoDateString(savedT6State[dField]) || finalIsoDate;
+            }
+            if (isNewTplState || !String(nextValues[tField] || '').trim()) {
+              nextValues[tField] = String(savedT6State[tField] || '').trim() || '10:00';
+            }
+            Object.assign(nextValues, buildWaktuBATags(nextValues[dField], nextValues[tField], suf, finalIsoDate));
+          }
+          if (tahap6TplCfg.needsVisum) {
+            ['LAPOR_VER', 'TEMU_VER'].forEach((evSuf) => {
+              const evDateKey = `TANGGAL_${evSuf}_DATE`;
+              const evTimeKey = `JAM_${evSuf}_TIME`;
+              if (isNewTplState || !toIsoDateString(nextValues[evDateKey])) {
+                nextValues[evDateKey] = toIsoDateString(savedT6State[evDateKey] || nextValues[`TANGGAL_${evSuf}`]) || '';
+              }
+              if (isNewTplState || !String(nextValues[evTimeKey] || '').trim()) {
+                nextValues[evTimeKey] = String(savedT6State[evTimeKey] || nextValues[`JAM_${evSuf}`] || '').trim() || '';
+              }
+            });
+            const curTujRs = String(nextValues.TUJUAN_SURAT || '').trim();
+            if (!curTujRs || /^(\.{2,}|\u2026+|-)$/.test(curTujRs)) {
+              const rsInit = String(nextValues.NAMA_RUMAH_SAKIT || savedT6State.NAMA_RUMAH_SAKIT || '').trim();
+              const defRs = rsInit ? `DIREKTUR/KEPALA ${rsInit.toUpperCase()}` : 'DIREKTUR/KEPALA RUMAH SAKIT ...';
+              nextValues.TUJUAN_SURAT = defRs;
+              nextValues.tujuan_surat = defRs;
+            }
+          }
+          if (tahap6TplCfg.needsTahap2BA) {
+            const curTmpT2 = String(nextValues.TEMPAT_SURAT || '').trim();
+            if (!curTmpT2 || curTmpT2 === 'Tirawuta') {
+              nextValues.TEMPAT_SURAT = 'Kolaka';
+              nextValues.tempat_surat = 'Kolaka';
+            }
+            if (!String(nextValues.TEMPAT_TAHAP_2 || '').trim()) {
+              nextValues.TEMPAT_TAHAP_2 = 'Kolaka';
+            }
+          }
+          if (tahap6TplCfg.isKejaksaanSurat) {
+            const curTujK = String(nextValues.TUJUAN_SURAT || '').trim();
+            if (!curTujK || /^(\.{2,}|\u2026+|-)$/.test(curTujK)) {
+              nextValues.TUJUAN_SURAT = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+              nextValues.tujuan_surat = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+            }
+            const curAlK = String(nextValues.ALAMAT_TUJUAN || '').trim();
+            if (!curAlK || /^(\.{2,}|\u2026+|-|tempat)$/i.test(curAlK)) {
+              nextValues.ALAMAT_TUJUAN = 'Kolaka';
+              nextValues.alamat_tujuan = 'Kolaka';
+            }
+          }
+        }
+
+        const tahap7TplCfg = getTahap7Config(
+          rawUpperCode || canonicalCode,
+          currentTemplate.title || currentTemplate.name || ''
+        );
+        if (tahap7TplCfg.isTahap7Doc) {
+          const targetTskInit7 =
+            (Array.isArray(nextValues.__SELECTED_SUBJECTS__) && nextValues.__SELECTED_SUBJECTS__[0]) ||
+            activeSuspect ||
+            caseSuspects[0] ||
+            null;
+          const savedT7State = {
+            ...(currentCase?.references?.tahap7Case && typeof currentCase.references.tahap7Case === 'object'
+              ? currentCase.references.tahap7Case
+              : {}),
+            ...(currentCase?.references?.dpb && typeof currentCase.references.dpb === 'object'
+              ? currentCase.references.dpb
+              : {}),
+            ...readTahap7CaseDraft(currentCase?.id),
+            ...readDpbDraft(currentCase?.id),
+            ...(tahap7TplCfg.isDpoGroup ? readDpoDraft(currentCase?.id, targetTskInit7) : {})
+          };
+          const resolvedT7Init = resolveTahap7TagValues({
+            cleanInput: { ...savedT7State, ...nextValues },
+            archivedDocs: activeCaseDocs,
+            activeCase: currentCase,
+            targetSuspect: targetTskInit7,
+            tahap7Cfg: tahap7TplCfg,
+            effectiveNomorSurat: nextValues.NOMOR_SURAT || '',
+            effectiveTanggalSurat: finalIsoDate,
+            activeRawDate: finalIsoDate,
+            forFormUi: true
+          });
+          TAHAP_7_PERSIST_KEYS.forEach((tk) => {
+            const curVal = String(nextValues[tk] || '').trim();
+            const isDotPh = /^(\.{2,}|\u2026+|-)$/.test(curVal);
+            const cand = resolvedT7Init[tk] ?? savedT7State[tk];
+            if ((!curVal || isDotPh) && cand !== undefined && String(cand).trim() !== '') {
+              nextValues[tk] = String(cand);
+            }
+          });
+          if (tahap7TplCfg.needsKlarifikasi) {
+            if (isNewTplState || !toIsoDateString(nextValues.TANGGAL_KLARIFIKASI_DATE)) {
+              nextValues.TANGGAL_KLARIFIKASI_DATE = toIsoDateString(savedT7State.TANGGAL_KLARIFIKASI_DATE || nextValues.TANGGAL_KLARIFIKASI) || finalIsoDate;
+            }
+            if (isNewTplState || !String(nextValues.JAM_KLARIFIKASI_TIME || '').trim()) {
+              nextValues.JAM_KLARIFIKASI_TIME = String(savedT7State.JAM_KLARIFIKASI_TIME || nextValues.JAM_KLARIFIKASI || '').trim() || '09:00';
+            }
+            const parsedKInit = parseDateParts(nextValues.TANGGAL_KLARIFIKASI_DATE);
+            nextValues.HARI_KLARIFIKASI = parsedKInit.hari || nextValues.HARI_KLARIFIKASI || '';
+            nextValues.TANGGAL_KLARIFIKASI = nextValues.TANGGAL_KLARIFIKASI_DATE;
+            nextValues.JAM_KLARIFIKASI = formatJamPolri(nextValues.JAM_KLARIFIKASI_TIME) || '09.00';
+          }
+          if (tahap7TplCfg.needsWaktuBA && tahap7TplCfg.baSuffix) {
+            const suf7 = tahap7TplCfg.baSuffix;
+            const dField7 = `TANGGAL_${suf7}_DATE`;
+            const tField7 = `JAM_${suf7}_TIME`;
+            if (isNewTplState || !toIsoDateString(nextValues[dField7])) {
+              nextValues[dField7] = toIsoDateString(savedT7State[dField7]) || finalIsoDate;
+            }
+            if (isNewTplState || !String(nextValues[tField7] || '').trim()) {
+              nextValues[tField7] = String(savedT7State[tField7] || '').trim() || '10:00';
+            }
+            Object.assign(nextValues, buildWaktuBATags(nextValues[dField7], nextValues[tField7], suf7, finalIsoDate));
+          }
+          if (tahap7TplCfg.isPelaporSurat) {
+            const curTujPel = String(nextValues.TUJUAN_SURAT || '').trim();
+            const pelName7 = String(currentCase?.nama_pelapor || currentCase?.pelapor_name || nextValues.NAMA_PELAPOR || '').trim();
+            const pelAddr7 = String(currentCase?.pelapor_alamat || currentCase?.references?.pelapor_alamat || nextValues.ALAMAT_PELAPOR || '').trim();
+            if (!curTujPel || /^(\.{2,}|\u2026+|-)$/.test(curTujPel) || /\{NAMA_PELAPOR\}/i.test(curTujPel)) {
+              const defTujPel = pelName7 ? `${pelName7} (Pelapor)` : 'Pelapor';
+              nextValues.TUJUAN_SURAT = defTujPel;
+              nextValues.tujuan_surat = defTujPel;
+            }
+            const curAlPel = String(nextValues.ALAMAT_TUJUAN || '').trim();
+            if ((!curAlPel || /^(\.{2,}|\u2026+|-|tempat)$/i.test(curAlPel)) && pelAddr7) {
+              nextValues.ALAMAT_TUJUAN = pelAddr7;
+              nextValues.alamat_tujuan = pelAddr7;
+            }
+          } else if (tahap7TplCfg.isSatkerLainSurat) {
+            const curTujSat = String(nextValues.TUJUAN_SURAT || '').trim();
+            if (!curTujSat || /^(\.{2,}|\u2026+|-)$/.test(curTujSat)) {
+              nextValues.TUJUAN_SURAT = 'PARA KAPOLDA / KAPOLRES JAJARAN';
+              nextValues.tujuan_surat = 'PARA KAPOLDA / KAPOLRES JAJARAN';
+            }
+            const curAlSat = String(nextValues.ALAMAT_TUJUAN || '').trim();
+            if ((!curAlSat || /^(\.{2,}|\u2026+|-)$/.test(curAlSat)) && curAlSat !== undefined) {
+              nextValues.ALAMAT_TUJUAN = 'Tempat';
+              nextValues.alamat_tujuan = 'Tempat';
+            }
+          }
+        }
+
+        const tahap8TplCfg = getTahap8Config(
+          rawUpperCode || canonicalCode,
+          currentTemplate.title || currentTemplate.name || ''
+        );
+        if (tahap8TplCfg.isTahap8Doc) {
+          const targetTskInit8 =
+            (Array.isArray(nextValues.__SELECTED_SUBJECTS__) && nextValues.__SELECTED_SUBJECTS__[0]) ||
+            activeSuspect ||
+            caseSuspects[0] ||
+            null;
+          const savedT8State = tahap8TplCfg.perSuspect
+            ? {
+              ...(currentCase?.references?.tahap8Suspect?.[getPenangguhanSuspectStorageKey(targetTskInit8)] || {}),
+              ...readTahap8TskDraft(currentCase?.id, targetTskInit8)
+            }
+            : {
+              ...(currentCase?.references?.tahap8Case && typeof currentCase.references.tahap8Case === 'object'
+                ? currentCase.references.tahap8Case
+                : {}),
+              ...readTahap8CaseDraft(currentCase?.id)
+            };
+          const resolvedT8Init = resolveTahap8TagValues({
+            cleanInput: { ...savedT8State, ...nextValues },
+            archivedDocs: activeCaseDocs,
+            activeCase: currentCase,
+            targetSuspect: targetTskInit8,
+            tahap8Cfg: tahap8TplCfg,
+            activeRawDate: finalIsoDate,
+            forFormUi: true
+          });
+          TAHAP_8_PERSIST_KEYS.forEach((tk) => {
+            const curVal = String(nextValues[tk] || '').trim();
+            const isDotPh = /^(\.{2,}|\u2026+|-)$/.test(curVal);
+            const cand = resolvedT8Init[tk] ?? savedT8State[tk];
+            if ((!curVal || isDotPh) && cand !== undefined && String(cand).trim() !== '') {
+              nextValues[tk] = String(cand);
+            }
+          });
+          if (tahap8TplCfg.defaultStatusPihak) {
+            nextValues.STATUS_PIHAK_HAK = String(
+              (isNewTplState ? tahap8TplCfg.defaultStatusPihak : nextValues.STATUS_PIHAK_HAK) ||
+              tahap8TplCfg.defaultStatusPihak
+            );
+          }
+          if (tahap8TplCfg.needsWaktuBA) {
+            const dField8 = 'TANGGAL_BA_HAK_DATE';
+            const tField8 = 'JAM_BA_HAK_TIME';
+            if (isNewTplState || !toIsoDateString(nextValues[dField8])) {
+              nextValues[dField8] = toIsoDateString(savedT8State[dField8]) || finalIsoDate;
+            }
+            if (isNewTplState || !String(nextValues[tField8] || '').trim()) {
+              nextValues[tField8] = String(savedT8State[tField8] || '').trim() || '10:00';
+            }
+            Object.assign(nextValues, buildWaktuBATags(nextValues[dField8], nextValues[tField8], 'BA_HAK', finalIsoDate));
+          }
+        }
+
         const detStageTpl = getDetentionStageConfig(
           rawUpperCode || canonicalCode,
           currentTemplate.title || currentTemplate.name || ''
@@ -2527,6 +3114,31 @@ export default function MindikGeneratorView({
             Object.assign(next, buildWaktuBATags(syncedDate, next[tKey] || '10:00', suf, syncedDate));
           }
         }
+        const t6CfgNow = getTahap6Config(
+          rawCodeNow || activeCanonicalCode,
+          currentTemplate?.title || currentTemplate?.name || ''
+        );
+        if (t6CfgNow.isTahap6Doc && t6CfgNow.needsWaktuBA && t6CfgNow.baSuffix && syncedDate) {
+          const suf = t6CfgNow.baSuffix;
+          const dKey = `TANGGAL_${suf}_DATE`;
+          const tKey = `JAM_${suf}_TIME`;
+          if (!next[dKey] || next[dKey] === prevDate) {
+            next[dKey] = syncedDate;
+            Object.assign(next, buildWaktuBATags(syncedDate, next[tKey] || '10:00', suf, syncedDate));
+          }
+        }
+        const t8CfgNow = getTahap8Config(
+          rawCodeNow || activeCanonicalCode,
+          currentTemplate?.title || currentTemplate?.name || ''
+        );
+        if (t8CfgNow.isTahap8Doc && t8CfgNow.needsWaktuBA && syncedDate) {
+          const dKey8 = 'TANGGAL_BA_HAK_DATE';
+          const tKey8 = 'JAM_BA_HAK_TIME';
+          if (!next[dKey8] || next[dKey8] === prevDate) {
+            next[dKey8] = syncedDate;
+            Object.assign(next, buildWaktuBATags(syncedDate, next[tKey8] || '10:00', 'BA_HAK', syncedDate));
+          }
+        }
 
         if (next.NOMOR_SURAT && syncedDate && !isValidOfficialDocNumber(next.NOMOR_SURAT)) {
           next.NOMOR_SURAT = buildDynamicDocNumberPattern(next.NOMOR_SURAT, syncedDate, currentCase, activeCaseDocs);
@@ -2616,7 +3228,7 @@ export default function MindikGeneratorView({
         if (calcAlihDays) next.LAMA_HARI_ALIH_HAN = calcAlihDays;
       }
 
-      for (const penBaSuffix of ['TANGGUH_HAN', 'CABUT_TANGGUH', 'ALIH_HAN', 'BANTAR_HAN', 'CABUT_BANTAR', 'HAN_LANJUTAN', 'KABUR']) {
+      for (const penBaSuffix of ['TANGGUH_HAN', 'CABUT_TANGGUH', 'ALIH_HAN', 'BANTAR_HAN', 'CABUT_BANTAR', 'HAN_LANJUTAN', 'KABUR', ...TAHAP_6_WAKTU_SUFFIXES]) {
         if (key === `TANGGAL_${penBaSuffix}_DATE`) {
           const syncedBaIso = toIsoDateString(value) || value || '';
           next[key] = syncedBaIso;
@@ -2627,6 +3239,37 @@ export default function MindikGeneratorView({
           const rawPenTime = String(value || '10:00').trim();
           next[key] = rawPenTime;
           next[`JAM_${penBaSuffix}`] = formatJamPolri(rawPenTime) || '10.00';
+        }
+      }
+
+      for (const verEv of ['LAPOR_VER', 'TEMU_VER']) {
+        if (key === `TANGGAL_${verEv}_DATE`) {
+          const syncedVerIso = toIsoDateString(value) || value || '';
+          next[key] = syncedVerIso;
+          const parsedVer = syncedVerIso ? parseDateParts(syncedVerIso) : { hari: '', tanggalLengkap: '' };
+          next[`HARI_${verEv}`] = parsedVer.hari || '';
+          next[`TANGGAL_${verEv}`] = syncedVerIso ? (formatTanggalIndonesia(syncedVerIso) || parsedVer.tanggalLengkap) : '';
+        }
+        if (key === `JAM_${verEv}_TIME`) {
+          const rawVerTime = String(value || '').trim();
+          next[key] = rawVerTime;
+          next[`JAM_${verEv}`] = rawVerTime ? (formatJamPolri(rawVerTime) || rawVerTime) : '';
+        }
+      }
+
+      if (key === 'NAMA_RUMAH_SAKIT') {
+        const curT6 = getTahap6Config(
+          (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+          currentTemplate?.title || currentTemplate?.name || ''
+        );
+        if (curT6.needsVisum) {
+          const curTuj = String(next.TUJUAN_SURAT || '').trim();
+          if (!curTuj || /^DIREKTUR\/KEPALA RUMAH SAKIT/i.test(curTuj) || /^(\.{2,}|\u2026+|-)$/.test(curTuj)) {
+            const rsTxt = String(value || '').trim();
+            const autoTuj = rsTxt ? `DIREKTUR/KEPALA ${rsTxt.toUpperCase()}` : 'DIREKTUR/KEPALA RUMAH SAKIT ...';
+            next.TUJUAN_SURAT = autoTuj;
+            next.tujuan_surat = autoTuj;
+          }
         }
       }
 
@@ -2760,11 +3403,104 @@ export default function MindikGeneratorView({
       if (penghentianDraftCfg.isPenghentianRjDoc && currentCase?.id && PENGHENTIAN_RJ_PERSIST_KEYS.includes(key)) {
         writePenghentianRjDraft(currentCase, next);
       }
+      const tahap6DraftCfg = getTahap6Config(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (tahap6DraftCfg.isTahap6Doc && currentCase?.id && (TAHAP_6_PERSIST_KEYS.includes(key) || key === 'TANGGAL_SURAT')) {
+        writeTahap6Draft(currentCase, next);
+      }
+      const tahap7DraftCfg = getTahap7Config(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (tahap7DraftCfg.isTahap7Doc) {
+        if (key === 'TANGGAL_KLARIFIKASI_DATE' || key === 'JAM_KLARIFIKASI_TIME') {
+          const effDateK = toIsoDateString(next.TANGGAL_KLARIFIKASI_DATE) || '';
+          const effTimeK = next.JAM_KLARIFIKASI_TIME || '09:00';
+          const pK = parseDateParts(effDateK);
+          next.HARI_KLARIFIKASI = pK.hari || '';
+          next.TANGGAL_KLARIFIKASI = effDateK ? formatTanggalIndonesia(effDateK) : '';
+          next.JAM_KLARIFIKASI = formatJamPolri(effTimeK) || '09.00';
+        }
+        if (currentCase?.id && (TAHAP_7_PERSIST_KEYS.includes(key) || key === 'TANGGAL_SURAT')) {
+          if (tahap7DraftCfg.isDpoGroup) {
+            const targetSubjDpoDraft = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+            writeDpoDraft(currentCase, targetSubjDpoDraft, next);
+          } else if (tahap7DraftCfg.isDpbGroup) {
+            writeDpbDraft(currentCase, next);
+          } else {
+            writeTahap7CaseDraft(currentCase, next);
+          }
+        }
+      }
+      const tahap8DraftCfg = getTahap8Config(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (tahap8DraftCfg.isTahap8Doc) {
+        if (key === 'TANGGAL_BA_HAK_DATE' || key === 'JAM_BA_HAK_TIME') {
+          Object.assign(
+            next,
+            buildWaktuBATags(next.TANGGAL_BA_HAK_DATE, next.JAM_BA_HAK_TIME || '10:00', 'BA_HAK', next.TANGGAL_SURAT)
+          );
+        }
+        if (currentCase?.id && (TAHAP_8_PERSIST_KEYS.includes(key) || key === 'TANGGAL_SURAT')) {
+          if (tahap8DraftCfg.perSuspect) {
+            const targetSubjT8Draft = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+            writeTahap8TskDraft(currentCase, targetSubjT8Draft, next);
+          } else {
+            writeTahap8CaseDraft(currentCase, next);
+          }
+        }
+      }
       return next;
     });
     if (key === 'NOMOR_SURAT' && !opts?.skipNoUrutSync) {
       setNoUrutInput(extractNoUrutFromDocNo(value));
     }
+    setIsSaved(false);
+  };
+
+  const handleBatchInputChange = (updatesObj) => {
+    if (!updatesObj || typeof updatesObj !== 'object') return;
+    setFormValues((prev) => {
+      const next = { ...prev, ...updatesObj };
+      const t6BatchCfg = getTahap6Config(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (t6BatchCfg.isTahap6Doc && currentCase?.id) {
+        writeTahap6Draft(currentCase, next);
+      }
+      const t7BatchCfg = getTahap7Config(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (t7BatchCfg.isTahap7Doc && currentCase?.id) {
+        if (t7BatchCfg.isDpoGroup) {
+          const targetSubjDpoBatch = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+          writeDpoDraft(currentCase, targetSubjDpoBatch, next);
+        } else if (t7BatchCfg.isDpbGroup) {
+          writeDpbDraft(currentCase, next);
+        } else {
+          writeTahap7CaseDraft(currentCase, next);
+        }
+      }
+      const t8BatchCfg = getTahap8Config(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (t8BatchCfg.isTahap8Doc && currentCase?.id) {
+        if (t8BatchCfg.perSuspect) {
+          const targetSubjT8Batch = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+          writeTahap8TskDraft(currentCase, targetSubjT8Batch, next);
+        } else {
+          writeTahap8CaseDraft(currentCase, next);
+        }
+      }
+      return next;
+    });
     setIsSaved(false);
   };
 
@@ -3250,6 +3986,132 @@ export default function MindikGeneratorView({
         updatedRefs.penghentianRj = writePenghentianRjDraft(currentCase, pengSavePayload);
       }
 
+      const t6SaveCfg = getTahap6Config(tplCode || canonicalCode, tplTitle);
+      if (t6SaveCfg.isTahap6Doc) {
+        const existingT6Root =
+          existingRefs.tahap6 && typeof existingRefs.tahap6 === 'object'
+            ? existingRefs.tahap6
+            : {};
+        const t6SavePayload = {
+          ...existingT6Root,
+          ...formValues
+        };
+        if (t6SaveCfg.subtype === '05_BAWA_SAKSI') {
+          t6SavePayload.NO_SPRIN_BAWA_SAKSI = docNo;
+          t6SavePayload.TGL_SPRIN_BAWA_SAKSI = docDate;
+        }
+        updatedRefs.tahap6 = writeTahap6Draft(currentCase, t6SavePayload);
+      }
+
+      const t7SaveCfg = getTahap7Config(tplCode || canonicalCode, tplTitle);
+      if (t7SaveCfg.isTahap7Doc) {
+        if (t7SaveCfg.isDpoGroup) {
+          const existingDpoRoot =
+            existingRefs.dpo && typeof existingRefs.dpo === 'object'
+              ? existingRefs.dpo
+              : {};
+          const dpoSubjKeySave = getPenangguhanSuspectStorageKey(primaryTargetObj);
+          const existingDpoScoped =
+            existingDpoRoot[dpoSubjKeySave] && typeof existingDpoRoot[dpoSubjKeySave] === 'object'
+              ? existingDpoRoot[dpoSubjKeySave]
+              : {};
+          const dpoSavePayload = {
+            ...existingDpoScoped,
+            ...formValues
+          };
+          if (t7SaveCfg.subtype === '04_DPO') {
+            dpoSavePayload.NO_DPO = docNo;
+            dpoSavePayload.TGL_DPO = docDate;
+          } else if (t7SaveCfg.subtype === '05_BANTUAN_DPO') {
+            dpoSavePayload.NO_SURAT_BANTUAN_DPO = docNo;
+            dpoSavePayload.TGL_SURAT_BANTUAN_DPO = docDate;
+          } else if (t7SaveCfg.subtype === '08_CABUT_DPO') {
+            dpoSavePayload.NO_CABUT_DPO = docNo;
+            dpoSavePayload.TGL_CABUT_DPO = docDate;
+          }
+          const mergedDpoScoped = writeDpoDraft(currentCase, primaryTargetObj, dpoSavePayload);
+          updatedRefs.dpo = {
+            ...existingDpoRoot,
+            [dpoSubjKeySave]: mergedDpoScoped
+          };
+          if (primaryTargetObj && typeof primaryTargetObj === 'object') {
+            primaryTargetObj.dpo_data = { ...(primaryTargetObj.dpo_data || {}), ...mergedDpoScoped };
+          }
+        } else if (t7SaveCfg.isDpbGroup) {
+          const existingDpbRoot =
+            existingRefs.dpb && typeof existingRefs.dpb === 'object'
+              ? existingRefs.dpb
+              : {};
+          const dpbSavePayload = {
+            ...existingDpbRoot,
+            ...formValues
+          };
+          if (t7SaveCfg.subtype === '10_DPB') {
+            dpbSavePayload.NO_DPB = docNo;
+            dpbSavePayload.TGL_DPB = docDate;
+          } else if (t7SaveCfg.subtype === '11_BANTUAN_DPB') {
+            dpbSavePayload.NO_SURAT_BANTUAN_DPB = docNo;
+            dpbSavePayload.TGL_SURAT_BANTUAN_DPB = docDate;
+          } else if (t7SaveCfg.subtype === '14_CABUT_DPB') {
+            dpbSavePayload.NO_CABUT_DPB = docNo;
+            dpbSavePayload.TGL_CABUT_DPB = docDate;
+          }
+          updatedRefs.dpb = writeDpbDraft(currentCase, dpbSavePayload);
+        } else {
+          const existingT7CaseRoot =
+            existingRefs.tahap7Case && typeof existingRefs.tahap7Case === 'object'
+              ? existingRefs.tahap7Case
+              : {};
+          updatedRefs.tahap7Case = writeTahap7CaseDraft(currentCase, {
+            ...existingT7CaseRoot,
+            ...formValues
+          });
+        }
+      }
+
+      const t8SaveCfg = getTahap8Config(tplCode || canonicalCode, tplTitle);
+      if (t8SaveCfg.isTahap8Doc) {
+        if (t8SaveCfg.perSuspect) {
+          const existingT8Root =
+            existingRefs.tahap8Suspect && typeof existingRefs.tahap8Suspect === 'object'
+              ? existingRefs.tahap8Suspect
+              : {};
+          const t8SubjKeySave = getPenangguhanSuspectStorageKey(primaryTargetObj);
+          const existingT8Scoped =
+            existingT8Root[t8SubjKeySave] && typeof existingT8Root[t8SubjKeySave] === 'object'
+              ? existingT8Root[t8SubjKeySave]
+              : {};
+          const mergedT8Scoped = writeTahap8TskDraft(currentCase, primaryTargetObj, {
+            ...existingT8Scoped,
+            ...formValues
+          });
+          updatedRefs.tahap8Suspect = {
+            ...existingT8Root,
+            [t8SubjKeySave]: mergedT8Scoped
+          };
+          if (t8SaveCfg.needsPemulihanHak && (formValues.NO_PUTUSAN_PRAPID || formValues.TGL_PUTUSAN_PRAPID)) {
+            const existingPrRoot =
+              existingRefs.penghentianRj && typeof existingRefs.penghentianRj === 'object'
+                ? existingRefs.penghentianRj
+                : {};
+            updatedRefs.penghentianRj = writePenghentianRjDraft(currentCase, {
+              ...existingPrRoot,
+              ...(formValues.NO_PUTUSAN_PRAPID ? { NO_PUTUSAN_PRAPID: formValues.NO_PUTUSAN_PRAPID } : {}),
+              ...(formValues.TGL_PUTUSAN_PRAPID ? { TGL_PUTUSAN_PRAPID: formValues.TGL_PUTUSAN_PRAPID } : {})
+            });
+          }
+        } else {
+          const existingT8CaseRoot =
+            existingRefs.tahap8Case && typeof existingRefs.tahap8Case === 'object'
+              ? existingRefs.tahap8Case
+              : {};
+          updatedRefs.tahap8Case = writeTahap8CaseDraft(currentCase, {
+            ...existingT8CaseRoot,
+            ...formValues
+          });
+        }
+      }
+
       // Kirim HANYA kolom asli sesuai DDL tabel public.cases
       const caseUpdatePayload = {
         references: updatedRefs,
@@ -3721,1781 +4583,1338 @@ export default function MindikGeneratorView({
                 gap: '14px'
               }}
             >
-          <div style={{
-            background: '#11161F',
-            borderRadius: '12px',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
-            padding: '18px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '16px'
-          }}>
-            {/* Header Form Dokumen Terpilih */}
-            <div style={{
-              borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
-              paddingBottom: '12px',
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '10px'
-            }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.06em' }}>
-                    FORMULIR PENERBITAN NASKAH DINAS
-                  </span>
-                  {activeCanonicalCode && (
-                    <span className="mono" style={{
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      padding: '1px 7px',
-                      borderRadius: '5px',
-                      background: '#161D2A',
-                      color: '#CBD5E1',
-                      border: '1px solid rgba(148, 163, 184, 0.2)'
-                    }}>
-                      {activeCanonicalCode}
-                    </span>
-                  )}
-                  {(isCollectiveMultiSuspectTemplateActive || detectedSuspectCount > 1) && (
-                    <span style={{
-                      fontSize: '10.5px',
-                      fontWeight: 800,
-                      padding: '1.5px 9px',
-                      borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.14)',
-                      border: '1px solid rgba(16, 185, 129, 0.42)',
-                      color: '#6EE7B7',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px'
-                    }}>
-                      <Users size={11} color="#10B981" />
-                      <span>
-                        Mode Otomatis: {detectedSuspectCount} Tersangka Terdeteksi
-                        {currentTemplate?._routedVariantCode ? ` (${currentTemplate._routedVariantCode})` : ''}
-                      </span>
-                    </span>
-                  )}
-                </div>
-                <h3 className="heading-font" style={{ fontSize: '17px', fontWeight: 800, color: '#FFFFFF', margin: '4px 0 0' }}>
-                  {currentTemplate?.title || currentTemplate?.name || selectedTemplateCode || 'Pilih Format Dokumen'}
-                </h3>
-              </div>
-
-              <span style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '4px 11px',
-                borderRadius: '999px',
-                background: activeChainStatus.allowed ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 42, 42, 0.16)',
-                border: activeChainStatus.allowed ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(255, 42, 42, 0.5)',
-                color: activeChainStatus.allowed ? '#10B981' : '#FF3B3B',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px'
+              <div style={{
+                background: '#11161F',
+                borderRadius: '12px',
+                border: '1px solid rgba(148, 163, 184, 0.16)',
+                padding: '18px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px'
               }}>
-                {activeChainStatus.allowed ? <CheckCircle2 size={13} /> : <Lock size={13} />}
-                <span>{activeChainStatus.allowed ? 'Rantai Formil Terpenuhi' : 'Terkunci (Syarat Belum Lengkap)'}</span>
-              </span>
-            </div>
-
-            {/* Banner Prasyarat Terkunci / Info Rantai Formil KUHAP / Peringatan Syarat >= 9 Tahun PN 1 & PN 2 */}
-            {(() => {
-              const rawCodeBanner = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
-              const titleBanner = currentTemplate?.title || currentTemplate?.name || '';
-              const detStageBanner = getDetentionStageConfig(rawCodeBanner || activeCanonicalCode, titleBanner);
-              const isSpHanBanner = detStageBanner.stage === 'SP_HAN';
-              const isPnBanner =
-                detStageBanner.isPnStage ||
-                /\b(PN_?1|PN_?2|KPN_?1|KPN_?2)\b/i.test(`${rawCodeBanner} ${activeCanonicalCode} ${titleBanner}`);
-
-              const targetSubjBanner = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
-              const targetIdBanner = targetSubjBanner?.id ? String(targetSubjBanner.id).trim() : '';
-              const targetNameBanner = String(targetSubjBanner?.nama || targetSubjBanner?.nama_lengkap || '').trim().toLowerCase();
-
-              const findMatchingSuspectArchiveDoc = (codesList = []) => {
-                const codeSet = new Set(codesList.map(c => toCanonicalMindikCode(c)));
-                const matching = (Array.isArray(activeCaseDocs) ? activeCaseDocs : [])
-                  .filter((d) => {
-                    if (!d) return false;
-                    const c = toCanonicalMindikCode(d.template_code || d.code, d.doc_title || d.title);
-                    const raw = String(d.template_code || d.code || '').toUpperCase().trim();
-                    return codeSet.has(c) || codesList.includes(raw);
-                  })
-                  .filter((d) => isValidOfficialDocNumber(d.doc_number))
-                  .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
-
-                if (matching.length === 0) return null;
-                for (let i = matching.length - 1; i >= 0; i--) {
-                  const mv = matching[i].meta_values || {};
-                  const mId = mv.target_suspect_id ? String(mv.target_suspect_id).trim() : '';
-                  const mIds = Array.isArray(mv.target_suspect_ids) ? mv.target_suspect_ids.map(String) : [];
-                  const mName = String(mv.target_suspect_name || mv.TERSANGKA_NAMA || mv.NAMA_TERSANGKA || '').trim().toLowerCase();
-                  if (targetIdBanner && (mId === targetIdBanner || mIds.includes(targetIdBanner))) {
-                    return matching[i];
-                  }
-                  if (targetNameBanner && mName && mName === targetNameBanner) {
-                    return matching[i];
-                  }
-                }
-                return matching[matching.length - 1];
-              };
-
-              let spHanFormalNotice = null;
-              if (activeChainStatus.allowed && isSpHanBanner) {
-                const spKapDocFound = findMatchingSuspectArchiveDoc(['SPRIN_KAP_DAN_BA', 'SPRIN_KAP', 'SP_KAP']);
-                if (!spKapDocFound) {
-                  const spglTskDocFound = findMatchingSuspectArchiveDoc(['SPGL_TSK_1', 'SPGL_TSK_2', 'SPGL_TSK', 'SPRIN_BAWA_TSK_DAN_BA']);
-                  if (spglTskDocFound) {
-                    const spglDateStr = spglTskDocFound.formatted_date || (spglTskDocFound.tgl_surat ? formatTanggalIndonesia(spglTskDocFound.tgl_surat) : '');
-                    spHanFormalNotice = {
-                      type: 'success',
-                      text: `Dasar formil kehadiran tersangka terpenuhi melalui Surat Panggilan Tersangka Nomor: ${spglTskDocFound.doc_number}${spglDateStr ? `, tanggal ${spglDateStr}` : ''} (SP.Kap tidak diperlukan karena tersangka hadir menghadap penyidik berdasarkan Surat Panggilan Tersangka).`
-                    };
-                  } else {
-                    spHanFormalNotice = {
-                      type: 'warning',
-                      text: 'Perhatian Formil KUHAP: SP.Kap belum diterbitkan. Apabila tersangka tidak ditangkap, wajib diterbitkan Surat Panggilan Tersangka terlebih dahulu karena tersangka yang hadir menghadap penyidik harus berdasarkan Surat Perintah Penangkapan atau Surat Panggilan Tersangka.'
-                    };
-                  }
-                }
-              }
-
-              const isSpglSaksi2Banner =
-                activeCanonicalCode === 'SPGL_SAKSI_2' ||
-                rawCodeBanner === 'SPGL_SAKSI_2' ||
-                (rawCodeBanner.includes('SAKSI') && /(?:^|_)2$/.test(rawCodeBanner));
-              const isSpglTsk2Banner =
-                activeCanonicalCode === 'SPGL_TSK_2' ||
-                rawCodeBanner === 'SPGL_TSK_2' ||
-                ((rawCodeBanner.includes('TSK') || rawCodeBanner.includes('TERSANGKA')) && /(?:^|_)2$/.test(rawCodeBanner));
-
-              let spgl2ChainNotice = null;
-              if (activeChainStatus.allowed && (isSpglSaksi2Banner || isSpglTsk2Banner)) {
-                const targetForSpgl2 = isSpglSaksi2Banner
-                  ? (selectedTargetSubjects[0] || allCaseSubjects.saksi[0] || (formValues.NAMA_SAKSI ? { nama: formValues.NAMA_SAKSI } : null))
-                  : (selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || allCaseSubjects.tersangka[0] || (formValues.NAMA_TERSANGKA ? { nama: formValues.NAMA_TERSANGKA } : null));
-                const targetDisplayName = String(
-                  targetForSpgl2?.nama ||
-                  (isSpglSaksi2Banner ? formValues.NAMA_SAKSI : (formValues.NAMA_TERSANGKA || formValues.NAMA_TSK)) ||
-                  ''
-                ).trim();
-                const resolvedCall1Banner = resolveFirstSummonsDocForSubject(
-                  activeCaseDocs,
-                  isSpglSaksi2Banner ? 'SAKSI' : 'TSK',
-                  targetForSpgl2
-                );
-                const hasSpecificMatch = targetDisplayName
-                  ? (resolvedCall1Banner.found && resolvedCall1Banner.matchedBySubject)
-                  : resolvedCall1Banner.found;
-
-                if (hasSpecificMatch && resolvedCall1Banner.docNo) {
-                  const subjLabel = resolvedCall1Banner.subjectName || targetDisplayName || (isSpglSaksi2Banner ? 'Saksi Terpilih' : 'Tersangka Terpilih');
-                  spgl2ChainNotice = {
-                    type: 'success',
-                    text: `Rujukan Panggilan Ke-1 terhubung otomatis: Nomor ${resolvedCall1Banner.docNo}, tanggal ${resolvedCall1Banner.formattedDocDate || '-'} (a.n. ${subjLabel}).`
-                  };
-                } else {
-                  const roleLabel = isSpglSaksi2Banner ? 'Surat Panggilan Saksi Ke-1' : 'Surat Panggilan Tersangka Ke-1';
-                  spgl2ChainNotice = {
-                    type: 'warning',
-                    text: targetDisplayName
-                      ? `${roleLabel} atas nama ${targetDisplayName} belum ditemukan di arsip perkara ini. Silakan terbitkan Panggilan Ke-1 terlebih dahulu agar Nomor & Tanggal rujukan Panggilan Ke-1 terisi otomatis.`
-                      : `${roleLabel} belum ditemukan di arsip perkara ini. Pilih subjek hukum atau terbitkan Panggilan Ke-1 terlebih dahulu.`
-                  };
-                }
-              }
-
-              const activeTopNotice = spHanFormalNotice || spgl2ChainNotice;
-
-              return (
-                <>
-                  {!activeChainStatus.allowed ? (
-                    <div style={{
-                      padding: '11px 14px',
-                      borderRadius: '9px',
-                      background: 'rgba(255, 42, 42, 0.12)',
-                      border: '1px solid rgba(255, 42, 42, 0.42)',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                      fontSize: '12px',
-                      color: '#CBD5E1'
-                    }}>
-                      <AlertCircle size={16} color="#FF2A2A" style={{ flexShrink: 0, marginTop: '2px' }} />
-                      <div>
-                        <strong style={{ color: '#FFFFFF' }}>Akses Penerbitan Terkunci:</strong>
-                        <div style={{ marginTop: '2px', lineHeight: 1.45 }}>{activeChainStatus.reason}</div>
-                      </div>
-                    </div>
-                  ) : activeTopNotice ? (
-                    <div style={{
-                      padding: '10px 13px',
-                      borderRadius: '9px',
-                      background: activeTopNotice.type === 'success' ? 'rgba(16, 185, 129, 0.10)' : 'rgba(245, 158, 11, 0.10)',
-                      border: activeTopNotice.type === 'success' ? '1px solid rgba(16, 185, 129, 0.38)' : '1px solid rgba(245, 158, 11, 0.38)',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '9px',
-                      fontSize: '11.5px',
-                      color: activeTopNotice.type === 'success' ? '#A7F3D0' : '#FDE68A',
-                      lineHeight: 1.45
-                    }}>
-                      {activeTopNotice.type === 'success'
-                        ? <CheckCircle2 size={15} color="#10B981" style={{ flexShrink: 0, marginTop: '1px' }} />
-                        : <AlertTriangle size={15} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />}
-                      <span>{activeTopNotice.text}</span>
-                    </div>
-                  ) : activeChainStatus.infoNotice ? (
-                    <div style={{
-                      padding: '9px 12px',
-                      borderRadius: '8px',
-                      background: 'rgba(245, 158, 11, 0.08)',
-                      border: '1px solid rgba(245, 158, 11, 0.32)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      fontSize: '11.5px',
-                      color: '#FDE68A'
-                    }}>
-                      <Info size={15} color="#F59E0B" style={{ flexShrink: 0 }} />
-                      <span>{activeChainStatus.infoNotice}</span>
-                    </div>
-                  ) : null}
-
-                  {isPnBanner && (
-                    <div style={{
-                      padding: '11px 14px',
-                      borderRadius: '9px',
-                      background: 'linear-gradient(135deg, rgba(255, 42, 42, 0.14) 0%, rgba(245, 158, 11, 0.10) 100%)',
-                      border: '1px solid rgba(255, 42, 42, 0.48)',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                      fontSize: '11.5px',
-                      color: '#FDE68A',
-                      lineHeight: 1.48
-                    }}>
-                      <AlertTriangle size={16} color="#FF2A2A" style={{ flexShrink: 0, marginTop: '2px' }} />
-                      <div>
-                        <strong style={{ color: '#FFFFFF' }}>PERINGATAN SYARAT FORMIL PN 1 &amp; PN 2:</strong>{' '}
-                        Perpanjangan penahanan oleh Ketua Pengadilan Negeri (PN Tahap 1 dan PN Tahap 2) HANYA dapat diajukan/diberikan terhadap tersangka yang disangka melakukan tindak pidana yang diancam dengan pidana penjara 9 (sembilan) tahun atau lebih (atau tindak pidana khusus yang dikecualikan undang-undang). Pastikan pasal yang disangkakan memenuhi syarat ancaman pidana ≥ 9 tahun sebelum menerbitkan administrasi ini.
-                      </div>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
-
-            {/* Input Utama: Smart Nomor Surat (No. Urut + Full Number) & Tanggal Surat */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4" style={{
-              padding: '14px',
-              borderRadius: '10px',
-              background: '#161D2A',
-              border: '1px solid rgba(148, 163, 184, 0.16)'
-            }}>
-              <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
-                  {supportsNoUrutHelper && (
-                    <div style={{ width: '105px', flexShrink: 0 }}>
-                      <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                        No. Urut:
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="01"
-                        value={noUrutInput ?? ''}
-                        onChange={(e) => handleNoUrutChange(e.target.value)}
-                        className="form-input mono"
-                        style={{
-                          width: '100%',
-                          fontSize: '13px',
+                {/* Header Form Dokumen Terpilih */}
+                <div style={{
+                  borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+                  paddingBottom: '12px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '10px'
+                }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#94A3B8', letterSpacing: '0.06em' }}>
+                        FORMULIR PENERBITAN NASKAH DINAS
+                      </span>
+                      {activeCanonicalCode && (
+                        <span className="mono" style={{
+                          fontSize: '10.5px',
                           fontWeight: 700,
-                          background: '#0B0E14',
-                          borderColor: 'rgba(255, 42, 42, 0.45)',
-                          color: '#FFFFFF',
-                          textAlign: 'center'
-                        }}
-                      />
+                          padding: '1px 7px',
+                          borderRadius: '5px',
+                          background: '#161D2A',
+                          color: '#CBD5E1',
+                          border: '1px solid rgba(148, 163, 184, 0.2)'
+                        }}>
+                          {activeCanonicalCode}
+                        </span>
+                      )}
+                      {(isCollectiveMultiSuspectTemplateActive || detectedSuspectCount > 1) && (
+                        <span style={{
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          padding: '1.5px 9px',
+                          borderRadius: '999px',
+                          background: 'rgba(16, 185, 129, 0.14)',
+                          border: '1px solid rgba(16, 185, 129, 0.42)',
+                          color: '#6EE7B7',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}>
+                          <Users size={11} color="#10B981" />
+                          <span>
+                            Mode Otomatis: {detectedSuspectCount} Tersangka Terdeteksi
+                            {currentTemplate?._routedVariantCode ? ` (${currentTemplate._routedVariantCode})` : ''}
+                          </span>
+                        </span>
+                      )}
                     </div>
-                  )}
+                    <h3 className="heading-font" style={{ fontSize: '17px', fontWeight: 800, color: '#FFFFFF', margin: '4px 0 0' }}>
+                      {currentTemplate?.title || currentTemplate?.name || selectedTemplateCode || 'Pilih Format Dokumen'}
+                    </h3>
+                  </div>
 
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                      Nomor Surat Resmi:
+                  <span style={{
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    padding: '4px 11px',
+                    borderRadius: '999px',
+                    background: activeChainStatus.allowed ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 42, 42, 0.16)',
+                    border: activeChainStatus.allowed ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(255, 42, 42, 0.5)',
+                    color: activeChainStatus.allowed ? '#10B981' : '#FF3B3B',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px'
+                  }}>
+                    {activeChainStatus.allowed ? <CheckCircle2 size={13} /> : <Lock size={13} />}
+                    <span>{activeChainStatus.allowed ? 'Rantai Formil Terpenuhi' : 'Terkunci (Syarat Belum Lengkap)'}</span>
+                  </span>
+                </div>
+
+                {/* Banner Prasyarat Terkunci / Info Rantai Formil KUHAP / Peringatan Syarat >= 9 Tahun PN 1 & PN 2 */}
+                {(() => {
+                  const rawCodeBanner = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
+                  const titleBanner = currentTemplate?.title || currentTemplate?.name || '';
+                  const detStageBanner = getDetentionStageConfig(rawCodeBanner || activeCanonicalCode, titleBanner);
+                  const isSpHanBanner = detStageBanner.stage === 'SP_HAN';
+                  const isPnBanner =
+                    detStageBanner.isPnStage ||
+                    /\b(PN_?1|PN_?2|KPN_?1|KPN_?2)\b/i.test(`${rawCodeBanner} ${activeCanonicalCode} ${titleBanner}`);
+
+                  const targetSubjBanner = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+                  const targetIdBanner = targetSubjBanner?.id ? String(targetSubjBanner.id).trim() : '';
+                  const targetNameBanner = String(targetSubjBanner?.nama || targetSubjBanner?.nama_lengkap || '').trim().toLowerCase();
+
+                  const findMatchingSuspectArchiveDoc = (codesList = []) => {
+                    const codeSet = new Set(codesList.map(c => toCanonicalMindikCode(c)));
+                    const matching = (Array.isArray(activeCaseDocs) ? activeCaseDocs : [])
+                      .filter((d) => {
+                        if (!d) return false;
+                        const c = toCanonicalMindikCode(d.template_code || d.code, d.doc_title || d.title);
+                        const raw = String(d.template_code || d.code || '').toUpperCase().trim();
+                        return codeSet.has(c) || codesList.includes(raw);
+                      })
+                      .filter((d) => isValidOfficialDocNumber(d.doc_number))
+                      .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+
+                    if (matching.length === 0) return null;
+                    for (let i = matching.length - 1; i >= 0; i--) {
+                      const mv = matching[i].meta_values || {};
+                      const mId = mv.target_suspect_id ? String(mv.target_suspect_id).trim() : '';
+                      const mIds = Array.isArray(mv.target_suspect_ids) ? mv.target_suspect_ids.map(String) : [];
+                      const mName = String(mv.target_suspect_name || mv.TERSANGKA_NAMA || mv.NAMA_TERSANGKA || '').trim().toLowerCase();
+                      if (targetIdBanner && (mId === targetIdBanner || mIds.includes(targetIdBanner))) {
+                        return matching[i];
+                      }
+                      if (targetNameBanner && mName && mName === targetNameBanner) {
+                        return matching[i];
+                      }
+                    }
+                    return matching[matching.length - 1];
+                  };
+
+                  let spHanFormalNotice = null;
+                  if (activeChainStatus.allowed && isSpHanBanner) {
+                    const spKapDocFound = findMatchingSuspectArchiveDoc(['SPRIN_KAP_DAN_BA', 'SPRIN_KAP', 'SP_KAP']);
+                    if (!spKapDocFound) {
+                      const spglTskDocFound = findMatchingSuspectArchiveDoc(['SPGL_TSK_1', 'SPGL_TSK_2', 'SPGL_TSK', 'SPRIN_BAWA_TSK_DAN_BA']);
+                      if (spglTskDocFound) {
+                        const spglDateStr = spglTskDocFound.formatted_date || (spglTskDocFound.tgl_surat ? formatTanggalIndonesia(spglTskDocFound.tgl_surat) : '');
+                        spHanFormalNotice = {
+                          type: 'success',
+                          text: `Dasar formil kehadiran tersangka terpenuhi melalui Surat Panggilan Tersangka Nomor: ${spglTskDocFound.doc_number}${spglDateStr ? `, tanggal ${spglDateStr}` : ''} (SP.Kap tidak diperlukan karena tersangka hadir menghadap penyidik berdasarkan Surat Panggilan Tersangka).`
+                        };
+                      } else {
+                        spHanFormalNotice = {
+                          type: 'warning',
+                          text: 'Perhatian Formil KUHAP: SP.Kap belum diterbitkan. Apabila tersangka tidak ditangkap, wajib diterbitkan Surat Panggilan Tersangka terlebih dahulu karena tersangka yang hadir menghadap penyidik harus berdasarkan Surat Perintah Penangkapan atau Surat Panggilan Tersangka.'
+                        };
+                      }
+                    }
+                  }
+
+                  const isSpglSaksi2Banner =
+                    activeCanonicalCode === 'SPGL_SAKSI_2' ||
+                    rawCodeBanner === 'SPGL_SAKSI_2' ||
+                    (rawCodeBanner.includes('SAKSI') && /(?:^|_)2$/.test(rawCodeBanner));
+                  const isSpglTsk2Banner =
+                    activeCanonicalCode === 'SPGL_TSK_2' ||
+                    rawCodeBanner === 'SPGL_TSK_2' ||
+                    ((rawCodeBanner.includes('TSK') || rawCodeBanner.includes('TERSANGKA')) && /(?:^|_)2$/.test(rawCodeBanner));
+
+                  let spgl2ChainNotice = null;
+                  if (activeChainStatus.allowed && (isSpglSaksi2Banner || isSpglTsk2Banner)) {
+                    const targetForSpgl2 = isSpglSaksi2Banner
+                      ? (selectedTargetSubjects[0] || allCaseSubjects.saksi[0] || (formValues.NAMA_SAKSI ? { nama: formValues.NAMA_SAKSI } : null))
+                      : (selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || allCaseSubjects.tersangka[0] || (formValues.NAMA_TERSANGKA ? { nama: formValues.NAMA_TERSANGKA } : null));
+                    const targetDisplayName = String(
+                      targetForSpgl2?.nama ||
+                      (isSpglSaksi2Banner ? formValues.NAMA_SAKSI : (formValues.NAMA_TERSANGKA || formValues.NAMA_TSK)) ||
+                      ''
+                    ).trim();
+                    const resolvedCall1Banner = resolveFirstSummonsDocForSubject(
+                      activeCaseDocs,
+                      isSpglSaksi2Banner ? 'SAKSI' : 'TSK',
+                      targetForSpgl2
+                    );
+                    const hasSpecificMatch = targetDisplayName
+                      ? (resolvedCall1Banner.found && resolvedCall1Banner.matchedBySubject)
+                      : resolvedCall1Banner.found;
+
+                    if (hasSpecificMatch && resolvedCall1Banner.docNo) {
+                      const subjLabel = resolvedCall1Banner.subjectName || targetDisplayName || (isSpglSaksi2Banner ? 'Saksi Terpilih' : 'Tersangka Terpilih');
+                      spgl2ChainNotice = {
+                        type: 'success',
+                        text: `Rujukan Panggilan Ke-1 terhubung otomatis: Nomor ${resolvedCall1Banner.docNo}, tanggal ${resolvedCall1Banner.formattedDocDate || '-'} (a.n. ${subjLabel}).`
+                      };
+                    } else {
+                      const roleLabel = isSpglSaksi2Banner ? 'Surat Panggilan Saksi Ke-1' : 'Surat Panggilan Tersangka Ke-1';
+                      spgl2ChainNotice = {
+                        type: 'warning',
+                        text: targetDisplayName
+                          ? `${roleLabel} atas nama ${targetDisplayName} belum ditemukan di arsip perkara ini. Silakan terbitkan Panggilan Ke-1 terlebih dahulu agar Nomor & Tanggal rujukan Panggilan Ke-1 terisi otomatis.`
+                          : `${roleLabel} belum ditemukan di arsip perkara ini. Pilih subjek hukum atau terbitkan Panggilan Ke-1 terlebih dahulu.`
+                      };
+                    }
+                  }
+
+                  const activeTopNotice = spHanFormalNotice || spgl2ChainNotice;
+
+                  return (
+                    <>
+                      {!activeChainStatus.allowed ? (
+                        <div style={{
+                          padding: '11px 14px',
+                          borderRadius: '9px',
+                          background: 'rgba(255, 42, 42, 0.12)',
+                          border: '1px solid rgba(255, 42, 42, 0.42)',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                          fontSize: '12px',
+                          color: '#CBD5E1'
+                        }}>
+                          <AlertCircle size={16} color="#FF2A2A" style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <div>
+                            <strong style={{ color: '#FFFFFF' }}>Akses Penerbitan Terkunci:</strong>
+                            <div style={{ marginTop: '2px', lineHeight: 1.45 }}>{activeChainStatus.reason}</div>
+                          </div>
+                        </div>
+                      ) : activeTopNotice ? (
+                        <div style={{
+                          padding: '10px 13px',
+                          borderRadius: '9px',
+                          background: activeTopNotice.type === 'success' ? 'rgba(16, 185, 129, 0.10)' : 'rgba(245, 158, 11, 0.10)',
+                          border: activeTopNotice.type === 'success' ? '1px solid rgba(16, 185, 129, 0.38)' : '1px solid rgba(245, 158, 11, 0.38)',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '9px',
+                          fontSize: '11.5px',
+                          color: activeTopNotice.type === 'success' ? '#A7F3D0' : '#FDE68A',
+                          lineHeight: 1.45
+                        }}>
+                          {activeTopNotice.type === 'success'
+                            ? <CheckCircle2 size={15} color="#10B981" style={{ flexShrink: 0, marginTop: '1px' }} />
+                            : <AlertTriangle size={15} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />}
+                          <span>{activeTopNotice.text}</span>
+                        </div>
+                      ) : activeChainStatus.infoNotice ? (
+                        <div style={{
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          background: 'rgba(245, 158, 11, 0.08)',
+                          border: '1px solid rgba(245, 158, 11, 0.32)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          fontSize: '11.5px',
+                          color: '#FDE68A'
+                        }}>
+                          <Info size={15} color="#F59E0B" style={{ flexShrink: 0 }} />
+                          <span>{activeChainStatus.infoNotice}</span>
+                        </div>
+                      ) : null}
+
+                      {isPnBanner && (
+                        <div style={{
+                          padding: '11px 14px',
+                          borderRadius: '9px',
+                          background: 'linear-gradient(135deg, rgba(255, 42, 42, 0.14) 0%, rgba(245, 158, 11, 0.10) 100%)',
+                          border: '1px solid rgba(255, 42, 42, 0.48)',
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                          fontSize: '11.5px',
+                          color: '#FDE68A',
+                          lineHeight: 1.48
+                        }}>
+                          <AlertTriangle size={16} color="#FF2A2A" style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <div>
+                            <strong style={{ color: '#FFFFFF' }}>PERINGATAN SYARAT FORMIL PN 1 &amp; PN 2:</strong>{' '}
+                            Perpanjangan penahanan oleh Ketua Pengadilan Negeri (PN Tahap 1 dan PN Tahap 2) HANYA dapat diajukan/diberikan terhadap tersangka yang disangka melakukan tindak pidana yang diancam dengan pidana penjara 9 (sembilan) tahun atau lebih (atau tindak pidana khusus yang dikecualikan undang-undang). Pastikan pasal yang disangkakan memenuhi syarat ancaman pidana ≥ 9 tahun sebelum menerbitkan administrasi ini.
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+
+                {/* Input Utama: Smart Nomor Surat (No. Urut + Full Number) & Tanggal Surat */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4" style={{
+                  padding: '14px',
+                  borderRadius: '10px',
+                  background: '#161D2A',
+                  border: '1px solid rgba(148, 163, 184, 0.16)'
+                }}>
+                  <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
+                      {supportsNoUrutHelper && (
+                        <div style={{ width: '105px', flexShrink: 0 }}>
+                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                            No. Urut:
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="01"
+                            value={noUrutInput ?? ''}
+                            onChange={(e) => handleNoUrutChange(e.target.value)}
+                            className="form-input mono"
+                            style={{
+                              width: '100%',
+                              fontSize: '13px',
+                              fontWeight: 700,
+                              background: '#0B0E14',
+                              borderColor: 'rgba(255, 42, 42, 0.45)',
+                              color: '#FFFFFF',
+                              textAlign: 'center'
+                            }}
+                          />
+                        </div>
+                      )}
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                          Nomor Surat Resmi:
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="SP.Sidik/01/XI/RES.1.24/2026"
+                          value={formValues.NOMOR_SURAT ?? ''}
+                          onChange={(e) => handleInputChange('NOMOR_SURAT', e.target.value)}
+                          className="form-input mono"
+                          style={{
+                            width: '100%',
+                            fontSize: '12.5px',
+                            fontWeight: 700,
+                            background: '#0B0E14',
+                            borderColor: hasValidDocNo ? 'rgba(16, 185, 129, 0.45)' : 'rgba(245, 158, 11, 0.55)',
+                            color: '#FFFFFF'
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {!hasValidDocNo && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '11px',
+                        color: '#F59E0B',
+                        marginTop: '2px'
+                      }}>
+                        <AlertTriangle size={13} color="#F59E0B" style={{ flexShrink: 0 }} />
+                        <span>
+                          Nomor surat masih mengandung placeholder (<span className="mono">....</span>) atau kosong. Isi <strong>No. Urut</strong> atau lengkapi Nomor Surat sebelum menyimpan arsip.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="md:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '0', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Calendar size={12} color="#FF2A2A" />
+                      <span>Tanggal Surat:</span>
                     </label>
                     <input
-                      type="text"
-                      placeholder="SP.Sidik/01/XI/RES.1.24/2026"
-                      value={formValues.NOMOR_SURAT ?? ''}
-                      onChange={(e) => handleInputChange('NOMOR_SURAT', e.target.value)}
+                      type="date"
+                      value={formValues.TANGGAL_SURAT ?? ''}
+                      onChange={(e) => handleInputChange('TANGGAL_SURAT', e.target.value)}
                       className="form-input mono"
                       style={{
                         width: '100%',
                         fontSize: '12.5px',
-                        fontWeight: 700,
                         background: '#0B0E14',
-                        borderColor: hasValidDocNo ? 'rgba(16, 185, 129, 0.45)' : 'rgba(245, 158, 11, 0.55)',
+                        borderColor: hasValidDocDate ? 'rgba(148, 163, 184, 0.25)' : 'rgba(255, 42, 42, 0.5)',
                         color: '#FFFFFF'
                       }}
                     />
+                    <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
+                      Tercetak di surat:{' '}
+                      <strong style={{ color: '#FFFFFF' }}>
+                        {formValues.TANGGAL_SURAT ? formatTanggalIndonesia(formValues.TANGGAL_SURAT) : '-'}
+                      </strong>
+                    </div>
+                    {(() => {
+                      const rawCodeNow = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
+                      const isSprinKapActive =
+                        activeCanonicalCode === 'SPRIN_KAP' ||
+                        activeCanonicalCode === 'SPRIN_KAP_DAN_BA' ||
+                        rawCodeNow === 'SPRIN_KAP' ||
+                        rawCodeNow === 'SPRIN_KAP_DAN_BA';
+                      if (!isSprinKapActive) return null;
+                      const masaIso = formValues.TANGGAL_SURAT ? addDaysToIsoDate(formValues.TANGGAL_SURAT, 1) : '';
+                      const masaText = masaIso ? formatTanggalIndonesia(masaIso) : '-';
+                      return (
+                        <div style={{
+                          marginTop: '3px',
+                          padding: '4px 8px',
+                          borderRadius: '6px',
+                          background: 'rgba(16, 185, 129, 0.12)',
+                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          fontSize: '10.5px',
+                          color: '#6EE7B7',
+                          fontWeight: 600
+                        }}>
+                          Masa berlaku 1x24 jam otomatis s.d. <strong style={{ color: '#FFFFFF' }}>{masaText}</strong>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
-                {!hasValidDocNo && (
+                {/* Pemilih Subjek Hukum Kontekstual */}
+                {currentSubjectMode === 'none' && !showOptionalSubjectPicker ? (
                   <div style={{
+                    padding: '9px 13px',
+                    borderRadius: '9px',
+                    background: '#0B0E14',
+                    border: '1px solid rgba(148, 163, 184, 0.14)',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '11px',
-                    color: '#F59E0B',
-                    marginTop: '2px'
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '8px'
                   }}>
-                    <AlertTriangle size={13} color="#F59E0B" style={{ flexShrink: 0 }} />
-                    <span>
-                      Nomor surat masih mengandung placeholder (<span className="mono">....</span>) atau kosong. Isi <strong>No. Urut</strong> atau lengkapi Nomor Surat sebelum menyimpan arsip.
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '11.5px', color: '#94A3B8' }}>
+                      <UserCheck size={14} color="#94A3B8" />
+                      <span>Format ini otomatis mewarisi data perkara &amp; tim penyidik (pemilih subjek opsional).</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowOptionalSubjectPicker(true)}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '7px',
+                        background: '#161D2A',
+                        border: '1px solid rgba(148, 163, 184, 0.26)',
+                        color: '#CBD5E1',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Tampilkan Pemilih Subjek
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    background: '#161D2A',
+                    border: '1px solid rgba(255, 42, 42, 0.30)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                        <Users size={14} color="#FF2A2A" />
+                        <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em' }}>
+                          PEMILIH SUBJEK HUKUM TARGET SURAT
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+                          Otomatis mengisi biodata KUHAP pada dokumen
+                        </span>
+                        {currentSubjectMode === 'none' && (
+                          <button
+                            type="button"
+                            onClick={() => setShowOptionalSubjectPicker(false)}
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              background: '#0B0E14',
+                              border: '1px solid rgba(148, 163, 184, 0.24)',
+                              color: '#CBD5E1',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Sembunyikan
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {currentSubjectMode === 'terlapor_to_tersangka' && (
+                      <div style={{
+                        padding: '7px 10px',
+                        borderRadius: '7px',
+                        background: 'rgba(255, 42, 42, 0.12)',
+                        border: '1px solid rgba(255, 42, 42, 0.35)',
+                        fontSize: '11px',
+                        color: '#FCA5A5',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '7px'
+                      }}>
+                        <Sparkles size={13} color="#FF2A2A" style={{ flexShrink: 0 }} />
+                        <span>
+                          <strong>Mode Penetapan Tersangka:</strong> Subjek terlapor yang dipilih akan otomatis ditetapkan sebagai <strong>Tersangka</strong> pada berkas perkara saat arsip disimpan.
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Filter Kategori Subjek */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {[
+                        { id: 'ALL', label: `Semua (${allCaseSubjects.all.length})` },
+                        { id: 'PELAPOR', label: `Pelapor/Korban (${allCaseSubjects.pelapor.length})` },
+                        { id: 'SAKSI', label: `Saksi (${allCaseSubjects.saksi.length})` },
+                        { id: 'TERLAPOR', label: `Terlapor/Calon Tsk (${allCaseSubjects.terlapor.length})` },
+                        { id: 'TERSANGKA', label: `Tersangka (${allCaseSubjects.tersangka.length})` },
+                      ].map((cat) => {
+                        const isCatActive = selectedSubjectCategory === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setSelectedSubjectCategory(cat.id)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              background: isCatActive ? '#FF2A2A' : '#0B0E14',
+                              color: isCatActive ? '#FFFFFF' : '#CBD5E1',
+                              border: isCatActive ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)'
+                            }}
+                          >
+                            {cat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Daftar Chip / Checkbox Subjek Hukum dengan Per-Suspect Lock Otomatis */}
+                    {(() => {
+                      const rawCodeSubjLock = String(currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim();
+                      const titleSubjLock = currentTemplate?.title || currentTemplate?.name || activeCanonicalCode;
+                      const visibleSubjects = selectedSubjectCategory === 'ALL'
+                        ? (isIndividualSuspectTemplateActive && currentSubjectMode === 'terlapor_to_tersangka'
+                          ? [...allCaseSubjects.terlapor, ...allCaseSubjects.tersangka]
+                          : allCaseSubjects.all)
+                        : (selectedSubjectCategory === 'TERLAPOR' && (isTerlaporTemplateActive || currentSubjectMode === 'terlapor_to_tersangka') && allCaseSubjects.terlapor.length === 0 && allCaseSubjects.tersangka.length > 0
+                          ? allCaseSubjects.tersangka
+                          : (selectedSubjectCategory === 'TERLAPOR' && currentSubjectMode === 'terlapor_to_tersangka'
+                            ? [...allCaseSubjects.terlapor, ...allCaseSubjects.tersangka]
+                            : allCaseSubjects.all.filter(s => s._category === selectedSubjectCategory)));
+
+                      if (visibleSubjects.length === 0) {
+                        return (
+                          <div style={{ fontSize: '11.5px', color: '#94A3B8', padding: '4px 2px' }}>
+                            Belum ada subjek pada kategori ini di Berkas Perkara.
+                          </div>
+                        );
+                      }
+
+                      const suspectCandidatesForLock = visibleSubjects.filter(
+                        (s) => s._category === 'TERSANGKA' || s._category === 'TERLAPOR'
+                      );
+                      const issuedMapByUid = new Map();
+                      if (isIndividualSuspectTemplateActive) {
+                        visibleSubjects.forEach((subj) => {
+                          if (subj._category === 'TERSANGKA' || subj._category === 'TERLAPOR') {
+                            const issuedDoc = getIssuedDocumentForSuspect(
+                              activeCaseDocs,
+                              rawCodeSubjLock || activeCanonicalCode,
+                              subj,
+                              titleSubjLock
+                            );
+                            if (issuedDoc) {
+                              issuedMapByUid.set(subj._uid, issuedDoc);
+                            }
+                          }
+                        });
+                      }
+
+                      const lockedCount = issuedMapByUid.size;
+                      const allCandidateSuspectsLocked =
+                        isIndividualSuspectTemplateActive &&
+                        suspectCandidatesForLock.length > 0 &&
+                        lockedCount >= suspectCandidatesForLock.length;
+
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {isIndividualSuspectTemplateActive && lockedCount > 0 && (
+                            <div style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                              gap: '8px',
+                              padding: '6px 10px',
+                              borderRadius: '8px',
+                              background: '#0B0E14',
+                              border: '1px solid rgba(148, 163, 184, 0.20)'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#CBD5E1' }}>
+                                <Lock size={12} color={isEmergencySuspectUnlock ? '#F59E0B' : '#10B981'} />
+                                <span>
+                                  Penguncian Per-Tersangka Aktif: <strong>{lockedCount}</strong> dari <strong>{suspectCandidatesForLock.length}</strong> subjek sudah memiliki arsip <strong>{titleSubjLock}</strong>.
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setIsEmergencySuspectUnlock((prev) => !prev)}
+                                style={{
+                                  padding: '3px 9px',
+                                  borderRadius: '6px',
+                                  fontSize: '10.5px',
+                                  fontWeight: 800,
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  background: isEmergencySuspectUnlock ? 'rgba(245, 158, 11, 0.18)' : 'rgba(255, 42, 42, 0.14)',
+                                  border: isEmergencySuspectUnlock ? '1px solid rgba(245, 158, 11, 0.55)' : '1px solid rgba(255, 42, 42, 0.45)',
+                                  color: isEmergencySuspectUnlock ? '#FDE68A' : '#FCA5A5'
+                                }}
+                              >
+                                {isEmergencySuspectUnlock ? <Unlock size={11} /> : <Lock size={11} />}
+                                <span>{isEmergencySuspectUnlock ? 'Kunci Kembali Subjek Terbit' : 'Buka Kunci Darurat'}</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {allCandidateSuspectsLocked && (
+                            <div style={{
+                              padding: '9px 12px',
+                              borderRadius: '8px',
+                              background: 'rgba(245, 158, 11, 0.12)',
+                              border: '1px solid rgba(245, 158, 11, 0.42)',
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: '8px',
+                              fontSize: '11.5px',
+                              color: '#FDE68A',
+                              lineHeight: 1.45
+                            }}>
+                              <AlertTriangle size={15} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />
+                              <span>
+                                Seluruh tersangka pada perkara ini sudah memiliki arsip <strong>{titleSubjLock}</strong>. Hapus arsip terkait jika ingin menerbitkan ulang, atau gunakan <strong>Buka Kunci Darurat</strong> untuk revisi.
+                              </span>
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', maxHeight: '160px', overflowY: 'auto' }}>
+                            {visibleSubjects.map((subj) => {
+                              const issuedDocForSubj = issuedMapByUid.get(subj._uid) || null;
+                              const isLockedForSubj = Boolean(
+                                isIndividualSuspectTemplateActive &&
+                                issuedDocForSubj &&
+                                !isEmergencySuspectUnlock
+                              );
+                              const isChecked = !isLockedForSubj && Boolean(
+                                selectedTargetSubjectKeys.includes(subj._uid) ||
+                                (selectedTargetSubjectKeys.length === 0 && activeSuspect && subj.nama === activeSuspect.nama)
+                              );
+                              const issuedNoLabel = issuedDocForSubj?.doc_number || issuedDocForSubj?.nomor_surat || '';
+
+                              return (
+                                <label
+                                  key={subj._uid}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '7px',
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    cursor: isLockedForSubj ? 'not-allowed' : 'pointer',
+                                    fontSize: '11.5px',
+                                    background: isLockedForSubj
+                                      ? 'rgba(15, 23, 42, 0.65)'
+                                      : (isChecked ? 'rgba(255, 42, 42, 0.18)' : '#0B0E14'),
+                                    border: isLockedForSubj
+                                      ? '1px solid rgba(16, 185, 129, 0.35)'
+                                      : (isChecked ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)'),
+                                    color: isLockedForSubj ? '#94A3B8' : '#FFFFFF',
+                                    opacity: isLockedForSubj ? 0.78 : 1,
+                                    userSelect: 'none'
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    disabled={isLockedForSubj}
+                                    onChange={(e) => {
+                                      if (isLockedForSubj) return;
+                                      let nextKeys;
+                                      if (isIndividualSuspectTemplateActive) {
+                                        // Untuk surat individual per-tersangka, memilih satu tersangka langsung memfokuskan surat pada tersangka tersebut
+                                        nextKeys = e.target.checked ? [subj._uid] : [];
+                                      } else {
+                                        const effectiveBaseKeys = selectedTargetSubjectKeys.length > 0
+                                          ? selectedTargetSubjectKeys.filter(k => k !== '__NONE__')
+                                          : allCaseSubjects.all
+                                            .filter(s => activeSuspect && s.nama === activeSuspect.nama)
+                                            .map(s => s._uid);
+                                        if (e.target.checked) {
+                                          nextKeys = [...new Set([...effectiveBaseKeys, subj._uid])];
+                                        } else {
+                                          nextKeys = effectiveBaseKeys.filter(k => k !== subj._uid);
+                                        }
+                                      }
+                                      setSelectedTargetSubjectKeys(nextKeys.length > 0 ? nextKeys : ['__NONE__']);
+                                      const nextSelectedObjs = allCaseSubjects.all.filter(s => nextKeys.includes(s._uid));
+                                      applyUniversalSelectedSubjects(nextSelectedObjs);
+                                    }}
+                                    style={{ accentColor: '#FF2A2A', cursor: isLockedForSubj ? 'not-allowed' : 'pointer' }}
+                                  />
+                                  {issuedDocForSubj && (
+                                    <Lock size={12} color={isLockedForSubj ? '#10B981' : '#F59E0B'} style={{ flexShrink: 0 }} />
+                                  )}
+                                  <span style={{ fontWeight: 700 }}>{subj.nama_lengkap || subj.nama}</span>
+                                  {issuedDocForSubj ? (
+                                    <span
+                                      className="mono"
+                                      style={{
+                                        fontSize: '9.5px',
+                                        fontWeight: 700,
+                                        padding: '1px 7px',
+                                        borderRadius: '999px',
+                                        background: isLockedForSubj ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.18)',
+                                        border: isLockedForSubj ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(245, 158, 11, 0.45)',
+                                        color: isLockedForSubj ? '#6EE7B7' : '#FDE68A'
+                                      }}
+                                    >
+                                      Terkunci • Sudah Terbit ({issuedNoLabel})
+                                    </span>
+                                  ) : (
+                                    <span style={{
+                                      fontSize: '9.5px',
+                                      padding: '1px 6px',
+                                      borderRadius: '999px',
+                                      background: 'rgba(255, 255, 255, 0.08)',
+                                      color: '#CBD5E1'
+                                    }}>
+                                      {subj._categoryLabel}
+                                    </span>
+                                  )}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
-              </div>
 
-              <div className="md:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '0', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <Calendar size={12} color="#FF2A2A" />
-                  <span>Tanggal Surat:</span>
-                </label>
-                <input
-                  type="date"
-                  value={formValues.TANGGAL_SURAT ?? ''}
-                  onChange={(e) => handleInputChange('TANGGAL_SURAT', e.target.value)}
-                  className="form-input mono"
-                  style={{
-                    width: '100%',
-                    fontSize: '12.5px',
-                    background: '#0B0E14',
-                    borderColor: hasValidDocDate ? 'rgba(148, 163, 184, 0.25)' : 'rgba(255, 42, 42, 0.5)',
-                    color: '#FFFFFF'
-                  }}
-                />
-                <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
-                  Tercetak di surat:{' '}
-                  <strong style={{ color: '#FFFFFF' }}>
-                    {formValues.TANGGAL_SURAT ? formatTanggalIndonesia(formValues.TANGGAL_SURAT) : '-'}
-                  </strong>
-                </div>
+                {/* Dynamic Fields dari Template Studio (Grid 2 Kolom, variabel rujukan otomatis tetap disembunyikan) */}
                 {(() => {
                   const rawCodeNow = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
+                  const titleNow = currentTemplate?.title || currentTemplate?.name || '';
                   const isSprinKapActive =
                     activeCanonicalCode === 'SPRIN_KAP' ||
                     activeCanonicalCode === 'SPRIN_KAP_DAN_BA' ||
                     rawCodeNow === 'SPRIN_KAP' ||
                     rawCodeNow === 'SPRIN_KAP_DAN_BA';
-                  if (!isSprinKapActive) return null;
-                  const masaIso = formValues.TANGGAL_SURAT ? addDaysToIsoDate(formValues.TANGGAL_SURAT, 1) : '';
-                  const masaText = masaIso ? formatTanggalIndonesia(masaIso) : '-';
-                  return (
-                    <div style={{
-                      marginTop: '3px',
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(16, 185, 129, 0.35)',
-                      fontSize: '10.5px',
-                      color: '#6EE7B7',
-                      fontWeight: 600
-                    }}>
-                      Masa berlaku 1x24 jam otomatis s.d. <strong style={{ color: '#FFFFFF' }}>{masaText}</strong>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
+                  const isBaKapActive =
+                    activeCanonicalCode === 'SPRIN_KAP_DAN_BA' ||
+                    activeCanonicalCode === 'BA_KAP' ||
+                    rawCodeNow === 'SPRIN_KAP_DAN_BA' ||
+                    rawCodeNow === 'BA_KAP';
+                  const isLepasKapActive =
+                    activeCanonicalCode === 'SPRIN_LEPAS_KAP_DAN_BA' ||
+                    rawCodeNow === '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA' ||
+                    rawCodeNow === 'SPRIN_LEPAS_KAP_DAN_BA' ||
+                    rawCodeNow === 'SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA' ||
+                    rawCodeNow === 'SPRIN_LEPAS_KAP';
+                  const penggeledahanUiCfg = getPenggeledahanConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const penangguhanAlihUiCfg = getPenangguhanAlihConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const pembantaranLanjutanUiCfg = getPembantaranLanjutanConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const penghentianRjUiCfg = getPenghentianRjConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const tahap6UiCfg = getTahap6Config(rawCodeNow || activeCanonicalCode, titleNow);
+                  const tahap7UiCfg = getTahap7Config(rawCodeNow || activeCanonicalCode, titleNow);
+                  const tahap8UiCfg = getTahap8Config(rawCodeNow || activeCanonicalCode, titleNow);
+                  const activeSuspectForShortcut =
+                    selectedTargetSubjects.find(s => s && (s._category === 'TERSANGKA' || s._category === 'TERLAPOR')) ||
+                    activeSuspect ||
+                    allCaseSubjects.tersangka[0] ||
+                    allCaseSubjects.terlapor[0] ||
+                    null;
+                  const detentionStageUi = getDetentionStageConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const isDetentionActive = detentionStageUi.isDetentionDoc;
+                  const isKeluarHanActive =
+                    Boolean(detentionStageUi.isKeluarHanDoc) ||
+                    activeCanonicalCode === 'SPRIN_KELUAR_HAN' ||
+                    rawCodeNow.includes('KELUAR_HAN');
+                  const isBaHanActive = isDetentionActive && detentionStageUi.hasBa;
+                  const isSpglActive =
+                    activeCanonicalCode.startsWith('SPGL_') ||
+                    rawCodeNow.startsWith('SPGL_') ||
+                    rawCodeNow.includes('PANGGIL');
 
-            {/* Pemilih Subjek Hukum Kontekstual */}
-            {currentSubjectMode === 'none' && !showOptionalSubjectPicker ? (
-              <div style={{
-                padding: '9px 13px',
-                borderRadius: '9px',
-                background: '#0B0E14',
-                border: '1px solid rgba(148, 163, 184, 0.14)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '8px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '11.5px', color: '#94A3B8' }}>
-                  <UserCheck size={14} color="#94A3B8" />
-                  <span>Format ini otomatis mewarisi data perkara &amp; tim penyidik (pemilih subjek opsional).</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowOptionalSubjectPicker(true)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '7px',
-                    background: '#161D2A',
-                    border: '1px solid rgba(148, 163, 184, 0.26)',
-                    color: '#CBD5E1',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Tampilkan Pemilih Subjek
-                </button>
-              </div>
-            ) : (
-              <div style={{
-                padding: '12px 14px',
-                borderRadius: '10px',
-                background: '#161D2A',
-                border: '1px solid rgba(255, 42, 42, 0.30)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-                    <Users size={14} color="#FF2A2A" />
-                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em' }}>
-                      PEMILIH SUBJEK HUKUM TARGET SURAT
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-                      Otomatis mengisi biodata KUHAP pada dokumen
-                    </span>
-                    {currentSubjectMode === 'none' && (
-                      <button
-                        type="button"
-                        onClick={() => setShowOptionalSubjectPicker(false)}
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          background: '#0B0E14',
-                          border: '1px solid rgba(148, 163, 184, 0.24)',
-                          color: '#CBD5E1',
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Sembunyikan
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {currentSubjectMode === 'terlapor_to_tersangka' && (
-                  <div style={{
-                    padding: '7px 10px',
-                    borderRadius: '7px',
-                    background: 'rgba(255, 42, 42, 0.12)',
-                    border: '1px solid rgba(255, 42, 42, 0.35)',
-                    fontSize: '11px',
-                    color: '#FCA5A5',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '7px'
-                  }}>
-                    <Sparkles size={13} color="#FF2A2A" style={{ flexShrink: 0 }} />
-                    <span>
-                      <strong>Mode Penetapan Tersangka:</strong> Subjek terlapor yang dipilih akan otomatis ditetapkan sebagai <strong>Tersangka</strong> pada berkas perkara saat arsip disimpan.
-                    </span>
-                  </div>
-                )}
-
-                {/* Filter Kategori Subjek */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {[
-                    { id: 'ALL', label: `Semua (${allCaseSubjects.all.length})` },
-                    { id: 'PELAPOR', label: `Pelapor/Korban (${allCaseSubjects.pelapor.length})` },
-                    { id: 'SAKSI', label: `Saksi (${allCaseSubjects.saksi.length})` },
-                    { id: 'TERLAPOR', label: `Terlapor/Calon Tsk (${allCaseSubjects.terlapor.length})` },
-                    { id: 'TERSANGKA', label: `Tersangka (${allCaseSubjects.tersangka.length})` },
-                  ].map((cat) => {
-                    const isCatActive = selectedSubjectCategory === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setSelectedSubjectCategory(cat.id)}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '999px',
-                          fontSize: '10.5px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          background: isCatActive ? '#FF2A2A' : '#0B0E14',
-                          color: isCatActive ? '#FFFFFF' : '#CBD5E1',
-                          border: isCatActive ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)'
-                        }}
-                      >
-                        {cat.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Daftar Chip / Checkbox Subjek Hukum dengan Per-Suspect Lock Otomatis */}
-                {(() => {
-                  const rawCodeSubjLock = String(currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim();
-                  const titleSubjLock = currentTemplate?.title || currentTemplate?.name || activeCanonicalCode;
-                  const visibleSubjects = selectedSubjectCategory === 'ALL'
-                    ? (isIndividualSuspectTemplateActive && currentSubjectMode === 'terlapor_to_tersangka'
-                      ? [...allCaseSubjects.terlapor, ...allCaseSubjects.tersangka]
-                      : allCaseSubjects.all)
-                    : (selectedSubjectCategory === 'TERLAPOR' && (isTerlaporTemplateActive || currentSubjectMode === 'terlapor_to_tersangka') && allCaseSubjects.terlapor.length === 0 && allCaseSubjects.tersangka.length > 0
-                      ? allCaseSubjects.tersangka
-                      : (selectedSubjectCategory === 'TERLAPOR' && currentSubjectMode === 'terlapor_to_tersangka'
-                        ? [...allCaseSubjects.terlapor, ...allCaseSubjects.tersangka]
-                        : allCaseSubjects.all.filter(s => s._category === selectedSubjectCategory)));
-
-                  if (visibleSubjects.length === 0) {
-                    return (
-                      <div style={{ fontSize: '11.5px', color: '#94A3B8', padding: '4px 2px' }}>
-                        Belum ada subjek pada kategori ini di Berkas Perkara.
-                      </div>
-                    );
-                  }
-
-                  const suspectCandidatesForLock = visibleSubjects.filter(
-                    (s) => s._category === 'TERSANGKA' || s._category === 'TERLAPOR'
-                  );
-                  const issuedMapByUid = new Map();
-                  if (isIndividualSuspectTemplateActive) {
-                    visibleSubjects.forEach((subj) => {
-                      if (subj._category === 'TERSANGKA' || subj._category === 'TERLAPOR') {
-                        const issuedDoc = getIssuedDocumentForSuspect(
-                          activeCaseDocs,
-                          rawCodeSubjLock || activeCanonicalCode,
-                          subj,
-                          titleSubjLock
-                        );
-                        if (issuedDoc) {
-                          issuedMapByUid.set(subj._uid, issuedDoc);
-                        }
+                  // Filter keluar seluruh variabel rujukan dokumen pendahulu & arsip yang sudah terinjeksi otomatis di latar belakang
+                  const isAutoChainedReferenceField = (rawKey) => {
+                    const k = String(rawKey || '').toUpperCase().trim();
+                    if (!k) return true;
+                    // 1. Field Nomor & Tanggal Surat utama yang sudah punya input khusus di atas, termasuk TANGGAL_SURAT_HARI/BULAN/TAHUN, BULAN_SURAT, TAHUN_SURAT, Jabatan Penyidik, No. HP Penyidik Penanganan, & Alias Rujukan Penahanan/Dkk otomatis
+                    if ([
+                      'NOMOR_SURAT', 'NO_SURAT', 'DOC_NO', 'TANGGAL_SURAT', 'DOC_DATE', 'TGL_SURAT',
+                      'NOMOR_SURAT_HEADER', 'TANGGAL_SURAT_HEADER',
+                      'HARI_SURAT', 'TANGGAL_ANGKA_SURAT', 'TGL_ANGKA_SURAT',
+                      'TANGGAL_SURAT_HARI', 'TGL_SURAT_HARI',
+                      'TANGGAL_SURAT_BULAN', 'TANGGAL_SURAT_BULAN_UPPER', 'TGL_SURAT_BULAN',
+                      'TANGGAL_SURAT_TAHUN', 'TGL_SURAT_TAHUN',
+                      'BULAN_SURAT', 'BULAN_SURAT_UPPER', 'TAHUN_SURAT',
+                      'HARI_DOC', 'TANGGAL_ANGKA_DOC', 'TGL_ANGKA_DOC',
+                      'TANGGAL_DOC_HARI', 'TGL_DOC_HARI',
+                      'TANGGAL_DOC_BULAN', 'TANGGAL_DOC_BULAN_UPPER', 'TGL_DOC_BULAN',
+                      'TANGGAL_DOC_TAHUN', 'TGL_DOC_TAHUN',
+                      'BULAN_DOC', 'BULAN_DOC_UPPER', 'TAHUN_DOC',
+                      'PENYIDIK_PENANGAN_NO_HP', 'NO_HP_PENYIDIK_PENANGAN', 'PENYIDIK_PENANGAN_HP',
+                      'PENYIDIK_PENANGAN_JABATAN', 'PENYIDIK_PENANGAN_JABATAN_UPPER',
+                      'PENYIDIK_JABATAN', 'PENYIDIK_JABATAN_UPPER',
+                      'JABATAN_PEMANGGIL', 'JABATAN_PEMANGGIL_UPPER', 'MENEMUI_JABATAN',
+                      'IS_SINGLE_TSK', 'IS_MULTI_TSK', 'IS_SINGLE_TERLAPOR', 'IS_MULTI_TERLAPOR',
+                      'JUMLAH_TERSANGKA_TERBILANG', 'JUMLAH_TERLAPOR_TERBILANG',
+                      'BARANG_BUKTI', 'NAMA_BARANG_BUKTI',
+                      'NOMOR_PENGANTAR_KEMBALI_P19', 'TANGGAL_PENGANTAR_KEMBALI_P19',
+                      'NO_PENGANTAR_KEMBALI_P19', 'TGL_PENGANTAR_KEMBALI_P19',
+                      'NOMOR_PENGANTAR_TAHAP_1_P19', 'TANGGAL_PENGANTAR_TAHAP_1_P19',
+                      'NO_PENGANTAR_TAHAP_1_P19', 'TGL_PENGANTAR_TAHAP_1_P19',
+                      'NAMA_TERSANGKA_DKK', 'NAMA_TERSANGKA_PERIHAL',
+                      'TEMPAT_HAN', 'TEMPAT_PENAHANAN', 'TEMPAT_RUTAN_HAN',
+                      'TANGGAL_AKHIR_HAN_PENYIDIK', 'TGL_AKHIR_HAN_PENYIDIK',
+                      'NO_SPRIN_HAN_KN', 'TGL_SPRIN_HAN_KN', 'TANGGAL_SPRIN_HAN_KN',
+                      'NO_PANJANG_HAN_KN', 'TGL_PANJANG_HAN_KN', 'PANJANG_HAN_KN',
+                      'NO_TAP_HAN_PN_1', 'TGL_TAP_HAN_PN_1', 'TAP_HAN_PN_1',
+                      'NO_TAP_HAN_PN_2', 'TGL_TAP_HAN_PN_2', 'TAP_HAN_PN_2',
+                      'NO_SPRIN_LIDIK', 'TGL_SPRIN_LIDIK', 'TANGGAL_SPRIN_LIDIK',
+                      'NO_SPRIN_GAS_LIDIK', 'TGL_SPRIN_GAS_LIDIK', 'TANGGAL_SPGAS_LIDIK', 'NOMOR_SPGAS_LIDIK',
+                      'NOMOR_LI', 'NO_LI', 'TANGGAL_LI', 'TGL_LI',
+                      'NO_SPRIN_SIDIK_LANJUTAN', 'TGL_SPRIN_SIDIK_LANJUTAN', 'TANGGAL_SPRIN_SIDIK_LANJUTAN',
+                      'NO_SPRIN_GAS_SIDIK_LANJUTAN', 'TGL_SPRIN_GAS_SIDIK_LANJUTAN',
+                      'NO_SP_HENTI_SIDIK', 'TGL_SP_HENTI_SIDIK', 'TANGGAL_SP_HENTI_SIDIK',
+                      'NO_TAP_HENTI_SIDIK', 'TGL_TAP_HENTI_SIDIK', 'TANGGAL_TAP_HENTI_SIDIK',
+                      'NO_PENGANTAR_TAHAP_2', 'NOMOR_PENGANTAR_TAHAP_2', 'TANGGAL_PENGANTAR_TAHAP_2', 'TGL_PENGANTAR_TAHAP_2',
+                      'NO_SPRIN_LEPAS_KAP', 'NOMOR_SPRIN_LEPAS_KAP', 'TGL_SPRIN_LEPAS_KAP', 'TANGGAL_SPRIN_LEPAS_KAP',
+                      'HARI_LEPAS_KAP', 'TANGGAL_LEPAS_KAP', 'TGL_LEPAS_KAP', 'BULAN_LEPAS_KAP', 'TAHUN_LEPAS_KAP', 'TERBILANG_TAHUN_LEPAS_KAP', 'JAM_LEPAS_KAP',
+                      'HARI_HAN_PU', 'TANGGAL_HAN_PU', 'BULAN_HAN_PU', 'TAHUN_HAN_PU', 'TERBILANG_TAHUN_HAN_PU', 'JAM_HAN_PU',
+                      'HARI_HAN_PN1', 'TANGGAL_HAN_PN1', 'BULAN_HAN_PN1', 'TAHUN_HAN_PN1', 'TERBILANG_TAHUN_HAN_PN1', 'JAM_HAN_PN1', 'TEMPAT_HAN_PN1',
+                      'HARI_HAN_PN2', 'TANGGAL_HAN_PN2', 'BULAN_HAN_PN2', 'TAHUN_HAN_PN2', 'TERBILANG_TAHUN_HAN_PN2', 'JAM_HAN_PN2', 'TEMPAT_HAN_PN2',
+                      'LAMA_HARI_HAN', 'HARI_KELUAR_HAN', 'TANGGAL_KELUAR_HAN', 'TGL_KELUAR_HAN',
+                      'BULAN_KELUAR_HAN', 'TAHUN_KELUAR_HAN', 'TERBILANG_TAHUN_KELUAR_HAN',
+                      'TANGGAL_LENGKAP_KELUAR_HAN', 'TGL_RESUME'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (isLepasKapActive && [
+                      'TANGGAL_LEPAS_KAP_DATE', 'TANGGAL_LEPAS_KAP_ISO', 'JAM_LEPAS_KAP_TIME',
+                      'NAMA_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1',
+                      'NAMA_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if ([
+                      'HARI_GELEDAH', 'TANGGAL_GELEDAH', 'TGL_GELEDAH', 'BULAN_GELEDAH', 'TAHUN_GELEDAH', 'TERBILANG_TAHUN_GELEDAH', 'JAM_GELEDAH',
+                      'TANGGAL_GELEDAH_DATE', 'TANGGAL_GELEDAH_ISO', 'JAM_GELEDAH_TIME',
+                      'NO_SPRIN_GELEDAH', 'TGL_SPRIN_GELEDAH', 'TGL_BA_GELEDAH',
+                      'NO_SURAT_IZIN_GELEDAH', 'TGL_SURAT_IZIN_GELEDAH'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (penggeledahanUiCfg.isPenggeledahanDoc && [
+                      'LOKASI_GELEDAH', 'URAIAN_HASIL_GELEDAH',
+                      'NO_TAP_IZIN_GELEDAH', 'TGL_TAP_IZIN_GELEDAH',
+                      'NAMA_PENGHUNI_GELEDAH', 'NIK_PENGHUNI_GELEDAH', 'TTL_PENGHUNI_GELEDAH',
+                      'PEKERJAAN_PENGHUNI_GELEDAH', 'KEWARGANEGARAAN_PENGHUNI_GELEDAH',
+                      'AGAMA_PENGHUNI_GELEDAH', 'ALAMAT_PENGHUNI_GELEDAH',
+                      'NAMA_SAKSI_1', 'NIK_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1', 'JABATAN_SAKSI_1',
+                      'NAMA_SAKSI_2', 'NIK_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2', 'JABATAN_SAKSI_2'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if ([
+                      'TERBILANG_UANG_JAMINAN', 'TERBILANG_UANG_TANGGUNGAN',
+                      'NO_TAP_JAMINAN_HAN', 'TGL_TAP_JAMINAN_HAN',
+                      'NO_SPRIN_TANGGUH_HAN', 'TGL_SPRIN_TANGGUH_HAN',
+                      'NO_SPRIN_CABUT_TANGGUH_HAN', 'TGL_SPRIN_CABUT_TANGGUH_HAN',
+                      'NO_SPRIN_ALIH_HAN', 'TGL_SPRIN_ALIH_HAN',
+                      'HARI_TANGGUH_HAN', 'TANGGAL_TANGGUH_HAN', 'BULAN_TANGGUH_HAN', 'TAHUN_TANGGUH_HAN', 'TERBILANG_TAHUN_TANGGUH_HAN', 'JAM_TANGGUH_HAN',
+                      'TANGGAL_TANGGUH_HAN_DATE', 'TANGGAL_TANGGUH_HAN_ISO', 'JAM_TANGGUH_HAN_TIME',
+                      'HARI_CABUT_TANGGUH', 'TANGGAL_CABUT_TANGGUH', 'BULAN_CABUT_TANGGUH', 'TAHUN_CABUT_TANGGUH', 'TERBILANG_TAHUN_CABUT_TANGGUH', 'JAM_CABUT_TANGGUH',
+                      'TANGGAL_CABUT_TANGGUH_DATE', 'TANGGAL_CABUT_TANGGUH_ISO', 'JAM_CABUT_TANGGUH_TIME',
+                      'HARI_ALIH_HAN', 'TANGGAL_ALIH_HAN', 'BULAN_ALIH_HAN', 'TAHUN_ALIH_HAN', 'TERBILANG_TAHUN_ALIH_HAN', 'JAM_ALIH_HAN',
+                      'TANGGAL_ALIH_HAN_DATE', 'TANGGAL_ALIH_HAN_ISO', 'JAM_ALIH_HAN_TIME'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (penangguhanAlihUiCfg.isPenangguhanAlihDoc && PENANGGUHAN_ALIH_TAG_KEYS.includes(k)) {
+                      return true;
+                    }
+                    if ([
+                      'NO_SPRIN_KELUAR_HAN', 'TGL_SPRIN_KELUAR_HAN',
+                      'NO_SURAT_RAWAT_INAP', 'TGL_SURAT_RAWAT_INAP',
+                      'NO_SPRIN_BANTAR_HAN', 'TGL_SPRIN_BANTAR_HAN',
+                      'NO_SPRIN_CABUT_BANTAR_HAN', 'TGL_SPRIN_CABUT_BANTAR_HAN',
+                      'NO_SPRIN_HAN_LANJUTAN', 'TGL_SPRIN_HAN_LANJUTAN',
+                      'HARI_BANTAR_HAN', 'TANGGAL_BANTAR_HAN', 'BULAN_BANTAR_HAN', 'TAHUN_BANTAR_HAN', 'TERBILANG_TAHUN_BANTAR_HAN', 'JAM_BANTAR_HAN',
+                      'TANGGAL_BANTAR_HAN_DATE', 'TANGGAL_BANTAR_HAN_ISO', 'JAM_BANTAR_HAN_TIME',
+                      'HARI_CABUT_BANTAR', 'TANGGAL_CABUT_BANTAR', 'BULAN_CABUT_BANTAR', 'TAHUN_CABUT_BANTAR', 'TERBILANG_TAHUN_CABUT_BANTAR', 'JAM_CABUT_BANTAR',
+                      'TANGGAL_CABUT_BANTAR_DATE', 'TANGGAL_CABUT_BANTAR_ISO', 'JAM_CABUT_BANTAR_TIME',
+                      'HARI_HAN_LANJUTAN', 'TANGGAL_HAN_LANJUTAN', 'BULAN_HAN_LANJUTAN', 'TAHUN_HAN_LANJUTAN', 'TERBILANG_TAHUN_HAN_LANJUTAN', 'JAM_HAN_LANJUTAN',
+                      'TANGGAL_HAN_LANJUTAN_DATE', 'TANGGAL_HAN_LANJUTAN_ISO', 'JAM_HAN_LANJUTAN_TIME',
+                      'HARI_KABUR', 'TANGGAL_KABUR', 'BULAN_KABUR', 'TAHUN_KABUR', 'TERBILANG_TAHUN_KABUR', 'JAM_KABUR',
+                      'TANGGAL_KABUR_DATE', 'TANGGAL_KABUR_ISO', 'JAM_KABUR_TIME'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (pembantaranLanjutanUiCfg.isPembantaranLanjutanDoc && PEMBANTARAN_LANJUTAN_PERSIST_KEYS.includes(k)) {
+                      return true;
+                    }
+                    if ([
+                      'NO_TAP_HENTI_LIDIK', 'TGL_TAP_HENTI_LIDIK',
+                      'NO_TAP_CABUT_HENTI_SIDIK', 'TGL_TAP_CABUT_HENTI_SIDIK'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (penghentianRjUiCfg.isPenghentianRjDoc && PENGHENTIAN_RJ_PERSIST_KEYS.includes(k)) {
+                      return true;
+                    }
+                    if ([
+                      'NIK_SAKSI_1', 'NIK_SAKSI_2',
+                      'NO_SPRIN_BAWA_SAKSI', 'TGL_SPRIN_BAWA_SAKSI',
+                      'NO_SPGIL_SAKSI_2', 'TGL_SPGIL_SAKSI_2',
+                      'NO_SPGIL_TSK_2', 'TGL_SPGIL_TSK_2',
+                      'NO_SPRIN_SITA', 'TGL_SPRIN_SITA',
+                      'TGL_P21_KN',
+                      ...TAHAP_6_WAKTU_SUFFIXES.flatMap((suf) => [
+                        `HARI_${suf}`, `TANGGAL_${suf}`, `BULAN_${suf}`, `TAHUN_${suf}`, `TERBILANG_TAHUN_${suf}`, `JAM_${suf}`,
+                        `TANGGAL_${suf}_DATE`, `TANGGAL_${suf}_ISO`, `JAM_${suf}_TIME`
+                      ])
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (tahap6UiCfg.isTahap6Doc && !tahap6UiCfg.needsTapTskNotice && (TAHAP_6_TAG_KEYS.includes(k) || TAHAP_6_PERSIST_KEYS.includes(k) || [
+                      'HARI_BA', 'TANGGAL_BA', 'BULAN_BA', 'TAHUN_BA', 'JAM_BA',
+                      'HARI_BA_BAWA', 'TANGGAL_BA_BAWA', 'BULAN_BA_BAWA', 'TAHUN_BA_BAWA', 'JAM_BA_BAWA'
+                    ].includes(k))) {
+                      return true;
+                    }
+                    if (tahap7UiCfg.isTahap7Doc && (TAHAP_7_TAG_KEYS.includes(k) || TAHAP_7_PERSIST_KEYS.includes(k))) {
+                      return true;
+                    }
+                    if (TAHAP_8_TAG_KEYS.includes(k)) {
+                      return true;
+                    }
+                    if (tahap8UiCfg.isTahap8Doc && (TAHAP_8_PERSIST_KEYS.includes(k) || [
+                      'NO_PUTUSAN_PRAPID', 'TGL_PUTUSAN_PRAPID', 'NO_SPRIN_PULIH_HAK', 'TGL_SPRIN_PULIH_HAK',
+                      'HARI_BA', 'TANGGAL_BA', 'BULAN_BA', 'TAHUN_BA', 'JAM_BA'
+                    ].includes(k))) {
+                      return true;
+                    }
+                    if (
+                      k.startsWith('TGL_MULAI_JANG_HAN_') ||
+                      k.startsWith('TANGGAL_MULAI_JANG_HAN_') ||
+                      k.startsWith('TGL_AKHIR_JANG_HAN_') ||
+                      k.startsWith('TANGGAL_AKHIR_JANG_HAN_') ||
+                      k.startsWith('TGL_AKHIR_HAN_') ||
+                      k.startsWith('TANGGAL_AKHIR_HAN_') ||
+                      k.startsWith('NO_SPRIN_HAN_PN_') ||
+                      k.startsWith('NO_SPRIN_HAN_PN') ||
+                      k.startsWith('TGL_SPRIN_HAN_PN_') ||
+                      k.startsWith('TGL_SPRIN_HAN_PN') ||
+                      k.startsWith('TANGGAL_SPRIN_HAN_PN_') ||
+                      k.startsWith('TANGGAL_SPRIN_HAN_PN')
+                    ) {
+                      return true;
+                    }
+                    // 1a. Sembunyikan seluruh field terpecah Surat Panggilan & rujukan Panggilan Ke-1 saat SPGL_TSK_* / SPGL_SAKSI_* aktif
+                    if (
+                      k.startsWith('NO_SPGIL_') ||
+                      k.startsWith('TGL_SPGIL_') ||
+                      k.startsWith('NOMOR_SPGIL_') ||
+                      k.startsWith('TANGGAL_SPGIL_') ||
+                      k.startsWith('NO_SPGL_') ||
+                      k.startsWith('TGL_SPGL_') ||
+                      k.startsWith('NOMOR_SPGL_') ||
+                      k.startsWith('TANGGAL_SPGL_') ||
+                      k.startsWith('NOMOR_PANGGILAN_') ||
+                      k.startsWith('TANGGAL_PANGGILAN_SAKSI_') ||
+                      k.startsWith('TANGGAL_PANGGILAN_TSK_') ||
+                      k.startsWith('TANGGAL_PANGGILAN_TERSANGKA_')
+                    ) {
+                      return true;
+                    }
+                    if (isSpglActive && [
+                      'HARI_PANGGILAN', 'TANGGAL_PANGGILAN', 'TGL_PANGGILAN', 'TANGGAL_PANGGILAN_ISO',
+                      'JAM_PANGGILAN', 'JAM_PANGGILAN_TIME', 'TEMPAT_PANGGILAN',
+                      'MENEMUI_SIAPA', 'NO_HP', 'NO_HP_PENYIDIK', 'HP_PENYIDIK', 'TELEPON_PENYIDIK', 'SELECTED_PEMANGGIL_ID',
+                      'BULAN_SURAT', 'TAHUN_SURAT',
+                      'NAMA_SAKSI', 'SAKSI_NAMA', 'KERJA_SAKSI', 'PEKERJAAN_SAKSI', 'ALAMAT_SAKSI', 'TTL_SAKSI', 'NIK_SAKSI',
+                      'NAMA_TSK', 'KERJA_TSK', 'PEKERJAAN_TSK', 'ALAMAT_TSK', 'NAMA_DIPANGGIL',
+                      'NO_SPGIL_SAKSI_1', 'TGL_SPGIL_SAKSI_1', 'NO_SPGL_SAKSI_1', 'TGL_SPGL_SAKSI_1',
+                      'NOMOR_SPGIL_SAKSI_1', 'TANGGAL_SPGIL_SAKSI_1', 'NOMOR_PANGGILAN_SAKSI_1', 'TANGGAL_PANGGILAN_SAKSI_1',
+                      'NO_SPGIL_TSK_1', 'TGL_SPGIL_TSK_1', 'NO_SPGL_TSK_1', 'TGL_SPGL_TSK_1',
+                      'NOMOR_SPGIL_TSK_1', 'TANGGAL_SPGIL_TSK_1', 'NOMOR_PANGGILAN_TSK_1', 'TANGGAL_PANGGILAN_TSK_1'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    // 1b. Sembunyikan MASA_BERLAKU / SPRIN_MASA_BERLAKU_KAP saat SPRIN_KAP / SPRIN_KAP_DAN_BA aktif (dihitung otomatis H+1)
+                    if (isSprinKapActive && ['MASA_BERLAKU', 'MASA_BERLAKU_KAP', 'SPRIN_MASA_BERLAKU', 'SPRIN_MASA_BERLAKU_KAP', 'TANGGAL_BERLAKU'].includes(k)) {
+                      return true;
+                    }
+                    // 1c. Sembunyikan seluruh input terpecah BA KAP dari Field Tambahan umum karena dirakit melalui 2 Sub-Blok khusus di bawah
+                    if (isBaKapActive && [
+                      'HARI_KAP', 'TANGGAL_KAP', 'TGL_KAP', 'BULAN_KAP', 'TAHUN_KAP',
+                      'TERBILANG_TAHUN_KAP', 'TERBILANG_TAHUN_BA_KAP', 'TAHUN_KAP_TERBILANG',
+                      'JAM_KAP', 'WAKTU_KAP', 'TEMPAT_KAP',
+                      'TANGGAL_BA_KAP', 'JAM_BA_KAP_TIME', 'TANGGAL_PENANGKAPAN', 'JAM_PENANGKAPAN_TIME'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    // 1c-2. Sembunyikan seluruh field pecahan Masa Penahanan & BA Penahanan saat template penahanan/perpanjangan aktif (ditampilkan pada Blok A/B/C)
+                    if (isDetentionActive && [
+                      'MULAI_DITAHAN', 'TANGGAL_MULAI_DITAHAN', 'TGL_MULAI_HAN', 'TANGGAL_MULAI_HAN', 'SPRIN_MULAI_DITAHAN', 'MULAI_PERPANJANGAN',
+                      'AKHIR_DITAHAN', 'TANGGAL_AKHIR_DITAHAN', 'TGL_AKHIR_HAN', 'TANGGAL_AKHIR_HAN', 'SPRIN_AKHIR_DITAHAN', 'AKHIR_PERPANJANGAN',
+                      'TGL_AKHIR_HAN_PENYIDIK', 'TGL_MULAI_JANG_HAN_PU', 'TGL_AKHIR_HAN_PU',
+                      'TGL_MULAI_JANG_HAN_PN1', 'TGL_AKHIR_HAN_PN1', 'TGL_MULAI_JANG_HAN_PN2', 'TGL_AKHIR_HAN_PN2',
+                      'LAMA_PENAHANAN', 'MASA_PENAHANAN',
+                      'TEMPAT_PENAHANAN', 'TEMPAT_HAN', 'TEMPAT_RUTAN_HAN',
+                      'HARI_BA_HAN', 'TANGGAL_BA_HAN', 'BULAN_BA_HAN', 'TAHUN_BA_HAN', 'TERBILANG_TAHUN_BA_HAN', 'JAM_BA_HAN',
+                      'HARI_HAN', 'TANGGAL_HAN', 'TGL_HAN', 'BULAN_HAN', 'TAHUN_HAN', 'TERBILANG_TAHUN_HAN', 'JAM_HAN',
+                      'WAKTU_HAN', 'WAKTU_PENAHANAN',
+                      'TANGGAL_BA_HAN_DATE', 'JAM_BA_HAN_TIME', 'TANGGAL_PELAKSANAAN_HAN', 'JAM_PELAKSANAAN_HAN_TIME'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    if (isKeluarHanActive && [
+                      'TEMPAT_KELUAR_HAN', 'TANGGAL_KELUAR_HAN_DATE',
+                      'MULAI_DITAHAN', 'TANGGAL_MULAI_DITAHAN', 'TGL_MULAI_HAN', 'TANGGAL_MULAI_HAN',
+                      'AKHIR_DITAHAN', 'TANGGAL_AKHIR_DITAHAN', 'TGL_AKHIR_HAN', 'TANGGAL_AKHIR_HAN'
+                    ].includes(k)) {
+                      return true;
+                    }
+                    // 1d. Sembunyikan seluruh TERBILANG_TAHUN_* dari input manual
+                    if (k === 'TERBILANG_TAHUN' || k.startsWith('TERBILANG_TAHUN_') || k.endsWith('_TERBILANG')) {
+                      return true;
+                    }
+                    // 2. Field yang tetap BOLEH diinput operator pada template tertentu (Masa Berlaku Surat pada Sprin selain Sprin Kap, tanggal jadwal gelar perkara, BA lainnya)
+                    const allowedOperatorInputKeys = new Set([
+                      'MASA_BERLAKU',
+                      'MASA_BERLAKU_SURAT',
+                      'MASA_BERLAKU_SPRIN',
+                      'MASA_BERLAKU_SIDIK',
+                      'MASA_BERLAKU_SITA',
+                      'SPRIN_MASA_BERLAKU',
+                      'TANGGAL_BERLAKU',
+                      'TGL_BERLAKU',
+                      'TANGGAL_MASA_BERLAKU',
+                      'TGL_MASA_BERLAKU',
+                      'BERLAKU_SAMPAI',
+                      'BERLAKU_SD',
+                      'DOC_VALIDITY',
+                      'TANGGAL_GELAR_PERKARA',
+                      'TANGGAL_RESUME',
+                      'TANGGAL_BA',
+                      'TANGGAL_BA_BAWA'
+                    ]);
+                    if (allowedOperatorInputKeys.has(k)) {
+                      return false;
+                    }
+                    // 3. Seluruh pola rujukan dokumen arsip pendahulu, tanggal terurai rantai, & data induk LP
+                    if (
+                      k.startsWith('NOMOR_') ||
+                      k.startsWith('NO_') ||
+                      k.startsWith('TANGGAL_') ||
+                      k.startsWith('TGL_') ||
+                      k.startsWith('DASAR_') ||
+                      k.startsWith('TGL_ANGKA_') ||
+                      k.startsWith('TANGGAL_ANGKA_') ||
+                      k.startsWith('TERBILANG_TAHUN_') ||
+                      k.startsWith('TANGGAL_TERURAI_') ||
+                      k.endsWith('_NOMOR') ||
+                      k.endsWith('_NO') ||
+                      k.endsWith('_TANGGAL') ||
+                      k.endsWith('_TGL')
+                    ) {
+                      return true;
+                    }
+                    // 3b. Tanggal terurai (HARI_*, BULAN_*, TAHUN_*) milik surat aktif & rantai arsip KUHAP
+                    const archivedCodes = activeCaseDocs.map(d => (d.template_code || '').toUpperCase().trim()).filter(Boolean);
+                    const chainDatePrefixes = new Set([
+                      'SURAT', 'DOC', 'LP',
+                      'SPRIN_SIDIK', 'SP_SIDIK', 'SIDIK', 'SURAT_PERINTAH_PENYIDIKAN',
+                      'SPGAS_SIDIK', 'SPRIN_GAS_SIDIK', 'SP_GAS_SIDIK', 'GAS_SIDIK',
+                      'SPDP', 'SPDP_TSK', 'SPDP_TERLAPOR',
+                      'TAP_TSK', 'SP_TAP_TSK', 'SP_TAP', 'S_TAP_TSK', 'PENETAPAN_TERSANGKA',
+                      'SPRIN_KAP', 'SP_KAP', 'SPRIN_KAP_DAN_BA',
+                      'SPRIN_HAN', 'SP_HAN', 'SPRIN_HAN_DAN_BA',
+                      'SPRIN_LIDIK', 'SP_LIDIK', 'SPGAS_LIDIK', 'LHP', 'LI',
+                      ...archivedCodes
+                    ]);
+                    for (const prefixMatch of ['HARI_', 'BULAN_', 'TAHUN_']) {
+                      if (k.startsWith(prefixMatch)) {
+                        const suffix = k.slice(prefixMatch.length);
+                        if (chainDatePrefixes.has(suffix)) return true;
                       }
+                    }
+                    // 4. Kunci kode arsip dinamis yang sudah tersimpan di activeCaseDocs
+                    for (const code of archivedCodes) {
+                      if (
+                        k === code ||
+                        k === `NOMOR_${code}` ||
+                        k === `NO_${code}` ||
+                        k === `TANGGAL_${code}` ||
+                        k === `TGL_${code}` ||
+                        k === `DASAR_${code}`
+                      ) {
+                        return true;
+                      }
+                    }
+                    return false;
+                  };
+
+                  const rawTplDynamicFields = Array.isArray(currentTemplate?.dynamic_fields) ? [...currentTemplate.dynamic_fields] : [];
+                  const presetForActiveTpl = MINDIK_PRESETS[activeCanonicalCode] || MINDIK_PRESETS[rawCodeNow] || [];
+                  const presetHasMasaBerlaku = presetForActiveTpl.some(f => String(f.tag || '').toUpperCase() === 'MASA_BERLAKU');
+                  const isSprinRequiringMasaBerlaku =
+                    !isSprinKapActive &&
+                    !isDetentionActive &&
+                    (
+                      presetHasMasaBerlaku ||
+                      activeCanonicalCode.startsWith('SPRIN_SIDIK') ||
+                      activeCanonicalCode.startsWith('SPGAS_SIDIK') ||
+                      activeCanonicalCode.startsWith('SPRIN_GAS_SIDIK') ||
+                      activeCanonicalCode.startsWith('SPRIN_SITA') ||
+                      activeCanonicalCode === 'SPRIN_BUNGKUS_SEGEL' ||
+                      activeCanonicalCode === 'SPRIN_TITIP_RAWAT_BB' ||
+                      activeCanonicalCode === 'SPRIN_LIDIK' ||
+                      activeCanonicalCode === 'SPGAS_LIDIK'
+                    );
+                  const MASA_BERLAKU_FIELD_KEY_SET = new Set([
+                    'MASA_BERLAKU', 'MASA_BERLAKU_SURAT', 'MASA_BERLAKU_SPRIN',
+                    'MASA_BERLAKU_SIDIK', 'MASA_BERLAKU_SITA', 'SPRIN_MASA_BERLAKU',
+                    'TANGGAL_BERLAKU', 'TGL_BERLAKU', 'TANGGAL_MASA_BERLAKU',
+                    'TGL_MASA_BERLAKU', 'BERLAKU_SAMPAI', 'BERLAKU_SD', 'DOC_VALIDITY'
+                  ]);
+                  const hasMasaBerlakuInTplFields = rawTplDynamicFields.some(f =>
+                    MASA_BERLAKU_FIELD_KEY_SET.has(String(f.field_key || f.key || '').toUpperCase().trim())
+                  );
+                  if (isSprinRequiringMasaBerlaku && !hasMasaBerlakuInTplFields) {
+                    rawTplDynamicFields.push({
+                      field_key: 'MASA_BERLAKU',
+                      key: 'MASA_BERLAKU',
+                      label: 'Masa Berlaku Surat',
+                      field_type: 'date'
                     });
                   }
 
-                  const lockedCount = issuedMapByUid.size;
-                  const allCandidateSuspectsLocked =
-                    isIndividualSuspectTemplateActive &&
-                    suspectCandidatesForLock.length > 0 &&
-                    lockedCount >= suspectCandidatesForLock.length;
+                  const operatorDynamicFields = rawTplDynamicFields
+                    .filter(f => !isAutoChainedReferenceField(f.field_key || f.key));
+
+                  const effectiveTglBaKap = toIsoDateString(formValues.TANGGAL_BA_KAP) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const effectiveJamBaKap = formValues.JAM_BA_KAP_TIME || '09:00';
+                  const effectiveTglPenangkapan = toIsoDateString(formValues.TANGGAL_PENANGKAPAN) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const effectiveJamPenangkapan = formValues.JAM_PENANGKAPAN_TIME || '08:00';
+                  const parsedPenangkapanPreview = parseDateParts(effectiveTglPenangkapan);
+                  const hariPenangkapanPreview = parsedPenangkapanPreview.hari || '-';
+                  const tglPenangkapanPreview = effectiveTglPenangkapan ? formatTanggalIndonesia(effectiveTglPenangkapan) : '-';
+                  const jamPenangkapanPreview = formatJamPolri(effectiveJamPenangkapan) || '08.00';
+
+                  const effectiveTglLepasKap = toIsoDateString(formValues.TANGGAL_LEPAS_KAP_DATE) || toIsoDateString(formValues.TANGGAL_LEPAS_KAP) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const effectiveJamLepasKap = formValues.JAM_LEPAS_KAP_TIME || '10:00';
+                  const previewLepasKapTags = buildWaktuBATags(effectiveTglLepasKap, effectiveJamLepasKap, 'LEPAS_KAP', formValues.TANGGAL_SURAT);
+                  const effectiveTglGeledah = toIsoDateString(formValues.TANGGAL_GELEDAH_DATE) || toIsoDateString(formValues.TANGGAL_GELEDAH) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const effectiveJamGeledah = formValues.JAM_GELEDAH_TIME || '10:00';
+                  const previewGeledahTags = buildWaktuBATags(effectiveTglGeledah, effectiveJamGeledah, 'GELEDAH', formValues.TANGGAL_SURAT);
+                  const handleSelectSaksiBa = (slotNum, uid) => {
+                    const chosen = allCaseSubjects.saksi.find(s => String(s._uid) === String(uid));
+                    setFormValues((prev) => {
+                      const next = { ...prev };
+                      if (chosen) {
+                        const normS = normalizeSubjectRecord(chosen, slotNum - 1, 'Saksi') || chosen;
+                        next[`NAMA_SAKSI_${slotNum}`] = normS.nama || '';
+                        next[`NIK_SAKSI_${slotNum}`] = normS.nik || '';
+                        next[`TTL_SAKSI_${slotNum}`] = normS.ttl || '';
+                        next[`PEKERJAAN_SAKSI_${slotNum}`] = normS.pekerjaan || '';
+                        next[`KEWARGANEGARAAN_SAKSI_${slotNum}`] = normS.kewarganegaraan || 'Indonesia';
+                        next[`AGAMA_SAKSI_${slotNum}`] = normS.agama || 'Islam';
+                        next[`ALAMAT_SAKSI_${slotNum}`] = normS.alamat || '';
+                      }
+                      if (penggeledahanUiCfg.isPenggeledahanDoc && currentCase?.id) {
+                        writeGeledahDraft(currentCase, next);
+                      }
+                      if (tahap6UiCfg.isTahap6Doc && currentCase?.id) {
+                        writeTahap6Draft(currentCase, next);
+                      }
+                      if (tahap7UiCfg.isTahap7Doc && currentCase?.id) {
+                        if (tahap7UiCfg.isDpoGroup) {
+                          const targetSubjDpoSaksi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+                          writeDpoDraft(currentCase, targetSubjDpoSaksi, next);
+                        } else if (tahap7UiCfg.isDpbGroup) {
+                          writeDpbDraft(currentCase, next);
+                        } else {
+                          writeTahap7CaseDraft(currentCase, next);
+                        }
+                      }
+                      if (tahap8UiCfg.isTahap8Doc && currentCase?.id) {
+                        if (tahap8UiCfg.perSuspect) {
+                          const targetSubjT8Saksi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+                          writeTahap8TskDraft(currentCase, targetSubjT8Saksi, next);
+                        } else {
+                          writeTahap8CaseDraft(currentCase, next);
+                        }
+                      }
+                      return next;
+                    });
+                    setIsSaved(false);
+                  };
+                  const handleCopyPenghuniFromSuspect = (uid = '') => {
+                    const poolSuspects = selectedTargetSubjects.length > 0
+                      ? selectedTargetSubjects
+                      : (allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects);
+                    const chosen = uid
+                      ? (poolSuspects.find(s => String(s._uid || s.id || '') === String(uid)) || poolSuspects[0])
+                      : (activeSuspect || poolSuspects[0]);
+                    if (!chosen) return;
+                    const normSubj = normalizeSubjectRecord(chosen, 0, 'Tersangka') || chosen;
+                    setFormValues((prev) => {
+                      const next = {
+                        ...prev,
+                        NAMA_PENGHUNI_GELEDAH: normSubj.nama || '',
+                        NIK_PENGHUNI_GELEDAH: normSubj.nik || '',
+                        TTL_PENGHUNI_GELEDAH: normSubj.ttl || '',
+                        PEKERJAAN_PENGHUNI_GELEDAH: normSubj.pekerjaan || '',
+                        KEWARGANEGARAAN_PENGHUNI_GELEDAH: normSubj.kewarganegaraan || 'Indonesia',
+                        AGAMA_PENGHUNI_GELEDAH: normSubj.agama || 'Islam',
+                        ALAMAT_PENGHUNI_GELEDAH: normSubj.alamat || ''
+                      };
+                      if (currentCase?.id) {
+                        writeGeledahDraft(currentCase, next);
+                      }
+                      return next;
+                    });
+                    setIsSaved(false);
+                  };
+
+                  const targetSubjDetUi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+                  const resolvedDetUi = (isDetentionActive || isKeluarHanActive)
+                    ? resolveChainedDetentionDates({
+                      templateCode: rawCodeNow || activeCanonicalCode,
+                      templateTitle: titleNow,
+                      tanggalSuratIso: formValues.TANGGAL_SURAT,
+                      archivedDocs: activeCaseDocs,
+                      targetSuspect: targetSubjDetUi,
+                      explicitStartIso: toIsoDateString(formValues.MULAI_DITAHAN || formValues.TGL_MULAI_HAN || formValues.TANGGAL_MULAI_HAN),
+                      explicitEndIso: toIsoDateString(formValues.AKHIR_DITAHAN || formValues.TGL_AKHIR_HAN || formValues.TANGGAL_AKHIR_HAN)
+                    })
+                    : null;
+                  const effectiveMulaiHanIso = resolvedDetUi?.mulaiIso || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const effectiveAkhirHanIso = resolvedDetUi?.akhirIso || (effectiveMulaiHanIso ? addDaysToIsoDate(effectiveMulaiHanIso, (detentionStageUi.durationDays || 20) - 1) : '');
+                  const lamaHariHanPreview = hitungLamaHariInklusif(effectiveMulaiHanIso, effectiveAkhirHanIso);
+                  const effectiveTglKeluarHan = toIsoDateString(formValues.TANGGAL_KELUAR_HAN_DATE) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const parsedKeluarHanPreview = parseDateParts(effectiveTglKeluarHan);
+                  const effectiveTempatKeluarHan = formValues.TEMPAT_KELUAR_HAN || formValues.TEMPAT_SURAT || 'Tirawuta';
+                  const effectiveTempatHan = formValues.TEMPAT_PENAHANAN ?? formValues.TEMPAT_HAN ?? 'Rumah Tahanan Negara Polres Kolaka Timur';
+                  const effectiveTglBaHan = toIsoDateString(formValues.TANGGAL_BA_HAN_DATE) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
+                  const effectiveJamBaHan = formValues.JAM_BA_HAN_TIME || '09:00';
+                  const effectiveTglPelaksanaanHan = toIsoDateString(formValues.TANGGAL_PELAKSANAAN_HAN) || effectiveMulaiHanIso || '';
+                  const effectiveJamPelaksanaanHan = formValues.JAM_PELAKSANAAN_HAN_TIME || '08:30';
+                  const parsedPelaksanaanHanPreview = parseDateParts(effectiveTglPelaksanaanHan);
+                  const hariPelaksanaanHanPreview = parsedPelaksanaanHanPreview.hari || '-';
+                  const tglPelaksanaanHanPreview = effectiveTglPelaksanaanHan ? formatTanggalIndonesia(effectiveTglPelaksanaanHan) : '-';
+                  const jamPelaksanaanHanPreview = formatJamPolri(effectiveJamPelaksanaanHan) || '08.30';
+
+                  const defaultSpglDateIso = formValues.TANGGAL_SURAT ? (addDaysToIsoDate(formValues.TANGGAL_SURAT, 3) || toIsoDateString(formValues.TANGGAL_SURAT)) : '';
+                  const effectiveTglPanggilanIso = toIsoDateString(formValues.TANGGAL_PANGGILAN_ISO) || defaultSpglDateIso || '';
+                  const effectiveJamPanggilanTime = formValues.JAM_PANGGILAN_TIME || '09:00';
+                  const effectiveTempatPanggilan =
+                    (formValues.TEMPAT_PANGGILAN && !/^(\.{2,}|\u2026+|-)$/.test(String(formValues.TEMPAT_PANGGILAN).trim()))
+                      ? formValues.TEMPAT_PANGGILAN
+                      : 'Ruang Unit Idik Satreskrim';
+                  const parsedPanggilanPreview = parseDateParts(effectiveTglPanggilanIso);
+                  const hariPanggilanPreview = parsedPanggilanPreview.hari || '-';
+                  const tglPanggilanPreview = effectiveTglPanggilanIso ? formatTanggalIndonesia(effectiveTglPanggilanIso) : '-';
+                  const jamPanggilanPreview = formatJamPolri(effectiveJamPanggilanTime) || '09.00';
+
+                  const selectedPemanggilOfficer =
+                    directoryInvestigatorsList.find(inv => String(inv.id) === String(formValues.SELECTED_PEMANGGIL_ID)) ||
+                    directoryInvestigatorsList.find(inv => inv.fullLabel === String(formValues.MENEMUI_SIAPA || '').trim()) ||
+                    directoryInvestigatorsList[0] ||
+                    null;
+                  const effectiveMenemuiSiapa =
+                    formValues.MENEMUI_SIAPA ||
+                    selectedPemanggilOfficer?.fullLabel ||
+                    '';
+                  const effectiveNoHpPemanggil =
+                    formValues.NO_HP ??
+                    formValues.NO_HP_PENYIDIK ??
+                    formValues.HP_PENYIDIK ??
+                    selectedPemanggilOfficer?.phone ??
+                    '';
+                  const filteredDirectoryInvestigators = directoryInvestigatorsList.filter((inv) => {
+                    const q = pemanggilSearchQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      inv.fullLabel.toLowerCase().includes(q) ||
+                      inv.nrp.toLowerCase().includes(q) ||
+                      inv.jabatan.toLowerCase().includes(q) ||
+                      inv.phone.toLowerCase().includes(q)
+                    );
+                  });
+
+                  const handleSelectPemanggilOfficer = (inv) => {
+                    if (!inv) return;
+                    const autoJabPemanggil = resolveJabatanPenyidikByPangkat(inv.pangkatSingkat || inv.pangkat, inv.jabatan);
+                    setFormValues((prev) => ({
+                      ...prev,
+                      SELECTED_PEMANGGIL_ID: inv.id,
+                      MENEMUI_SIAPA: inv.fullLabel,
+                      JABATAN_PEMANGGIL: autoJabPemanggil,
+                      JABATAN_PEMANGGIL_UPPER: autoJabPemanggil.toUpperCase(),
+                      MENEMUI_JABATAN: autoJabPemanggil,
+                      NO_HP: inv.phone || '',
+                      no_hp: inv.phone || '',
+                      NO_HP_PENYIDIK: inv.phone || '',
+                      HP_PENYIDIK: inv.phone || '',
+                      TELEPON_PENYIDIK: inv.phone || ''
+                    }));
+                    setIsPemanggilDropdownOpen(false);
+                    setPemanggilSearchQuery('');
+                    setIsSaved(false);
+                  };
+
+                  if (
+                    !isBaKapActive &&
+                    !isLepasKapActive &&
+                    !isDetentionActive &&
+                    !isKeluarHanActive &&
+                    !isSpglActive &&
+                    !penggeledahanUiCfg.isPenggeledahanDoc &&
+                    !penangguhanAlihUiCfg.isPenangguhanAlihDoc &&
+                    !pembantaranLanjutanUiCfg.isPembantaranLanjutanDoc &&
+                    !penghentianRjUiCfg.isPenghentianRjDoc &&
+                    !tahap6UiCfg.isTahap6Doc &&
+                    !tahap7UiCfg.isTahap7Doc &&
+                    !tahap8UiCfg.isTahap8Doc &&
+                    operatorDynamicFields.length === 0
+                  ) return null;
 
                   return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {isIndividualSuspectTemplateActive && lockedCount > 0 && (
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: '8px',
-                          padding: '6px 10px',
-                          borderRadius: '8px',
-                          background: '#0B0E14',
-                          border: '1px solid rgba(148, 163, 184, 0.20)'
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#CBD5E1' }}>
-                            <Lock size={12} color={isEmergencySuspectUnlock ? '#F59E0B' : '#10B981'} />
-                            <span>
-                              Penguncian Per-Tersangka Aktif: <strong>{lockedCount}</strong> dari <strong>{suspectCandidatesForLock.length}</strong> subjek sudah memiliki arsip <strong>{titleSubjLock}</strong>.
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setIsEmergencySuspectUnlock((prev) => !prev)}
-                            style={{
-                              padding: '3px 9px',
-                              borderRadius: '6px',
-                              fontSize: '10.5px',
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '5px',
-                              background: isEmergencySuspectUnlock ? 'rgba(245, 158, 11, 0.18)' : 'rgba(255, 42, 42, 0.14)',
-                              border: isEmergencySuspectUnlock ? '1px solid rgba(245, 158, 11, 0.55)' : '1px solid rgba(255, 42, 42, 0.45)',
-                              color: isEmergencySuspectUnlock ? '#FDE68A' : '#FCA5A5'
-                            }}
-                          >
-                            {isEmergencySuspectUnlock ? <Unlock size={11} /> : <Lock size={11} />}
-                            <span>{isEmergencySuspectUnlock ? 'Kunci Kembali Subjek Terbit' : 'Buka Kunci Darurat'}</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {allCandidateSuspectsLocked && (
-                        <div style={{
-                          padding: '9px 12px',
-                          borderRadius: '8px',
-                          background: 'rgba(245, 158, 11, 0.12)',
-                          border: '1px solid rgba(245, 158, 11, 0.42)',
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '8px',
-                          fontSize: '11.5px',
-                          color: '#FDE68A',
-                          lineHeight: 1.45
-                        }}>
-                          <AlertTriangle size={15} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />
-                          <span>
-                            Seluruh tersangka pada perkara ini sudah memiliki arsip <strong>{titleSubjLock}</strong>. Hapus arsip terkait jika ingin menerbitkan ulang, atau gunakan <strong>Buka Kunci Darurat</strong> untuk revisi.
-                          </span>
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', maxHeight: '160px', overflowY: 'auto' }}>
-                        {visibleSubjects.map((subj) => {
-                          const issuedDocForSubj = issuedMapByUid.get(subj._uid) || null;
-                          const isLockedForSubj = Boolean(
-                            isIndividualSuspectTemplateActive &&
-                            issuedDocForSubj &&
-                            !isEmergencySuspectUnlock
-                          );
-                          const isChecked = !isLockedForSubj && Boolean(
-                            selectedTargetSubjectKeys.includes(subj._uid) ||
-                            (selectedTargetSubjectKeys.length === 0 && activeSuspect && subj.nama === activeSuspect.nama)
-                          );
-                          const issuedNoLabel = issuedDocForSubj?.doc_number || issuedDocForSubj?.nomor_surat || '';
-
-                          return (
-                            <label
-                              key={subj._uid}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '7px',
-                                padding: '5px 10px',
-                                borderRadius: '8px',
-                                cursor: isLockedForSubj ? 'not-allowed' : 'pointer',
-                                fontSize: '11.5px',
-                                background: isLockedForSubj
-                                  ? 'rgba(15, 23, 42, 0.65)'
-                                  : (isChecked ? 'rgba(255, 42, 42, 0.18)' : '#0B0E14'),
-                                border: isLockedForSubj
-                                  ? '1px solid rgba(16, 185, 129, 0.35)'
-                                  : (isChecked ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)'),
-                                color: isLockedForSubj ? '#94A3B8' : '#FFFFFF',
-                                opacity: isLockedForSubj ? 0.78 : 1,
-                                userSelect: 'none'
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                disabled={isLockedForSubj}
-                                onChange={(e) => {
-                                  if (isLockedForSubj) return;
-                                  let nextKeys;
-                                  if (isIndividualSuspectTemplateActive) {
-                                    // Untuk surat individual per-tersangka, memilih satu tersangka langsung memfokuskan surat pada tersangka tersebut
-                                    nextKeys = e.target.checked ? [subj._uid] : [];
-                                  } else {
-                                    const effectiveBaseKeys = selectedTargetSubjectKeys.length > 0
-                                      ? selectedTargetSubjectKeys.filter(k => k !== '__NONE__')
-                                      : allCaseSubjects.all
-                                        .filter(s => activeSuspect && s.nama === activeSuspect.nama)
-                                        .map(s => s._uid);
-                                    if (e.target.checked) {
-                                      nextKeys = [...new Set([...effectiveBaseKeys, subj._uid])];
-                                    } else {
-                                      nextKeys = effectiveBaseKeys.filter(k => k !== subj._uid);
-                                    }
-                                  }
-                                  setSelectedTargetSubjectKeys(nextKeys.length > 0 ? nextKeys : ['__NONE__']);
-                                  const nextSelectedObjs = allCaseSubjects.all.filter(s => nextKeys.includes(s._uid));
-                                  applyUniversalSelectedSubjects(nextSelectedObjs);
-                                }}
-                                style={{ accentColor: '#FF2A2A', cursor: isLockedForSubj ? 'not-allowed' : 'pointer' }}
-                              />
-                              {issuedDocForSubj && (
-                                <Lock size={12} color={isLockedForSubj ? '#10B981' : '#F59E0B'} style={{ flexShrink: 0 }} />
-                              )}
-                              <span style={{ fontWeight: 700 }}>{subj.nama_lengkap || subj.nama}</span>
-                              {issuedDocForSubj ? (
-                                <span
-                                  className="mono"
-                                  style={{
-                                    fontSize: '9.5px',
-                                    fontWeight: 700,
-                                    padding: '1px 7px',
-                                    borderRadius: '999px',
-                                    background: isLockedForSubj ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.18)',
-                                    border: isLockedForSubj ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(245, 158, 11, 0.45)',
-                                    color: isLockedForSubj ? '#6EE7B7' : '#FDE68A'
-                                  }}
-                                >
-                                  Terkunci • Sudah Terbit ({issuedNoLabel})
-                                </span>
-                              ) : (
-                                <span style={{
-                                  fontSize: '9.5px',
-                                  padding: '1px 6px',
-                                  borderRadius: '999px',
-                                  background: 'rgba(255, 255, 255, 0.08)',
-                                  color: '#CBD5E1'
-                                }}>
-                                  {subj._categoryLabel}
-                                </span>
-                              )}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-
-            {/* Dynamic Fields dari Template Studio (Grid 2 Kolom, variabel rujukan otomatis tetap disembunyikan) */}
-            {(() => {
-              const rawCodeNow = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
-              const titleNow = currentTemplate?.title || currentTemplate?.name || '';
-              const isSprinKapActive =
-                activeCanonicalCode === 'SPRIN_KAP' ||
-                activeCanonicalCode === 'SPRIN_KAP_DAN_BA' ||
-                rawCodeNow === 'SPRIN_KAP' ||
-                rawCodeNow === 'SPRIN_KAP_DAN_BA';
-              const isBaKapActive =
-                activeCanonicalCode === 'SPRIN_KAP_DAN_BA' ||
-                activeCanonicalCode === 'BA_KAP' ||
-                rawCodeNow === 'SPRIN_KAP_DAN_BA' ||
-                rawCodeNow === 'BA_KAP';
-              const isLepasKapActive =
-                activeCanonicalCode === 'SPRIN_LEPAS_KAP_DAN_BA' ||
-                rawCodeNow === '10.2_SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA' ||
-                rawCodeNow === 'SPRIN_LEPAS_KAP_DAN_BA' ||
-                rawCodeNow === 'SPRIN_PELEPASAN_PENANGKAPAN_DAN_BA' ||
-                rawCodeNow === 'SPRIN_LEPAS_KAP';
-              const penggeledahanUiCfg = getPenggeledahanConfig(rawCodeNow || activeCanonicalCode, titleNow);
-              const penangguhanAlihUiCfg = getPenangguhanAlihConfig(rawCodeNow || activeCanonicalCode, titleNow);
-              const pembantaranLanjutanUiCfg = getPembantaranLanjutanConfig(rawCodeNow || activeCanonicalCode, titleNow);
-              const penghentianRjUiCfg = getPenghentianRjConfig(rawCodeNow || activeCanonicalCode, titleNow);
-              const detentionStageUi = getDetentionStageConfig(rawCodeNow || activeCanonicalCode, titleNow);
-              const isDetentionActive = detentionStageUi.isDetentionDoc;
-              const isKeluarHanActive =
-                Boolean(detentionStageUi.isKeluarHanDoc) ||
-                activeCanonicalCode === 'SPRIN_KELUAR_HAN' ||
-                rawCodeNow.includes('KELUAR_HAN');
-              const isBaHanActive = isDetentionActive && detentionStageUi.hasBa;
-              const isSpglActive =
-                activeCanonicalCode.startsWith('SPGL_') ||
-                rawCodeNow.startsWith('SPGL_') ||
-                rawCodeNow.includes('PANGGIL');
-
-              // Filter keluar seluruh variabel rujukan dokumen pendahulu & arsip yang sudah terinjeksi otomatis di latar belakang
-              const isAutoChainedReferenceField = (rawKey) => {
-                const k = String(rawKey || '').toUpperCase().trim();
-                if (!k) return true;
-                // 1. Field Nomor & Tanggal Surat utama yang sudah punya input khusus di atas, termasuk TANGGAL_SURAT_HARI/BULAN/TAHUN, BULAN_SURAT, TAHUN_SURAT, Jabatan Penyidik, No. HP Penyidik Penanganan, & Alias Rujukan Penahanan/Dkk otomatis
-                if ([
-                  'NOMOR_SURAT', 'NO_SURAT', 'DOC_NO', 'TANGGAL_SURAT', 'DOC_DATE', 'TGL_SURAT',
-                  'NOMOR_SURAT_HEADER', 'TANGGAL_SURAT_HEADER',
-                  'HARI_SURAT', 'TANGGAL_ANGKA_SURAT', 'TGL_ANGKA_SURAT',
-                  'TANGGAL_SURAT_HARI', 'TGL_SURAT_HARI',
-                  'TANGGAL_SURAT_BULAN', 'TANGGAL_SURAT_BULAN_UPPER', 'TGL_SURAT_BULAN',
-                  'TANGGAL_SURAT_TAHUN', 'TGL_SURAT_TAHUN',
-                  'BULAN_SURAT', 'BULAN_SURAT_UPPER', 'TAHUN_SURAT',
-                  'HARI_DOC', 'TANGGAL_ANGKA_DOC', 'TGL_ANGKA_DOC',
-                  'TANGGAL_DOC_HARI', 'TGL_DOC_HARI',
-                  'TANGGAL_DOC_BULAN', 'TANGGAL_DOC_BULAN_UPPER', 'TGL_DOC_BULAN',
-                  'TANGGAL_DOC_TAHUN', 'TGL_DOC_TAHUN',
-                  'BULAN_DOC', 'BULAN_DOC_UPPER', 'TAHUN_DOC',
-                  'PENYIDIK_PENANGAN_NO_HP', 'NO_HP_PENYIDIK_PENANGAN', 'PENYIDIK_PENANGAN_HP',
-                  'PENYIDIK_PENANGAN_JABATAN', 'PENYIDIK_PENANGAN_JABATAN_UPPER',
-                  'PENYIDIK_JABATAN', 'PENYIDIK_JABATAN_UPPER',
-                  'JABATAN_PEMANGGIL', 'JABATAN_PEMANGGIL_UPPER', 'MENEMUI_JABATAN',
-                  'IS_SINGLE_TSK', 'IS_MULTI_TSK', 'IS_SINGLE_TERLAPOR', 'IS_MULTI_TERLAPOR',
-                  'JUMLAH_TERSANGKA_TERBILANG', 'JUMLAH_TERLAPOR_TERBILANG',
-                  'BARANG_BUKTI', 'NAMA_BARANG_BUKTI',
-                  'NOMOR_PENGANTAR_KEMBALI_P19', 'TANGGAL_PENGANTAR_KEMBALI_P19',
-                  'NO_PENGANTAR_KEMBALI_P19', 'TGL_PENGANTAR_KEMBALI_P19',
-                  'NOMOR_PENGANTAR_TAHAP_1_P19', 'TANGGAL_PENGANTAR_TAHAP_1_P19',
-                  'NO_PENGANTAR_TAHAP_1_P19', 'TGL_PENGANTAR_TAHAP_1_P19',
-                  'NAMA_TERSANGKA_DKK', 'NAMA_TERSANGKA_PERIHAL',
-                  'TEMPAT_HAN', 'TEMPAT_PENAHANAN', 'TEMPAT_RUTAN_HAN',
-                  'TANGGAL_AKHIR_HAN_PENYIDIK', 'TGL_AKHIR_HAN_PENYIDIK',
-                  'NO_SPRIN_HAN_KN', 'TGL_SPRIN_HAN_KN', 'TANGGAL_SPRIN_HAN_KN',
-                  'NO_PANJANG_HAN_KN', 'TGL_PANJANG_HAN_KN', 'PANJANG_HAN_KN',
-                  'NO_TAP_HAN_PN_1', 'TGL_TAP_HAN_PN_1', 'TAP_HAN_PN_1',
-                  'NO_TAP_HAN_PN_2', 'TGL_TAP_HAN_PN_2', 'TAP_HAN_PN_2',
-                  'NO_SPRIN_LIDIK', 'TGL_SPRIN_LIDIK', 'TANGGAL_SPRIN_LIDIK',
-                  'NO_SPRIN_GAS_LIDIK', 'TGL_SPRIN_GAS_LIDIK', 'TANGGAL_SPGAS_LIDIK', 'NOMOR_SPGAS_LIDIK',
-                  'NOMOR_LI', 'NO_LI', 'TANGGAL_LI', 'TGL_LI',
-                  'NO_SPRIN_SIDIK_LANJUTAN', 'TGL_SPRIN_SIDIK_LANJUTAN', 'TANGGAL_SPRIN_SIDIK_LANJUTAN',
-                  'NO_SPRIN_GAS_SIDIK_LANJUTAN', 'TGL_SPRIN_GAS_SIDIK_LANJUTAN',
-                  'NO_SP_HENTI_SIDIK', 'TGL_SP_HENTI_SIDIK', 'TANGGAL_SP_HENTI_SIDIK',
-                  'NO_TAP_HENTI_SIDIK', 'TGL_TAP_HENTI_SIDIK', 'TANGGAL_TAP_HENTI_SIDIK',
-                  'NO_PENGANTAR_TAHAP_2', 'NOMOR_PENGANTAR_TAHAP_2', 'TANGGAL_PENGANTAR_TAHAP_2', 'TGL_PENGANTAR_TAHAP_2',
-                  'NO_SPRIN_LEPAS_KAP', 'NOMOR_SPRIN_LEPAS_KAP', 'TGL_SPRIN_LEPAS_KAP', 'TANGGAL_SPRIN_LEPAS_KAP',
-                  'HARI_LEPAS_KAP', 'TANGGAL_LEPAS_KAP', 'TGL_LEPAS_KAP', 'BULAN_LEPAS_KAP', 'TAHUN_LEPAS_KAP', 'TERBILANG_TAHUN_LEPAS_KAP', 'JAM_LEPAS_KAP',
-                  'HARI_HAN_PU', 'TANGGAL_HAN_PU', 'BULAN_HAN_PU', 'TAHUN_HAN_PU', 'TERBILANG_TAHUN_HAN_PU', 'JAM_HAN_PU',
-                  'HARI_HAN_PN1', 'TANGGAL_HAN_PN1', 'BULAN_HAN_PN1', 'TAHUN_HAN_PN1', 'TERBILANG_TAHUN_HAN_PN1', 'JAM_HAN_PN1', 'TEMPAT_HAN_PN1',
-                  'HARI_HAN_PN2', 'TANGGAL_HAN_PN2', 'BULAN_HAN_PN2', 'TAHUN_HAN_PN2', 'TERBILANG_TAHUN_HAN_PN2', 'JAM_HAN_PN2', 'TEMPAT_HAN_PN2',
-                  'LAMA_HARI_HAN', 'HARI_KELUAR_HAN', 'TANGGAL_KELUAR_HAN', 'TGL_KELUAR_HAN',
-                  'BULAN_KELUAR_HAN', 'TAHUN_KELUAR_HAN', 'TERBILANG_TAHUN_KELUAR_HAN',
-                  'TANGGAL_LENGKAP_KELUAR_HAN', 'TGL_RESUME'
-                ].includes(k)) {
-                  return true;
-                }
-                if (isLepasKapActive && [
-                  'TANGGAL_LEPAS_KAP_DATE', 'TANGGAL_LEPAS_KAP_ISO', 'JAM_LEPAS_KAP_TIME',
-                  'NAMA_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1',
-                  'NAMA_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2'
-                ].includes(k)) {
-                  return true;
-                }
-                if ([
-                  'HARI_GELEDAH', 'TANGGAL_GELEDAH', 'TGL_GELEDAH', 'BULAN_GELEDAH', 'TAHUN_GELEDAH', 'TERBILANG_TAHUN_GELEDAH', 'JAM_GELEDAH',
-                  'TANGGAL_GELEDAH_DATE', 'TANGGAL_GELEDAH_ISO', 'JAM_GELEDAH_TIME',
-                  'NO_SPRIN_GELEDAH', 'TGL_SPRIN_GELEDAH', 'TGL_BA_GELEDAH',
-                  'NO_SURAT_IZIN_GELEDAH', 'TGL_SURAT_IZIN_GELEDAH'
-                ].includes(k)) {
-                  return true;
-                }
-                if (penggeledahanUiCfg.isPenggeledahanDoc && [
-                  'LOKASI_GELEDAH', 'URAIAN_HASIL_GELEDAH',
-                  'NO_TAP_IZIN_GELEDAH', 'TGL_TAP_IZIN_GELEDAH',
-                  'NAMA_PENGHUNI_GELEDAH', 'NIK_PENGHUNI_GELEDAH', 'TTL_PENGHUNI_GELEDAH',
-                  'PEKERJAAN_PENGHUNI_GELEDAH', 'KEWARGANEGARAAN_PENGHUNI_GELEDAH',
-                  'AGAMA_PENGHUNI_GELEDAH', 'ALAMAT_PENGHUNI_GELEDAH',
-                  'NAMA_SAKSI_1', 'TTL_SAKSI_1', 'PEKERJAAN_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'ALAMAT_SAKSI_1', 'JABATAN_SAKSI_1',
-                  'NAMA_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2', 'JABATAN_SAKSI_2'
-                ].includes(k)) {
-                  return true;
-                }
-                if ([
-                  'TERBILANG_UANG_JAMINAN', 'TERBILANG_UANG_TANGGUNGAN',
-                  'NO_TAP_JAMINAN_HAN', 'TGL_TAP_JAMINAN_HAN',
-                  'NO_SPRIN_TANGGUH_HAN', 'TGL_SPRIN_TANGGUH_HAN',
-                  'NO_SPRIN_CABUT_TANGGUH_HAN', 'TGL_SPRIN_CABUT_TANGGUH_HAN',
-                  'NO_SPRIN_ALIH_HAN', 'TGL_SPRIN_ALIH_HAN',
-                  'HARI_TANGGUH_HAN', 'TANGGAL_TANGGUH_HAN', 'BULAN_TANGGUH_HAN', 'TAHUN_TANGGUH_HAN', 'TERBILANG_TAHUN_TANGGUH_HAN', 'JAM_TANGGUH_HAN',
-                  'TANGGAL_TANGGUH_HAN_DATE', 'TANGGAL_TANGGUH_HAN_ISO', 'JAM_TANGGUH_HAN_TIME',
-                  'HARI_CABUT_TANGGUH', 'TANGGAL_CABUT_TANGGUH', 'BULAN_CABUT_TANGGUH', 'TAHUN_CABUT_TANGGUH', 'TERBILANG_TAHUN_CABUT_TANGGUH', 'JAM_CABUT_TANGGUH',
-                  'TANGGAL_CABUT_TANGGUH_DATE', 'TANGGAL_CABUT_TANGGUH_ISO', 'JAM_CABUT_TANGGUH_TIME',
-                  'HARI_ALIH_HAN', 'TANGGAL_ALIH_HAN', 'BULAN_ALIH_HAN', 'TAHUN_ALIH_HAN', 'TERBILANG_TAHUN_ALIH_HAN', 'JAM_ALIH_HAN',
-                  'TANGGAL_ALIH_HAN_DATE', 'TANGGAL_ALIH_HAN_ISO', 'JAM_ALIH_HAN_TIME'
-                ].includes(k)) {
-                  return true;
-                }
-                if (penangguhanAlihUiCfg.isPenangguhanAlihDoc && PENANGGUHAN_ALIH_TAG_KEYS.includes(k)) {
-                  return true;
-                }
-                if ([
-                  'NO_SPRIN_KELUAR_HAN', 'TGL_SPRIN_KELUAR_HAN',
-                  'NO_SURAT_RAWAT_INAP', 'TGL_SURAT_RAWAT_INAP',
-                  'NO_SPRIN_BANTAR_HAN', 'TGL_SPRIN_BANTAR_HAN',
-                  'NO_SPRIN_CABUT_BANTAR_HAN', 'TGL_SPRIN_CABUT_BANTAR_HAN',
-                  'NO_SPRIN_HAN_LANJUTAN', 'TGL_SPRIN_HAN_LANJUTAN',
-                  'HARI_BANTAR_HAN', 'TANGGAL_BANTAR_HAN', 'BULAN_BANTAR_HAN', 'TAHUN_BANTAR_HAN', 'TERBILANG_TAHUN_BANTAR_HAN', 'JAM_BANTAR_HAN',
-                  'TANGGAL_BANTAR_HAN_DATE', 'TANGGAL_BANTAR_HAN_ISO', 'JAM_BANTAR_HAN_TIME',
-                  'HARI_CABUT_BANTAR', 'TANGGAL_CABUT_BANTAR', 'BULAN_CABUT_BANTAR', 'TAHUN_CABUT_BANTAR', 'TERBILANG_TAHUN_CABUT_BANTAR', 'JAM_CABUT_BANTAR',
-                  'TANGGAL_CABUT_BANTAR_DATE', 'TANGGAL_CABUT_BANTAR_ISO', 'JAM_CABUT_BANTAR_TIME',
-                  'HARI_HAN_LANJUTAN', 'TANGGAL_HAN_LANJUTAN', 'BULAN_HAN_LANJUTAN', 'TAHUN_HAN_LANJUTAN', 'TERBILANG_TAHUN_HAN_LANJUTAN', 'JAM_HAN_LANJUTAN',
-                  'TANGGAL_HAN_LANJUTAN_DATE', 'TANGGAL_HAN_LANJUTAN_ISO', 'JAM_HAN_LANJUTAN_TIME',
-                  'HARI_KABUR', 'TANGGAL_KABUR', 'BULAN_KABUR', 'TAHUN_KABUR', 'TERBILANG_TAHUN_KABUR', 'JAM_KABUR',
-                  'TANGGAL_KABUR_DATE', 'TANGGAL_KABUR_ISO', 'JAM_KABUR_TIME'
-                ].includes(k)) {
-                  return true;
-                }
-                if (pembantaranLanjutanUiCfg.isPembantaranLanjutanDoc && PEMBANTARAN_LANJUTAN_PERSIST_KEYS.includes(k)) {
-                  return true;
-                }
-                if ([
-                  'NO_TAP_HENTI_LIDIK', 'TGL_TAP_HENTI_LIDIK',
-                  'NO_TAP_CABUT_HENTI_SIDIK', 'TGL_TAP_CABUT_HENTI_SIDIK'
-                ].includes(k)) {
-                  return true;
-                }
-                if (penghentianRjUiCfg.isPenghentianRjDoc && PENGHENTIAN_RJ_PERSIST_KEYS.includes(k)) {
-                  return true;
-                }
-                if (
-                  k.startsWith('TGL_MULAI_JANG_HAN_') ||
-                  k.startsWith('TANGGAL_MULAI_JANG_HAN_') ||
-                  k.startsWith('TGL_AKHIR_JANG_HAN_') ||
-                  k.startsWith('TANGGAL_AKHIR_JANG_HAN_') ||
-                  k.startsWith('TGL_AKHIR_HAN_') ||
-                  k.startsWith('TANGGAL_AKHIR_HAN_') ||
-                  k.startsWith('NO_SPRIN_HAN_PN_') ||
-                  k.startsWith('NO_SPRIN_HAN_PN') ||
-                  k.startsWith('TGL_SPRIN_HAN_PN_') ||
-                  k.startsWith('TGL_SPRIN_HAN_PN') ||
-                  k.startsWith('TANGGAL_SPRIN_HAN_PN_') ||
-                  k.startsWith('TANGGAL_SPRIN_HAN_PN')
-                ) {
-                  return true;
-                }
-                // 1a. Sembunyikan seluruh field terpecah Surat Panggilan & rujukan Panggilan Ke-1 saat SPGL_TSK_* / SPGL_SAKSI_* aktif
-                if (
-                  k.startsWith('NO_SPGIL_') ||
-                  k.startsWith('TGL_SPGIL_') ||
-                  k.startsWith('NOMOR_SPGIL_') ||
-                  k.startsWith('TANGGAL_SPGIL_') ||
-                  k.startsWith('NO_SPGL_') ||
-                  k.startsWith('TGL_SPGL_') ||
-                  k.startsWith('NOMOR_SPGL_') ||
-                  k.startsWith('TANGGAL_SPGL_') ||
-                  k.startsWith('NOMOR_PANGGILAN_') ||
-                  k.startsWith('TANGGAL_PANGGILAN_SAKSI_') ||
-                  k.startsWith('TANGGAL_PANGGILAN_TSK_') ||
-                  k.startsWith('TANGGAL_PANGGILAN_TERSANGKA_')
-                ) {
-                  return true;
-                }
-                if (isSpglActive && [
-                  'HARI_PANGGILAN', 'TANGGAL_PANGGILAN', 'TGL_PANGGILAN', 'TANGGAL_PANGGILAN_ISO',
-                  'JAM_PANGGILAN', 'JAM_PANGGILAN_TIME', 'TEMPAT_PANGGILAN',
-                  'MENEMUI_SIAPA', 'NO_HP', 'NO_HP_PENYIDIK', 'HP_PENYIDIK', 'TELEPON_PENYIDIK', 'SELECTED_PEMANGGIL_ID',
-                  'BULAN_SURAT', 'TAHUN_SURAT',
-                  'NAMA_SAKSI', 'SAKSI_NAMA', 'KERJA_SAKSI', 'PEKERJAAN_SAKSI', 'ALAMAT_SAKSI', 'TTL_SAKSI', 'NIK_SAKSI',
-                  'NAMA_TSK', 'KERJA_TSK', 'PEKERJAAN_TSK', 'ALAMAT_TSK', 'NAMA_DIPANGGIL',
-                  'NO_SPGIL_SAKSI_1', 'TGL_SPGIL_SAKSI_1', 'NO_SPGL_SAKSI_1', 'TGL_SPGL_SAKSI_1',
-                  'NOMOR_SPGIL_SAKSI_1', 'TANGGAL_SPGIL_SAKSI_1', 'NOMOR_PANGGILAN_SAKSI_1', 'TANGGAL_PANGGILAN_SAKSI_1',
-                  'NO_SPGIL_TSK_1', 'TGL_SPGIL_TSK_1', 'NO_SPGL_TSK_1', 'TGL_SPGL_TSK_1',
-                  'NOMOR_SPGIL_TSK_1', 'TANGGAL_SPGIL_TSK_1', 'NOMOR_PANGGILAN_TSK_1', 'TANGGAL_PANGGILAN_TSK_1'
-                ].includes(k)) {
-                  return true;
-                }
-                // 1b. Sembunyikan MASA_BERLAKU / SPRIN_MASA_BERLAKU_KAP saat SPRIN_KAP / SPRIN_KAP_DAN_BA aktif (dihitung otomatis H+1)
-                if (isSprinKapActive && ['MASA_BERLAKU', 'MASA_BERLAKU_KAP', 'SPRIN_MASA_BERLAKU', 'SPRIN_MASA_BERLAKU_KAP', 'TANGGAL_BERLAKU'].includes(k)) {
-                  return true;
-                }
-                // 1c. Sembunyikan seluruh input terpecah BA KAP dari Field Tambahan umum karena dirakit melalui 2 Sub-Blok khusus di bawah
-                if (isBaKapActive && [
-                  'HARI_KAP', 'TANGGAL_KAP', 'TGL_KAP', 'BULAN_KAP', 'TAHUN_KAP',
-                  'TERBILANG_TAHUN_KAP', 'TERBILANG_TAHUN_BA_KAP', 'TAHUN_KAP_TERBILANG',
-                  'JAM_KAP', 'WAKTU_KAP', 'TEMPAT_KAP',
-                  'TANGGAL_BA_KAP', 'JAM_BA_KAP_TIME', 'TANGGAL_PENANGKAPAN', 'JAM_PENANGKAPAN_TIME'
-                ].includes(k)) {
-                  return true;
-                }
-                // 1c-2. Sembunyikan seluruh field pecahan Masa Penahanan & BA Penahanan saat template penahanan/perpanjangan aktif (ditampilkan pada Blok A/B/C)
-                if (isDetentionActive && [
-                  'MULAI_DITAHAN', 'TANGGAL_MULAI_DITAHAN', 'TGL_MULAI_HAN', 'TANGGAL_MULAI_HAN', 'SPRIN_MULAI_DITAHAN', 'MULAI_PERPANJANGAN',
-                  'AKHIR_DITAHAN', 'TANGGAL_AKHIR_DITAHAN', 'TGL_AKHIR_HAN', 'TANGGAL_AKHIR_HAN', 'SPRIN_AKHIR_DITAHAN', 'AKHIR_PERPANJANGAN',
-                  'TGL_AKHIR_HAN_PENYIDIK', 'TGL_MULAI_JANG_HAN_PU', 'TGL_AKHIR_HAN_PU',
-                  'TGL_MULAI_JANG_HAN_PN1', 'TGL_AKHIR_HAN_PN1', 'TGL_MULAI_JANG_HAN_PN2', 'TGL_AKHIR_HAN_PN2',
-                  'LAMA_PENAHANAN', 'MASA_PENAHANAN',
-                  'TEMPAT_PENAHANAN', 'TEMPAT_HAN', 'TEMPAT_RUTAN_HAN',
-                  'HARI_BA_HAN', 'TANGGAL_BA_HAN', 'BULAN_BA_HAN', 'TAHUN_BA_HAN', 'TERBILANG_TAHUN_BA_HAN', 'JAM_BA_HAN',
-                  'HARI_HAN', 'TANGGAL_HAN', 'TGL_HAN', 'BULAN_HAN', 'TAHUN_HAN', 'TERBILANG_TAHUN_HAN', 'JAM_HAN',
-                  'WAKTU_HAN', 'WAKTU_PENAHANAN',
-                  'TANGGAL_BA_HAN_DATE', 'JAM_BA_HAN_TIME', 'TANGGAL_PELAKSANAAN_HAN', 'JAM_PELAKSANAAN_HAN_TIME'
-                ].includes(k)) {
-                  return true;
-                }
-                if (isKeluarHanActive && [
-                  'TEMPAT_KELUAR_HAN', 'TANGGAL_KELUAR_HAN_DATE',
-                  'MULAI_DITAHAN', 'TANGGAL_MULAI_DITAHAN', 'TGL_MULAI_HAN', 'TANGGAL_MULAI_HAN',
-                  'AKHIR_DITAHAN', 'TANGGAL_AKHIR_DITAHAN', 'TGL_AKHIR_HAN', 'TANGGAL_AKHIR_HAN'
-                ].includes(k)) {
-                  return true;
-                }
-                // 1d. Sembunyikan seluruh TERBILANG_TAHUN_* dari input manual
-                if (k === 'TERBILANG_TAHUN' || k.startsWith('TERBILANG_TAHUN_') || k.endsWith('_TERBILANG')) {
-                  return true;
-                }
-                // 2. Field yang tetap BOLEH diinput operator pada template tertentu (Masa Berlaku Surat pada Sprin selain Sprin Kap, tanggal jadwal gelar perkara, BA lainnya)
-                const allowedOperatorInputKeys = new Set([
-                  'MASA_BERLAKU',
-                  'MASA_BERLAKU_SURAT',
-                  'MASA_BERLAKU_SPRIN',
-                  'MASA_BERLAKU_SIDIK',
-                  'MASA_BERLAKU_SITA',
-                  'SPRIN_MASA_BERLAKU',
-                  'TANGGAL_BERLAKU',
-                  'TGL_BERLAKU',
-                  'TANGGAL_MASA_BERLAKU',
-                  'TGL_MASA_BERLAKU',
-                  'BERLAKU_SAMPAI',
-                  'BERLAKU_SD',
-                  'DOC_VALIDITY',
-                  'TANGGAL_GELAR_PERKARA',
-                  'TANGGAL_RESUME',
-                  'TANGGAL_BA',
-                  'TANGGAL_BA_BAWA'
-                ]);
-                if (allowedOperatorInputKeys.has(k)) {
-                  return false;
-                }
-                // 3. Seluruh pola rujukan dokumen arsip pendahulu, tanggal terurai rantai, & data induk LP
-                if (
-                  k.startsWith('NOMOR_') ||
-                  k.startsWith('NO_') ||
-                  k.startsWith('TANGGAL_') ||
-                  k.startsWith('TGL_') ||
-                  k.startsWith('DASAR_') ||
-                  k.startsWith('TGL_ANGKA_') ||
-                  k.startsWith('TANGGAL_ANGKA_') ||
-                  k.startsWith('TERBILANG_TAHUN_') ||
-                  k.startsWith('TANGGAL_TERURAI_') ||
-                  k.endsWith('_NOMOR') ||
-                  k.endsWith('_NO') ||
-                  k.endsWith('_TANGGAL') ||
-                  k.endsWith('_TGL')
-                ) {
-                  return true;
-                }
-                // 3b. Tanggal terurai (HARI_*, BULAN_*, TAHUN_*) milik surat aktif & rantai arsip KUHAP
-                const archivedCodes = activeCaseDocs.map(d => (d.template_code || '').toUpperCase().trim()).filter(Boolean);
-                const chainDatePrefixes = new Set([
-                  'SURAT', 'DOC', 'LP',
-                  'SPRIN_SIDIK', 'SP_SIDIK', 'SIDIK', 'SURAT_PERINTAH_PENYIDIKAN',
-                  'SPGAS_SIDIK', 'SPRIN_GAS_SIDIK', 'SP_GAS_SIDIK', 'GAS_SIDIK',
-                  'SPDP', 'SPDP_TSK', 'SPDP_TERLAPOR',
-                  'TAP_TSK', 'SP_TAP_TSK', 'SP_TAP', 'S_TAP_TSK', 'PENETAPAN_TERSANGKA',
-                  'SPRIN_KAP', 'SP_KAP', 'SPRIN_KAP_DAN_BA',
-                  'SPRIN_HAN', 'SP_HAN', 'SPRIN_HAN_DAN_BA',
-                  'SPRIN_LIDIK', 'SP_LIDIK', 'SPGAS_LIDIK', 'LHP', 'LI',
-                  ...archivedCodes
-                ]);
-                for (const prefixMatch of ['HARI_', 'BULAN_', 'TAHUN_']) {
-                  if (k.startsWith(prefixMatch)) {
-                    const suffix = k.slice(prefixMatch.length);
-                    if (chainDatePrefixes.has(suffix)) return true;
-                  }
-                }
-                // 4. Kunci kode arsip dinamis yang sudah tersimpan di activeCaseDocs
-                for (const code of archivedCodes) {
-                  if (
-                    k === code ||
-                    k === `NOMOR_${code}` ||
-                    k === `NO_${code}` ||
-                    k === `TANGGAL_${code}` ||
-                    k === `TGL_${code}` ||
-                    k === `DASAR_${code}`
-                  ) {
-                    return true;
-                  }
-                }
-                return false;
-              };
-
-              const rawTplDynamicFields = Array.isArray(currentTemplate?.dynamic_fields) ? [...currentTemplate.dynamic_fields] : [];
-              const presetForActiveTpl = MINDIK_PRESETS[activeCanonicalCode] || MINDIK_PRESETS[rawCodeNow] || [];
-              const presetHasMasaBerlaku = presetForActiveTpl.some(f => String(f.tag || '').toUpperCase() === 'MASA_BERLAKU');
-              const isSprinRequiringMasaBerlaku =
-                !isSprinKapActive &&
-                !isDetentionActive &&
-                (
-                  presetHasMasaBerlaku ||
-                  activeCanonicalCode.startsWith('SPRIN_SIDIK') ||
-                  activeCanonicalCode.startsWith('SPGAS_SIDIK') ||
-                  activeCanonicalCode.startsWith('SPRIN_GAS_SIDIK') ||
-                  activeCanonicalCode.startsWith('SPRIN_SITA') ||
-                  activeCanonicalCode === 'SPRIN_BUNGKUS_SEGEL' ||
-                  activeCanonicalCode === 'SPRIN_TITIP_RAWAT_BB' ||
-                  activeCanonicalCode === 'SPRIN_LIDIK' ||
-                  activeCanonicalCode === 'SPGAS_LIDIK'
-                );
-              const MASA_BERLAKU_FIELD_KEY_SET = new Set([
-                'MASA_BERLAKU', 'MASA_BERLAKU_SURAT', 'MASA_BERLAKU_SPRIN',
-                'MASA_BERLAKU_SIDIK', 'MASA_BERLAKU_SITA', 'SPRIN_MASA_BERLAKU',
-                'TANGGAL_BERLAKU', 'TGL_BERLAKU', 'TANGGAL_MASA_BERLAKU',
-                'TGL_MASA_BERLAKU', 'BERLAKU_SAMPAI', 'BERLAKU_SD', 'DOC_VALIDITY'
-              ]);
-              const hasMasaBerlakuInTplFields = rawTplDynamicFields.some(f =>
-                MASA_BERLAKU_FIELD_KEY_SET.has(String(f.field_key || f.key || '').toUpperCase().trim())
-              );
-              if (isSprinRequiringMasaBerlaku && !hasMasaBerlakuInTplFields) {
-                rawTplDynamicFields.push({
-                  field_key: 'MASA_BERLAKU',
-                  key: 'MASA_BERLAKU',
-                  label: 'Masa Berlaku Surat',
-                  field_type: 'date'
-                });
-              }
-
-              const operatorDynamicFields = rawTplDynamicFields
-                .filter(f => !isAutoChainedReferenceField(f.field_key || f.key));
-
-              const effectiveTglBaKap = toIsoDateString(formValues.TANGGAL_BA_KAP) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const effectiveJamBaKap = formValues.JAM_BA_KAP_TIME || '09:00';
-              const effectiveTglPenangkapan = toIsoDateString(formValues.TANGGAL_PENANGKAPAN) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const effectiveJamPenangkapan = formValues.JAM_PENANGKAPAN_TIME || '08:00';
-              const parsedPenangkapanPreview = parseDateParts(effectiveTglPenangkapan);
-              const hariPenangkapanPreview = parsedPenangkapanPreview.hari || '-';
-              const tglPenangkapanPreview = effectiveTglPenangkapan ? formatTanggalIndonesia(effectiveTglPenangkapan) : '-';
-              const jamPenangkapanPreview = formatJamPolri(effectiveJamPenangkapan) || '08.00';
-
-              const effectiveTglLepasKap = toIsoDateString(formValues.TANGGAL_LEPAS_KAP_DATE) || toIsoDateString(formValues.TANGGAL_LEPAS_KAP) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const effectiveJamLepasKap = formValues.JAM_LEPAS_KAP_TIME || '10:00';
-              const previewLepasKapTags = buildWaktuBATags(effectiveTglLepasKap, effectiveJamLepasKap, 'LEPAS_KAP', formValues.TANGGAL_SURAT);
-              const effectiveTglGeledah = toIsoDateString(formValues.TANGGAL_GELEDAH_DATE) || toIsoDateString(formValues.TANGGAL_GELEDAH) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const effectiveJamGeledah = formValues.JAM_GELEDAH_TIME || '10:00';
-              const previewGeledahTags = buildWaktuBATags(effectiveTglGeledah, effectiveJamGeledah, 'GELEDAH', formValues.TANGGAL_SURAT);
-              const handleSelectSaksiBa = (slotNum, uid) => {
-                const chosen = allCaseSubjects.saksi.find(s => String(s._uid) === String(uid));
-                setFormValues((prev) => {
-                  const next = { ...prev };
-                  if (chosen) {
-                    const normS = normalizeSubjectRecord(chosen, slotNum - 1, 'Saksi') || chosen;
-                    next[`NAMA_SAKSI_${slotNum}`] = normS.nama || '';
-                    next[`TTL_SAKSI_${slotNum}`] = normS.ttl || '';
-                    next[`PEKERJAAN_SAKSI_${slotNum}`] = normS.pekerjaan || '';
-                    next[`KEWARGANEGARAAN_SAKSI_${slotNum}`] = normS.kewarganegaraan || 'Indonesia';
-                    next[`AGAMA_SAKSI_${slotNum}`] = normS.agama || 'Islam';
-                    next[`ALAMAT_SAKSI_${slotNum}`] = normS.alamat || '';
-                  }
-                  if (penggeledahanUiCfg.isPenggeledahanDoc && currentCase?.id) {
-                    writeGeledahDraft(currentCase, next);
-                  }
-                  return next;
-                });
-                setIsSaved(false);
-              };
-              const handleCopyPenghuniFromSuspect = (uid = '') => {
-                const poolSuspects = selectedTargetSubjects.length > 0
-                  ? selectedTargetSubjects
-                  : (allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects);
-                const chosen = uid
-                  ? (poolSuspects.find(s => String(s._uid || s.id || '') === String(uid)) || poolSuspects[0])
-                  : (activeSuspect || poolSuspects[0]);
-                if (!chosen) return;
-                const normSubj = normalizeSubjectRecord(chosen, 0, 'Tersangka') || chosen;
-                setFormValues((prev) => {
-                  const next = {
-                    ...prev,
-                    NAMA_PENGHUNI_GELEDAH: normSubj.nama || '',
-                    NIK_PENGHUNI_GELEDAH: normSubj.nik || '',
-                    TTL_PENGHUNI_GELEDAH: normSubj.ttl || '',
-                    PEKERJAAN_PENGHUNI_GELEDAH: normSubj.pekerjaan || '',
-                    KEWARGANEGARAAN_PENGHUNI_GELEDAH: normSubj.kewarganegaraan || 'Indonesia',
-                    AGAMA_PENGHUNI_GELEDAH: normSubj.agama || 'Islam',
-                    ALAMAT_PENGHUNI_GELEDAH: normSubj.alamat || ''
-                  };
-                  if (currentCase?.id) {
-                    writeGeledahDraft(currentCase, next);
-                  }
-                  return next;
-                });
-                setIsSaved(false);
-              };
-
-              const targetSubjDetUi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
-              const resolvedDetUi = (isDetentionActive || isKeluarHanActive)
-                ? resolveChainedDetentionDates({
-                  templateCode: rawCodeNow || activeCanonicalCode,
-                  templateTitle: titleNow,
-                  tanggalSuratIso: formValues.TANGGAL_SURAT,
-                  archivedDocs: activeCaseDocs,
-                  targetSuspect: targetSubjDetUi,
-                  explicitStartIso: toIsoDateString(formValues.MULAI_DITAHAN || formValues.TGL_MULAI_HAN || formValues.TANGGAL_MULAI_HAN),
-                  explicitEndIso: toIsoDateString(formValues.AKHIR_DITAHAN || formValues.TGL_AKHIR_HAN || formValues.TANGGAL_AKHIR_HAN)
-                })
-                : null;
-              const effectiveMulaiHanIso = resolvedDetUi?.mulaiIso || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const effectiveAkhirHanIso = resolvedDetUi?.akhirIso || (effectiveMulaiHanIso ? addDaysToIsoDate(effectiveMulaiHanIso, (detentionStageUi.durationDays || 20) - 1) : '');
-              const lamaHariHanPreview = hitungLamaHariInklusif(effectiveMulaiHanIso, effectiveAkhirHanIso);
-              const effectiveTglKeluarHan = toIsoDateString(formValues.TANGGAL_KELUAR_HAN_DATE) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const parsedKeluarHanPreview = parseDateParts(effectiveTglKeluarHan);
-              const effectiveTempatKeluarHan = formValues.TEMPAT_KELUAR_HAN || formValues.TEMPAT_SURAT || 'Tirawuta';
-              const effectiveTempatHan = formValues.TEMPAT_PENAHANAN ?? formValues.TEMPAT_HAN ?? 'Rumah Tahanan Negara Polres Kolaka Timur';
-              const effectiveTglBaHan = toIsoDateString(formValues.TANGGAL_BA_HAN_DATE) || toIsoDateString(formValues.TANGGAL_SURAT) || '';
-              const effectiveJamBaHan = formValues.JAM_BA_HAN_TIME || '09:00';
-              const effectiveTglPelaksanaanHan = toIsoDateString(formValues.TANGGAL_PELAKSANAAN_HAN) || effectiveMulaiHanIso || '';
-              const effectiveJamPelaksanaanHan = formValues.JAM_PELAKSANAAN_HAN_TIME || '08:30';
-              const parsedPelaksanaanHanPreview = parseDateParts(effectiveTglPelaksanaanHan);
-              const hariPelaksanaanHanPreview = parsedPelaksanaanHanPreview.hari || '-';
-              const tglPelaksanaanHanPreview = effectiveTglPelaksanaanHan ? formatTanggalIndonesia(effectiveTglPelaksanaanHan) : '-';
-              const jamPelaksanaanHanPreview = formatJamPolri(effectiveJamPelaksanaanHan) || '08.30';
-
-              const defaultSpglDateIso = formValues.TANGGAL_SURAT ? (addDaysToIsoDate(formValues.TANGGAL_SURAT, 3) || toIsoDateString(formValues.TANGGAL_SURAT)) : '';
-              const effectiveTglPanggilanIso = toIsoDateString(formValues.TANGGAL_PANGGILAN_ISO) || defaultSpglDateIso || '';
-              const effectiveJamPanggilanTime = formValues.JAM_PANGGILAN_TIME || '09:00';
-              const effectiveTempatPanggilan =
-                (formValues.TEMPAT_PANGGILAN && !/^(\.{2,}|\u2026+|-)$/.test(String(formValues.TEMPAT_PANGGILAN).trim()))
-                  ? formValues.TEMPAT_PANGGILAN
-                  : 'Ruang Unit Idik Satreskrim';
-              const parsedPanggilanPreview = parseDateParts(effectiveTglPanggilanIso);
-              const hariPanggilanPreview = parsedPanggilanPreview.hari || '-';
-              const tglPanggilanPreview = effectiveTglPanggilanIso ? formatTanggalIndonesia(effectiveTglPanggilanIso) : '-';
-              const jamPanggilanPreview = formatJamPolri(effectiveJamPanggilanTime) || '09.00';
-
-              const selectedPemanggilOfficer =
-                directoryInvestigatorsList.find(inv => String(inv.id) === String(formValues.SELECTED_PEMANGGIL_ID)) ||
-                directoryInvestigatorsList.find(inv => inv.fullLabel === String(formValues.MENEMUI_SIAPA || '').trim()) ||
-                directoryInvestigatorsList[0] ||
-                null;
-              const effectiveMenemuiSiapa =
-                formValues.MENEMUI_SIAPA ||
-                selectedPemanggilOfficer?.fullLabel ||
-                '';
-              const effectiveNoHpPemanggil =
-                formValues.NO_HP ??
-                formValues.NO_HP_PENYIDIK ??
-                formValues.HP_PENYIDIK ??
-                selectedPemanggilOfficer?.phone ??
-                '';
-              const filteredDirectoryInvestigators = directoryInvestigatorsList.filter((inv) => {
-                const q = pemanggilSearchQuery.trim().toLowerCase();
-                if (!q) return true;
-                return (
-                  inv.fullLabel.toLowerCase().includes(q) ||
-                  inv.nrp.toLowerCase().includes(q) ||
-                  inv.jabatan.toLowerCase().includes(q) ||
-                  inv.phone.toLowerCase().includes(q)
-                );
-              });
-
-              const handleSelectPemanggilOfficer = (inv) => {
-                if (!inv) return;
-                const autoJabPemanggil = resolveJabatanPenyidikByPangkat(inv.pangkatSingkat || inv.pangkat, inv.jabatan);
-                setFormValues((prev) => ({
-                  ...prev,
-                  SELECTED_PEMANGGIL_ID: inv.id,
-                  MENEMUI_SIAPA: inv.fullLabel,
-                  JABATAN_PEMANGGIL: autoJabPemanggil,
-                  JABATAN_PEMANGGIL_UPPER: autoJabPemanggil.toUpperCase(),
-                  MENEMUI_JABATAN: autoJabPemanggil,
-                  NO_HP: inv.phone || '',
-                  no_hp: inv.phone || '',
-                  NO_HP_PENYIDIK: inv.phone || '',
-                  HP_PENYIDIK: inv.phone || '',
-                  TELEPON_PENYIDIK: inv.phone || ''
-                }));
-                setIsPemanggilDropdownOpen(false);
-                setPemanggilSearchQuery('');
-                setIsSaved(false);
-              };
-
-              if (
-                !isBaKapActive &&
-                !isLepasKapActive &&
-                !isDetentionActive &&
-                !isKeluarHanActive &&
-                !isSpglActive &&
-                !penggeledahanUiCfg.isPenggeledahanDoc &&
-                !penangguhanAlihUiCfg.isPenangguhanAlihDoc &&
-                !pembantaranLanjutanUiCfg.isPembantaranLanjutanDoc &&
-                !penghentianRjUiCfg.isPenghentianRjDoc &&
-                operatorDynamicFields.length === 0
-              ) return null;
-
-              return (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {isSpglActive && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {/* Blok A — 1. Jadwal & Tempat Menghadap */}
-                      <div style={{
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(255, 42, 42, 0.30)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: '10px'
-                      }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                              1. Jadwal &amp; Tempat Menghadap
-                            </div>
-                            <span style={{
-                              fontSize: '10px',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: '999px',
-                              background: 'rgba(16, 185, 129, 0.14)',
-                              border: '1px solid rgba(16, 185, 129, 0.38)',
-                              color: '#6EE7B7'
-                            }}>
-                              Otomatis Hari &amp; Format WITA
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div>
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Tanggal Menghadap
-                              </label>
-                              <input
-                                type="date"
-                                value={effectiveTglPanggilanIso ?? ''}
-                                onChange={(e) => handleInputChange('TANGGAL_PANGGILAN_ISO', e.target.value)}
-                                className="form-input mono"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Jam Menghadap (WITA)
-                              </label>
-                              <input
-                                type="time"
-                                value={effectiveJamPanggilanTime ?? '09:00'}
-                                onChange={(e) => handleInputChange('JAM_PANGGILAN_TIME', e.target.value)}
-                                className="form-input mono"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                            <div className="sm:col-span-2">
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Tempat Menghadap
-                              </label>
-                              <input
-                                type="text"
-                                value={effectiveTempatPanggilan ?? ''}
-                                onChange={(e) => handleInputChange('TEMPAT_PANGGILAN', e.target.value)}
-                                placeholder="Ruang Unit Idik Satreskrim"
-                                className="form-input"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{
-                          padding: '8px 10px',
-                          borderRadius: '8px',
-                          background: '#0B0E14',
-                          border: '1px solid rgba(16, 185, 129, 0.28)',
-                          fontSize: '11px',
-                          color: '#94A3B8',
-                          lineHeight: 1.45
-                        }}>
-                          Tercetak di surat:{' '}
-                          <strong style={{ color: '#FFFFFF' }}>
-                            pada hari {hariPanggilanPreview} tanggal {tglPanggilanPreview}, pukul {jamPanggilanPreview} WITA
-                          </strong>
-                        </div>
-                      </div>
-
-                      {/* Blok B — 2. Penyidik Pemanggil & Kontak Koordinasi ({MENEMUI_SIAPA} & {NO_HP}) */}
-                      <div
-                        ref={pemanggilDropdownRef}
-                        style={{
-                          padding: '12px 14px',
-                          borderRadius: '10px',
-                          background: '#161D2A',
-                          border: '1px solid rgba(255, 42, 42, 0.30)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                          gap: '10px',
-                          position: 'relative'
-                        }}
-                      >
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                              2. Penyidik Pemanggil &amp; Kontak Koordinasi
-                            </div>
-                            <span style={{
-                              fontSize: '10px',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: '999px',
-                              background: 'rgba(255, 42, 42, 0.14)',
-                              border: '1px solid rgba(255, 42, 42, 0.40)',
-                              color: '#FCA5A5'
-                            }}>
-                              Direktori Personel ({directoryInvestigatorsList.length})
-                            </span>
-                          </div>
-
-                          {/* Custom Tactical Dropdown Midnight Crimson */}
-                          <div style={{ position: 'relative' }}>
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Pilih Penyidik Pemanggil (Otomatis Pangkat Singkat &amp; No. HP)
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => setIsPemanggilDropdownOpen(prev => !prev)}
-                              style={{
-                                width: '100%',
-                                padding: '8px 11px',
-                                borderRadius: '8px',
-                                background: '#0B0E14',
-                                border: isPemanggilDropdownOpen
-                                  ? '1px solid #FF2A2A'
-                                  : '1px solid rgba(255, 42, 42, 0.35)',
-                                boxShadow: isPemanggilDropdownOpen ? '0 0 0 2px rgba(255, 42, 42, 0.18)' : 'none',
-                                color: '#FFFFFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '8px',
-                                cursor: 'pointer',
-                                textAlign: 'left'
-                              }}
-                            >
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {effectiveMenemuiSiapa || 'Pilih Penyidik dari Direktori Personel...'}
-                                </div>
-                                <div className="mono" style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                  <span>NRP: {selectedPemanggilOfficer?.nrp || '-'}</span>
-                                  <span>•</span>
-                                  <span style={{ color: effectiveNoHpPemanggil ? '#6EE7B7' : '#F59E0B' }}>
-                                    HP: {effectiveNoHpPemanggil || 'Belum ada No. HP'}
-                                  </span>
-                                </div>
-                              </div>
-                              <ChevronDown
-                                size={15}
-                                color="#FF2A2A"
-                                style={{
-                                  flexShrink: 0,
-                                  transform: isPemanggilDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                                  transition: 'transform 0.15s ease'
-                                }}
-                              />
-                            </button>
-
-                            {isPemanggilDropdownOpen && (
-                              <div style={{
-                                position: 'absolute',
-                                top: 'calc(100% + 6px)',
-                                left: 0,
-                                right: 0,
-                                zIndex: 70,
-                                background: '#11161F',
-                                borderRadius: '10px',
-                                border: '1px solid rgba(255, 42, 42, 0.45)',
-                                boxShadow: '0 16px 36px rgba(0, 0, 0, 0.78)',
-                                padding: '8px',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '6px'
-                              }}>
-                                <div style={{ position: 'relative' }}>
-                                  <Search size={13} color="#94A3B8" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
-                                  <input
-                                    type="text"
-                                    value={pemanggilSearchQuery}
-                                    onChange={(e) => setPemanggilSearchQuery(e.target.value)}
-                                    placeholder="Cari nama penyidik, pangkat, NRP, atau No. HP..."
-                                    className="form-input"
-                                    style={{
-                                      width: '100%',
-                                      paddingLeft: '28px',
-                                      fontSize: '11.5px',
-                                      background: '#0B0E14',
-                                      borderColor: 'rgba(148, 163, 184, 0.24)',
-                                      color: '#FFFFFF'
-                                    }}
-                                  />
-                                </div>
-
-                                <div style={{ maxHeight: '210px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                  {filteredDirectoryInvestigators.length === 0 ? (
-                                    <div style={{ padding: '10px', fontSize: '11px', color: '#94A3B8', textAlign: 'center' }}>
-                                      Tidak ada personel yang cocok.
-                                    </div>
-                                  ) : (
-                                    filteredDirectoryInvestigators.map((inv) => {
-                                      const isSelectedInv =
-                                        String(inv.id) === String(formValues.SELECTED_PEMANGGIL_ID) ||
-                                        inv.fullLabel === effectiveMenemuiSiapa;
-                                      return (
-                                        <button
-                                          key={inv.id}
-                                          type="button"
-                                          onClick={() => handleSelectPemanggilOfficer(inv)}
-                                          style={{
-                                            width: '100%',
-                                            padding: '7px 9px',
-                                            borderRadius: '7px',
-                                            background: isSelectedInv ? 'rgba(255, 42, 42, 0.16)' : '#0B0E14',
-                                            border: isSelectedInv
-                                              ? '1px solid rgba(255, 42, 42, 0.55)'
-                                              : '1px solid rgba(148, 163, 184, 0.14)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '8px',
-                                            cursor: 'pointer',
-                                            textAlign: 'left'
-                                          }}
-                                        >
-                                          <div style={{ minWidth: 0, flex: 1 }}>
-                                            <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                              <span>{inv.fullLabel}</span>
-                                              {inv.nrp && (
-                                                <span className="mono" style={{
-                                                  fontSize: '10px',
-                                                  padding: '1px 6px',
-                                                  borderRadius: '4px',
-                                                  background: 'rgba(148, 163, 184, 0.14)',
-                                                  color: '#CBD5E1'
-                                                }}>
-                                                  NRP {inv.nrp}
-                                                </span>
-                                              )}
-                                            </div>
-                                            <div className="mono" style={{ fontSize: '10.5px', marginTop: '2px', color: inv.phone ? '#6EE7B7' : '#F59E0B' }}>
-                                              {inv.phone ? `HP: ${inv.phone}` : 'Belum ada No. HP di Direktori'}
-                                            </div>
-                                          </div>
-                                          {isSelectedInv && <Check size={14} color="#FF2A2A" style={{ flexShrink: 0 }} />}
-                                        </button>
-                                      );
-                                    })
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div>
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Menemui Penyidik ({'{MENEMUI_SIAPA}'})
-                              </label>
-                              <input
-                                type="text"
-                                value={effectiveMenemuiSiapa ?? ''}
-                                onChange={(e) => handleInputChange('MENEMUI_SIAPA', e.target.value)}
-                                placeholder="Contoh: BRIPKA MUH. ABDIANSYAH DANIAL, S.H."
-                                className="form-input"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Nomor HP Koordinasi ({'{NO_HP}'})
-                              </label>
-                              <div style={{ position: 'relative' }}>
-                                <Phone size={12} color="#6EE7B7" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
-                                <input
-                                  type="text"
-                                  value={effectiveNoHpPemanggil ?? ''}
-                                  onChange={(e) => handleInputChange('NO_HP', e.target.value)}
-                                  placeholder="0812-xxxx-xxxx"
-                                  className="form-input mono"
-                                  style={{
-                                    width: '100%',
-                                    paddingLeft: '27px',
-                                    fontSize: '12px',
-                                    background: '#0B0E14',
-                                    borderColor: 'rgba(16, 185, 129, 0.35)',
-                                    color: '#FFFFFF'
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{
-                          padding: '8px 10px',
-                          borderRadius: '8px',
-                          background: '#0B0E14',
-                          border: '1px solid rgba(148, 163, 184, 0.18)',
-                          fontSize: '11px',
-                          color: '#94A3B8',
-                          lineHeight: 1.45
-                        }}>
-                          Tercetak di surat:{' '}
-                          <strong style={{ color: '#FFFFFF' }}>
-                            Menemui {effectiveMenemuiSiapa || '...'} ({effectiveNoHpPemanggil || 'No. HP belum diisi'})
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {isDetentionActive && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {/* Blok A: Masa & Tempat Penahanan (Otomatis Inklusif) */}
-                      <div style={{
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(255, 42, 42, 0.30)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '10px'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                          <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                            Masa &amp; Tempat Penahanan (Otomatis {detentionStageUi.durationDays} Hari Inklusif)
-                          </div>
-                          <span style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: 'rgba(16, 185, 129, 0.14)',
-                            border: '1px solid rgba(16, 185, 129, 0.38)',
-                            color: '#6EE7B7'
-                          }}>
-                            {detentionStageUi.stage === 'SP_HAN'
-                              ? 'Tahap 1: SP.Han Penyidik (20 Hari)'
-                              : detentionStageUi.stage === 'PU'
-                                ? 'Tahap 2: Perpanjangan PU / Kejari (40 Hari — H+1 SP.Han)'
-                                : detentionStageUi.stage === 'PN1'
-                                  ? 'Tahap 3: Perpanjangan Ketua PN 1 (30 Hari — H+1 PU)'
-                                  : 'Tahap 4: Perpanjangan Ketua PN 2 (30 Hari — H+1 PN 1)'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                          <div className="md:col-span-3">
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Mulai Ditahan
-                            </label>
-                            <input
-                              type="date"
-                              value={effectiveMulaiHanIso ?? ''}
-                              onChange={(e) => handleInputChange('MULAI_DITAHAN', e.target.value)}
-                              className="form-input mono"
-                              style={{
-                                width: '100%',
-                                fontSize: '12px',
-                                background: '#0B0E14',
-                                borderColor: 'rgba(148, 163, 184, 0.24)',
-                                color: '#FFFFFF'
-                              }}
-                            />
-                          </div>
-                          <div className="md:col-span-4">
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Akhir Ditahan (Otomatis {detentionStageUi.durationDays} Hari Inklusif)
-                            </label>
-                            <input
-                              type="date"
-                              value={effectiveAkhirHanIso ?? ''}
-                              onChange={(e) => handleInputChange('AKHIR_DITAHAN', e.target.value)}
-                              className="form-input mono"
-                              style={{
-                                width: '100%',
-                                fontSize: '12px',
-                                background: '#0B0E14',
-                                borderColor: 'rgba(16, 185, 129, 0.38)',
-                                color: '#FFFFFF'
-                              }}
-                            />
-                          </div>
-                          <div className="md:col-span-5">
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Tempat Penahanan
-                            </label>
-                            <input
-                              type="text"
-                              value={effectiveTempatHan ?? ''}
-                              onChange={(e) => handleInputChange('TEMPAT_PENAHANAN', e.target.value)}
-                              placeholder="Rumah Tahanan Negara Polres Kolaka Timur"
-                              className="form-input"
-                              style={{
-                                width: '100%',
-                                fontSize: '12px',
-                                background: '#0B0E14',
-                                borderColor: 'rgba(148, 163, 184, 0.24)',
-                                color: '#FFFFFF'
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        <div style={{
-                          padding: '7px 10px',
-                          borderRadius: '7px',
-                          background: '#0B0E14',
-                          border: '1px solid rgba(16, 185, 129, 0.28)',
-                          fontSize: '11px',
-                          color: '#6EE7B7'
-                        }}>
-                          Perhitungan inklusif (tanggal mulai dihitung hari ke-1):{' '}
-                          <strong style={{ color: '#FFFFFF' }}>
-                            {effectiveMulaiHanIso ? formatTanggalIndonesia(effectiveMulaiHanIso) : '-'} s.d. {effectiveAkhirHanIso ? formatTanggalIndonesia(effectiveAkhirHanIso) : '-'} ({detentionStageUi.durationDays} hari)
-                          </strong>
-                        </div>
-                      </div>
-
-                      {/* Blok B & Blok C: Waktu BA Penahanan & Waktu Pelaksanaan Penahanan */}
-                      {isBaHanActive && (
+                      {isSpglActive && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {/* Blok B — 1. Waktu BA Penahanan */}
-                          <div style={{
-                            padding: '12px 14px',
-                            borderRadius: '10px',
-                            background: '#161D2A',
-                            border: '1px solid rgba(255, 42, 42, 0.30)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '10px'
-                          }}>
-                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                              1. Waktu BA Penahanan
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  Tanggal BA HAN
-                                </label>
-                                <input
-                                  type="date"
-                                  value={effectiveTglBaHan ?? ''}
-                                  onChange={(e) => handleInputChange('TANGGAL_BA_HAN_DATE', e.target.value)}
-                                  className="form-input mono"
-                                  style={{
-                                    width: '100%',
-                                    fontSize: '12px',
-                                    background: '#0B0E14',
-                                    borderColor: 'rgba(148, 163, 184, 0.24)',
-                                    color: '#FFFFFF'
-                                  }}
-                                />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  Jam BA HAN (WITA)
-                                </label>
-                                <input
-                                  type="time"
-                                  value={effectiveJamBaHan ?? '09:00'}
-                                  onChange={(e) => handleInputChange('JAM_BA_HAN_TIME', e.target.value)}
-                                  className="form-input mono"
-                                  style={{
-                                    width: '100%',
-                                    fontSize: '12px',
-                                    background: '#0B0E14',
-                                    borderColor: 'rgba(148, 163, 184, 0.24)',
-                                    color: '#FFFFFF'
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Blok C — 2. Waktu Pelaksanaan Penahanan */}
+                          {/* Blok A — 1. Jadwal & Tempat Menghadap */}
                           <div style={{
                             padding: '12px 14px',
                             borderRadius: '10px',
@@ -5507,18 +5926,32 @@ export default function MindikGeneratorView({
                             gap: '10px'
                           }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                              <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                                2. Waktu Pelaksanaan Penahanan
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                                  1. Jadwal &amp; Tempat Menghadap
+                                </div>
+                                <span style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  background: 'rgba(16, 185, 129, 0.14)',
+                                  border: '1px solid rgba(16, 185, 129, 0.38)',
+                                  color: '#6EE7B7'
+                                }}>
+                                  Otomatis Hari &amp; Format WITA
+                                </span>
                               </div>
+
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <div>
                                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                    Tanggal Pelaksanaan Penahanan
+                                    Tanggal Menghadap
                                   </label>
                                   <input
                                     type="date"
-                                    value={effectiveTglPelaksanaanHan ?? ''}
-                                    onChange={(e) => handleInputChange('TANGGAL_PELAKSANAAN_HAN', e.target.value)}
+                                    value={effectiveTglPanggilanIso ?? ''}
+                                    onChange={(e) => handleInputChange('TANGGAL_PANGGILAN_ISO', e.target.value)}
                                     className="form-input mono"
                                     style={{
                                       width: '100%',
@@ -5531,13 +5964,32 @@ export default function MindikGeneratorView({
                                 </div>
                                 <div>
                                   <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                    Jam Penahanan (WITA)
+                                    Jam Menghadap (WITA)
                                   </label>
                                   <input
                                     type="time"
-                                    value={effectiveJamPelaksanaanHan ?? '08:30'}
-                                    onChange={(e) => handleInputChange('JAM_PELAKSANAAN_HAN_TIME', e.target.value)}
+                                    value={effectiveJamPanggilanTime ?? '09:00'}
+                                    onChange={(e) => handleInputChange('JAM_PANGGILAN_TIME', e.target.value)}
                                     className="form-input mono"
+                                    style={{
+                                      width: '100%',
+                                      fontSize: '12px',
+                                      background: '#0B0E14',
+                                      borderColor: 'rgba(148, 163, 184, 0.24)',
+                                      color: '#FFFFFF'
+                                    }}
+                                  />
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                                    Tempat Menghadap
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={effectiveTempatPanggilan ?? ''}
+                                    onChange={(e) => handleInputChange('TEMPAT_PANGGILAN', e.target.value)}
+                                    placeholder="Ruang Unit Idik Satreskrim"
+                                    className="form-input"
                                     style={{
                                       width: '100%',
                                       fontSize: '12px',
@@ -5554,1700 +6006,2110 @@ export default function MindikGeneratorView({
                               padding: '8px 10px',
                               borderRadius: '8px',
                               background: '#0B0E14',
+                              border: '1px solid rgba(16, 185, 129, 0.28)',
+                              fontSize: '11px',
+                              color: '#94A3B8',
+                              lineHeight: 1.45
+                            }}>
+                              Tercetak di surat:{' '}
+                              <strong style={{ color: '#FFFFFF' }}>
+                                pada hari {hariPanggilanPreview} tanggal {tglPanggilanPreview}, pukul {jamPanggilanPreview} WITA
+                              </strong>
+                            </div>
+                          </div>
+
+                          {/* Blok B — 2. Penyidik Pemanggil & Kontak Koordinasi ({MENEMUI_SIAPA} & {NO_HP}) */}
+                          <div
+                            ref={pemanggilDropdownRef}
+                            style={{
+                              padding: '12px 14px',
+                              borderRadius: '10px',
+                              background: '#161D2A',
+                              border: '1px solid rgba(255, 42, 42, 0.30)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              gap: '10px',
+                              position: 'relative'
+                            }}
+                          >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                                  2. Penyidik Pemanggil &amp; Kontak Koordinasi
+                                </div>
+                                <span style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  background: 'rgba(255, 42, 42, 0.14)',
+                                  border: '1px solid rgba(255, 42, 42, 0.40)',
+                                  color: '#FCA5A5'
+                                }}>
+                                  Direktori Personel ({directoryInvestigatorsList.length})
+                                </span>
+                              </div>
+
+                              {/* Custom Tactical Dropdown Midnight Crimson */}
+                              <div style={{ position: 'relative' }}>
+                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                                  Pilih Penyidik Pemanggil (Otomatis Pangkat Singkat &amp; No. HP)
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setIsPemanggilDropdownOpen(prev => !prev)}
+                                  style={{
+                                    width: '100%',
+                                    padding: '8px 11px',
+                                    borderRadius: '8px',
+                                    background: '#0B0E14',
+                                    border: isPemanggilDropdownOpen
+                                      ? '1px solid #FF2A2A'
+                                      : '1px solid rgba(255, 42, 42, 0.35)',
+                                    boxShadow: isPemanggilDropdownOpen ? '0 0 0 2px rgba(255, 42, 42, 0.18)' : 'none',
+                                    color: '#FFFFFF',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '8px',
+                                    cursor: 'pointer',
+                                    textAlign: 'left'
+                                  }}
+                                >
+                                  <div style={{ minWidth: 0, flex: 1 }}>
+                                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                      {effectiveMenemuiSiapa || 'Pilih Penyidik dari Direktori Personel...'}
+                                    </div>
+                                    <div className="mono" style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '1px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                      <span>NRP: {selectedPemanggilOfficer?.nrp || '-'}</span>
+                                      <span>•</span>
+                                      <span style={{ color: effectiveNoHpPemanggil ? '#6EE7B7' : '#F59E0B' }}>
+                                        HP: {effectiveNoHpPemanggil || 'Belum ada No. HP'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <ChevronDown
+                                    size={15}
+                                    color="#FF2A2A"
+                                    style={{
+                                      flexShrink: 0,
+                                      transform: isPemanggilDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                                      transition: 'transform 0.15s ease'
+                                    }}
+                                  />
+                                </button>
+
+                                {isPemanggilDropdownOpen && (
+                                  <div style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 6px)',
+                                    left: 0,
+                                    right: 0,
+                                    zIndex: 70,
+                                    background: '#11161F',
+                                    borderRadius: '10px',
+                                    border: '1px solid rgba(255, 42, 42, 0.45)',
+                                    boxShadow: '0 16px 36px rgba(0, 0, 0, 0.78)',
+                                    padding: '8px',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '6px'
+                                  }}>
+                                    <div style={{ position: 'relative' }}>
+                                      <Search size={13} color="#94A3B8" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
+                                      <input
+                                        type="text"
+                                        value={pemanggilSearchQuery}
+                                        onChange={(e) => setPemanggilSearchQuery(e.target.value)}
+                                        placeholder="Cari nama penyidik, pangkat, NRP, atau No. HP..."
+                                        className="form-input"
+                                        style={{
+                                          width: '100%',
+                                          paddingLeft: '28px',
+                                          fontSize: '11.5px',
+                                          background: '#0B0E14',
+                                          borderColor: 'rgba(148, 163, 184, 0.24)',
+                                          color: '#FFFFFF'
+                                        }}
+                                      />
+                                    </div>
+
+                                    <div style={{ maxHeight: '210px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                      {filteredDirectoryInvestigators.length === 0 ? (
+                                        <div style={{ padding: '10px', fontSize: '11px', color: '#94A3B8', textAlign: 'center' }}>
+                                          Tidak ada personel yang cocok.
+                                        </div>
+                                      ) : (
+                                        filteredDirectoryInvestigators.map((inv) => {
+                                          const isSelectedInv =
+                                            String(inv.id) === String(formValues.SELECTED_PEMANGGIL_ID) ||
+                                            inv.fullLabel === effectiveMenemuiSiapa;
+                                          return (
+                                            <button
+                                              key={inv.id}
+                                              type="button"
+                                              onClick={() => handleSelectPemanggilOfficer(inv)}
+                                              style={{
+                                                width: '100%',
+                                                padding: '7px 9px',
+                                                borderRadius: '7px',
+                                                background: isSelectedInv ? 'rgba(255, 42, 42, 0.16)' : '#0B0E14',
+                                                border: isSelectedInv
+                                                  ? '1px solid rgba(255, 42, 42, 0.55)'
+                                                  : '1px solid rgba(148, 163, 184, 0.14)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                gap: '8px',
+                                                cursor: 'pointer',
+                                                textAlign: 'left'
+                                              }}
+                                            >
+                                              <div style={{ minWidth: 0, flex: 1 }}>
+                                                <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                  <span>{inv.fullLabel}</span>
+                                                  {inv.nrp && (
+                                                    <span className="mono" style={{
+                                                      fontSize: '10px',
+                                                      padding: '1px 6px',
+                                                      borderRadius: '4px',
+                                                      background: 'rgba(148, 163, 184, 0.14)',
+                                                      color: '#CBD5E1'
+                                                    }}>
+                                                      NRP {inv.nrp}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <div className="mono" style={{ fontSize: '10.5px', marginTop: '2px', color: inv.phone ? '#6EE7B7' : '#F59E0B' }}>
+                                                  {inv.phone ? `HP: ${inv.phone}` : 'Belum ada No. HP di Direktori'}
+                                                </div>
+                                              </div>
+                                              {isSelectedInv && <Check size={14} color="#FF2A2A" style={{ flexShrink: 0 }} />}
+                                            </button>
+                                          );
+                                        })
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                                    Menemui Penyidik ({'{MENEMUI_SIAPA}'})
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={effectiveMenemuiSiapa ?? ''}
+                                    onChange={(e) => handleInputChange('MENEMUI_SIAPA', e.target.value)}
+                                    placeholder="Contoh: BRIPKA MUH. ABDIANSYAH DANIAL, S.H."
+                                    className="form-input"
+                                    style={{
+                                      width: '100%',
+                                      fontSize: '12px',
+                                      background: '#0B0E14',
+                                      borderColor: 'rgba(148, 163, 184, 0.24)',
+                                      color: '#FFFFFF'
+                                    }}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                                    Nomor HP Koordinasi ({'{NO_HP}'})
+                                  </label>
+                                  <div style={{ position: 'relative' }}>
+                                    <Phone size={12} color="#6EE7B7" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
+                                    <input
+                                      type="text"
+                                      value={effectiveNoHpPemanggil ?? ''}
+                                      onChange={(e) => handleInputChange('NO_HP', e.target.value)}
+                                      placeholder="0812-xxxx-xxxx"
+                                      className="form-input mono"
+                                      style={{
+                                        width: '100%',
+                                        paddingLeft: '27px',
+                                        fontSize: '12px',
+                                        background: '#0B0E14',
+                                        borderColor: 'rgba(16, 185, 129, 0.35)',
+                                        color: '#FFFFFF'
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{
+                              padding: '8px 10px',
+                              borderRadius: '8px',
+                              background: '#0B0E14',
                               border: '1px solid rgba(148, 163, 184, 0.18)',
                               fontSize: '11px',
                               color: '#94A3B8',
                               lineHeight: 1.45
                             }}>
-                              Tercetak di BA:{' '}
+                              Tercetak di surat:{' '}
                               <strong style={{ color: '#FFFFFF' }}>
-                                Hari {hariPelaksanaanHanPreview} tanggal {tglPelaksanaanHanPreview}, sekitar Pukul {jamPelaksanaanHanPreview} WITA
+                                Menemui {effectiveMenemuiSiapa || '...'} ({effectiveNoHpPemanggil || 'No. HP belum diisi'})
                               </strong>
                             </div>
                           </div>
                         </div>
                       )}
-                    </div>
-                  )}
-                  {isKeluarHanActive && (
-                    <div style={{
-                      padding: '12px 14px',
-                      borderRadius: '10px',
-                      background: '#161D2A',
-                      border: '1px solid rgba(56, 189, 248, 0.30)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                          Masa Penahanan &amp; Pelaksanaan Pengeluaran Tahanan
-                        </div>
-                        <span style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          background: 'rgba(56, 189, 248, 0.14)',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          color: '#38BDF8'
-                        }}>
-                          {lamaHariHanPreview ? `${lamaHariHanPreview} Hari Inklusif` : 'Hitung Otomatis'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                        <div>
-                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            Tgl Mulai Ditahan
-                          </label>
-                          <input
-                            type="date"
-                            value={effectiveMulaiHanIso ?? ''}
-                            onChange={(e) => handleInputChange('TANGGAL_MULAI_HAN', e.target.value)}
-                            className="form-input mono"
-                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                          />
-                        </div>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            Tgl Akhir Ditahan
-                          </label>
-                          <input
-                            type="date"
-                            value={effectiveAkhirHanIso ?? ''}
-                            onChange={(e) => handleInputChange('TANGGAL_AKHIR_HAN', e.target.value)}
-                            className="form-input mono"
-                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                          />
-                        </div>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            Tanggal Pengeluaran
-                          </label>
-                          <input
-                            type="date"
-                            value={effectiveTglKeluarHan ?? ''}
-                            onChange={(e) => handleInputChange('TANGGAL_KELUAR_HAN_DATE', e.target.value)}
-                            className="form-input mono"
-                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                          />
-                        </div>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            Tempat Pengeluaran
-                          </label>
-                          <input
-                            type="text"
-                            value={effectiveTempatKeluarHan ?? 'Tirawuta'}
-                            onChange={(e) => handleInputChange('TEMPAT_KELUAR_HAN', e.target.value)}
-                            className="form-input"
-                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                          />
-                        </div>
-                      </div>
-                      <div style={{
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        background: '#0B0E14',
-                        border: '1px solid rgba(148, 163, 184, 0.18)',
-                        fontSize: '11px',
-                        color: '#94A3B8',
-                        lineHeight: 1.45
-                      }}>
-                        Terurai di BA Keluar:{' '}
-                        <strong style={{ color: '#FFFFFF' }}>
-                          Hari {parsedKeluarHanPreview.hari || '-'} tanggal {parsedKeluarHanPreview.tanggal || '-'} bulan {parsedKeluarHanPreview.bulan || '-'} tahun {parsedKeluarHanPreview.tahun || '-'} ({parsedKeluarHanPreview.terbilangTahun || '-'}) — {effectiveTempatKeluarHan}
-                        </strong>
-                      </div>
-                    </div>
-                  )}
-                  {isBaKapActive && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {/* Sub-Blok 1: Waktu BA Penangkapan */}
-                      <div style={{
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(255, 42, 42, 0.30)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '10px'
-                      }}>
-                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                          1. Waktu BA Penangkapan
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <div>
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Tanggal BA KAP
-                            </label>
-                            <input
-                              type="date"
-                              value={effectiveTglBaKap ?? ''}
-                              onChange={(e) => handleInputChange('TANGGAL_BA_KAP', e.target.value)}
-                              className="form-input mono"
-                              style={{
-                                width: '100%',
-                                fontSize: '12px',
-                                background: '#0B0E14',
-                                borderColor: 'rgba(148, 163, 184, 0.24)',
-                                color: '#FFFFFF'
-                              }}
-                            />
-                          </div>
-                          <div>
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Jam BA KAP (WITA)
-                            </label>
-                            <input
-                              type="time"
-                              value={effectiveJamBaKap ?? '09:00'}
-                              onChange={(e) => handleInputChange('JAM_BA_KAP_TIME', e.target.value)}
-                              className="form-input mono"
-                              style={{
-                                width: '100%',
-                                fontSize: '12px',
-                                background: '#0B0E14',
-                                borderColor: 'rgba(148, 163, 184, 0.24)',
-                                color: '#FFFFFF'
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </div>
 
-                      {/* Sub-Blok 2: Waktu & Tempat Penangkapan (Saat Tersangka Ditangkap) */}
-                      <div style={{
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(255, 42, 42, 0.30)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: '10px'
-                      }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                          <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                            2. Waktu &amp; Tempat Penangkapan (Saat Tersangka Ditangkap)
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div>
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Tanggal Penangkapan
-                              </label>
-                              <input
-                                type="date"
-                                value={effectiveTglPenangkapan ?? ''}
-                                onChange={(e) => handleInputChange('TANGGAL_PENANGKAPAN', e.target.value)}
-                                className="form-input mono"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Jam Penangkapan (WITA)
-                              </label>
-                              <input
-                                type="time"
-                                value={effectiveJamPenangkapan ?? '08:00'}
-                                onChange={(e) => handleInputChange('JAM_PENANGKAPAN_TIME', e.target.value)}
-                                className="form-input mono"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                            <div className="sm:col-span-2">
-                              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                Tempat Penangkapan
-                              </label>
-                              <input
-                                type="text"
-                                value={formValues.TEMPAT_KAP ?? ''}
-                                onChange={(e) => handleInputChange('TEMPAT_KAP', e.target.value)}
-                                placeholder="Contoh: Desa Tirawuta, Kec. Tirawuta, Kab. Kolaka Timur"
-                                className="form-input"
-                                style={{
-                                  width: '100%',
-                                  fontSize: '12px',
-                                  background: '#0B0E14',
-                                  borderColor: 'rgba(148, 163, 184, 0.24)',
-                                  color: '#FFFFFF'
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{
-                          padding: '8px 10px',
-                          borderRadius: '8px',
-                          background: '#0B0E14',
-                          border: '1px solid rgba(148, 163, 184, 0.18)',
-                          fontSize: '11px',
-                          color: '#94A3B8',
-                          lineHeight: 1.45
-                        }}>
-                          Tercetak di BA:{' '}
-                          <strong style={{ color: '#FFFFFF' }}>
-                            bertempat di {formValues.TEMPAT_KAP || '...'}, Pada Hari {hariPenangkapanPreview} tanggal {tglPenangkapanPreview}, sekitar Pukul {jamPenangkapanPreview} WITA
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {isLepasKapActive && (
-                    <div style={{
-                      padding: '14px',
-                      borderRadius: '10px',
-                      background: '#161D2A',
-                      border: '1px solid rgba(56, 189, 248, 0.35)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '12px'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                        <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                          Waktu BA Pelepasan Penangkapan &amp; Identitas 2 Saksi (10.2)
-                        </span>
-                        <span className="mono" style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: '999px',
-                          background: 'rgba(56, 189, 248, 0.14)',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          color: '#38BDF8'
-                        }}>
-                          S-6.12 &amp; S-6.13
-                        </span>
-                      </div>
-
-                      {/* Tanggal & Jam Pelepasan Penangkapan */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            Tanggal Pelepasan Penangkapan
-                          </label>
-                          <input
-                            type="date"
-                            value={effectiveTglLepasKap ?? ''}
-                            onChange={(e) => handleInputChange('TANGGAL_LEPAS_KAP_DATE', e.target.value)}
-                            className="form-input mono"
-                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                          />
-                        </div>
-                        <div>
-                          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            Jam Pelepasan (WITA)
-                          </label>
-                          <input
-                            type="time"
-                            value={effectiveJamLepasKap ?? '10:00'}
-                            onChange={(e) => handleInputChange('JAM_LEPAS_KAP_TIME', e.target.value)}
-                            className="form-input mono"
-                            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                          />
-                        </div>
-                      </div>
-                      <div style={{
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        background: '#0B0E14',
-                        border: '1px solid rgba(148, 163, 184, 0.18)',
-                        fontSize: '11px',
-                        color: '#94A3B8',
-                        lineHeight: 1.45
-                      }}>
-                        Terurai di BA Pelepasan:{' '}
-                        <strong style={{ color: '#FFFFFF' }}>
-                          Hari {previewLepasKapTags.HARI_LEPAS_KAP || '-'} tanggal {previewLepasKapTags.TANGGAL_LEPAS_KAP || '-'} bulan {previewLepasKapTags.BULAN_LEPAS_KAP || '-'} tahun {previewLepasKapTags.TAHUN_LEPAS_KAP || '-'} ({previewLepasKapTags.TERBILANG_TAHUN_LEPAS_KAP || '-'}), Pukul {previewLepasKapTags.JAM_LEPAS_KAP || '10.00'} WITA
-                        </strong>
-                      </div>
-
-                      {/* Input / Pilih 2 Saksi BA */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {[1, 2].map((slotNum) => (
-                          <div
-                            key={slotNum}
-                            style={{
-                              padding: '12px',
-                              borderRadius: '8px',
-                              background: '#0B0E14',
-                              border: '1px solid rgba(148, 163, 184, 0.22)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '8px'
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                                Saksi {slotNum} Berita Acara
-                              </span>
-                              {allCaseSubjects.saksi.length > 0 && (
-                                <select
-                                  defaultValue=""
-                                  onChange={(e) => {
-                                    if (e.target.value) {
-                                      handleSelectSaksiBa(slotNum, e.target.value);
-                                    }
-                                  }}
-                                  className="form-select"
-                                  style={{ fontSize: '11px', padding: '2px 8px', maxWidth: '175px', background: '#161D2A', borderColor: 'rgba(148, 163, 184, 0.3)', color: '#E2E8F0' }}
-                                >
-                                  <option value="">-- Pilih dari Saksi Perkara --</option>
-                                  {allCaseSubjects.saksi.map((sx) => (
-                                    <option key={sx._uid} value={sx._uid}>
-                                      {sx.nama_lengkap || sx.nama}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                            {[
-                              { key: `NAMA_SAKSI_${slotNum}`, label: `Nama Saksi ${slotNum}`, ph: 'Nama lengkap saksi' },
-                              { key: `TTL_SAKSI_${slotNum}`, label: 'Tempat / Tanggal Lahir', ph: 'Contoh: Kolaka, 12 Mei 1995' },
-                              { key: `PEKERJAAN_SAKSI_${slotNum}`, label: 'Pekerjaan', ph: 'Contoh: Polri / Wiraswasta' },
-                              { key: `KEWARGANEGARAAN_SAKSI_${slotNum}`, label: 'Kewarganegaraan', ph: 'Indonesia' },
-                              { key: `AGAMA_SAKSI_${slotNum}`, label: 'Agama', ph: 'Islam' },
-                              { key: `ALAMAT_SAKSI_${slotNum}`, label: 'Alamat', ph: 'Alamat lengkap domisili saksi' }
-                            ].map((sf) => (
-                              <div key={sf.key}>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
-                                  {sf.label}
-                                </label>
-                                <input
-                                  type="text"
-                                  value={formValues[sf.key] ?? ''}
-                                  onChange={(e) => handleInputChange(sf.key, e.target.value)}
-                                  placeholder={sf.ph}
-                                  className="form-input"
-                                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {penggeledahanUiCfg.isPenggeledahanDoc && (() => {
-                    const badgeMap = {
-                      '01_BADAN': 'S-6.6 & S-6.7',
-                      '02_RUMAH_MENDESAK': 'S-15 & S-15.2',
-                      '03_PERSETUJUAN_KPN': 'S-15.3',
-                      '04_IZIN_KPN': 'S-15.5',
-                      '05_RUMAH_IZIN_PN': 'S-15.7 & S-15.2'
-                    };
-                    const geledahBadge = badgeMap[penggeledahanUiCfg.subtype] || 'GELEDAH';
-                    const suspectCopyPool = allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects;
-                    return (
-                      <div style={{
-                        padding: '14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(251, 191, 36, 0.35)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                            Data Penggeledahan &amp; Berita Acara ({penggeledahanUiCfg.subtype.replace('_', ' ')})
-                          </span>
-                          <span className="mono" style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: 'rgba(251, 191, 36, 0.14)',
-                            border: '1px solid rgba(251, 191, 36, 0.35)',
-                            color: '#FBBF24'
-                          }}>
-                            {geledahBadge}
-                          </span>
-                        </div>
-
-                        {penggeledahanUiCfg.needsSprinRef && (
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                No. Sprin Geledah (Rujukan 02)
-                              </label>
-                              <input
-                                type="text"
-                                value={formValues.NO_SPRIN_GELEDAH ?? ''}
-                                onChange={(e) => handleInputChange('NO_SPRIN_GELEDAH', e.target.value)}
-                                placeholder="Otomatis dari arsip 02 atau isi manual"
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                Tgl. Sprin Geledah
-                              </label>
-                              <input
-                                type="date"
-                                value={toIsoDateString(formValues.TGL_SPRIN_GELEDAH) || ''}
-                                onChange={(e) => handleInputChange('TGL_SPRIN_GELEDAH', e.target.value)}
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                Tgl. BA Geledah (Pelaksanaan)
-                              </label>
-                              <input
-                                type="date"
-                                value={toIsoDateString(formValues.TGL_BA_GELEDAH) || ''}
-                                onChange={(e) => handleInputChange('TGL_BA_GELEDAH', e.target.value)}
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {penggeledahanUiCfg.needsIzinRef && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                No. Surat Permintaan Izin KPN (Rujukan 04)
-                              </label>
-                              <input
-                                type="text"
-                                value={formValues.NO_SURAT_IZIN_GELEDAH ?? ''}
-                                onChange={(e) => handleInputChange('NO_SURAT_IZIN_GELEDAH', e.target.value)}
-                                placeholder="Otomatis dari arsip 04 atau isi manual"
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                Tgl. Surat Permintaan Izin KPN
-                              </label>
-                              <input
-                                type="date"
-                                value={toIsoDateString(formValues.TGL_SURAT_IZIN_GELEDAH) || ''}
-                                onChange={(e) => handleInputChange('TGL_SURAT_IZIN_GELEDAH', e.target.value)}
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#FDE68A', marginBottom: '3px', display: 'block' }}>
-                                No. Penetapan Izin Ketua PN
-                              </label>
-                              <input
-                                type="text"
-                                value={formValues.NO_TAP_IZIN_GELEDAH ?? ''}
-                                onChange={(e) => handleInputChange('NO_TAP_IZIN_GELEDAH', e.target.value)}
-                                placeholder="Contoh: .../Pen.Pid.B-Gld/2026/PN Kka"
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(251, 191, 36, 0.35)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#FDE68A', marginBottom: '3px', display: 'block' }}>
-                                Tgl. Penetapan Izin Ketua PN
-                              </label>
-                              <input
-                                type="date"
-                                value={toIsoDateString(formValues.TGL_TAP_IZIN_GELEDAH) || ''}
-                                onChange={(e) => handleInputChange('TGL_TAP_IZIN_GELEDAH', e.target.value)}
-                                className="form-input mono"
-                                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(251, 191, 36, 0.35)', color: '#FFFFFF' }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {penggeledahanUiCfg.needsWaktuBA && (
-                          <>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  Tanggal BA Penggeledahan
-                                </label>
-                                <input
-                                  type="date"
-                                  value={effectiveTglGeledah ?? ''}
-                                  onChange={(e) => handleInputChange('TANGGAL_GELEDAH_DATE', e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  Jam Pelaksanaan Geledah (WITA)
-                                </label>
-                                <input
-                                  type="time"
-                                  value={effectiveJamGeledah ?? '10:00'}
-                                  onChange={(e) => handleInputChange('JAM_GELEDAH_TIME', e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                            </div>
-                            <div style={{
-                              padding: '8px 10px',
-                              borderRadius: '8px',
-                              background: '#0B0E14',
-                              border: '1px solid rgba(148, 163, 184, 0.18)',
-                              fontSize: '11px',
-                              color: '#94A3B8',
-                              lineHeight: 1.45
-                            }}>
-                              Terurai di BA Geledah:{' '}
-                              <strong style={{ color: '#FFFFFF' }}>
-                                Hari {previewGeledahTags.HARI_GELEDAH || '-'} tanggal {previewGeledahTags.TANGGAL_GELEDAH || '-'} bulan {previewGeledahTags.BULAN_GELEDAH || '-'} tahun {previewGeledahTags.TAHUN_GELEDAH || '-'} ({previewGeledahTags.TERBILANG_TAHUN_GELEDAH || '-'}), Pukul {previewGeledahTags.JAM_GELEDAH || '10.00'} WITA
-                              </strong>
-                            </div>
-                          </>
-                        )}
-
-                        {penggeledahanUiCfg.needsLokasi && (
-                          <div>
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Lokasi / Tempat Penggeledahan
-                            </label>
-                            <input
-                              type="text"
-                              value={formValues.LOKASI_GELEDAH ?? ''}
-                              onChange={(e) => handleInputChange('LOKASI_GELEDAH', e.target.value)}
-                              placeholder="Contoh: Rumah tinggal / pekarangan di Desa..., Kec..., Kab. Kolaka Timur"
-                              className="form-input"
-                              style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                            />
-                          </div>
-                        )}
-
-                        {penggeledahanUiCfg.needsPenghuni && (
+                      {isDetentionActive && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          {/* Blok A: Masa & Tempat Penahanan (Otomatis Inklusif) */}
                           <div style={{
-                            padding: '12px',
-                            borderRadius: '8px',
-                            background: '#0B0E14',
-                            border: '1px solid rgba(148, 163, 184, 0.22)',
+                            padding: '12px 14px',
+                            borderRadius: '10px',
+                            background: '#161D2A',
+                            border: '1px solid rgba(255, 42, 42, 0.30)',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '8px'
+                            gap: '10px'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                                Identitas Penghuni / Pemilik Rumah
-                              </span>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                {suspectCopyPool.length > 1 && (
-                                  <select
-                                    defaultValue=""
-                                    onChange={(e) => {
-                                      if (e.target.value) handleCopyPenghuniFromSuspect(e.target.value);
-                                    }}
-                                    className="form-select"
-                                    style={{ fontSize: '11px', padding: '3px 8px', background: '#161D2A', borderColor: 'rgba(148, 163, 184, 0.3)', color: '#E2E8F0' }}
-                                  >
-                                    <option value="">-- Salin dari Tersangka... --</option>
-                                    {suspectCopyPool.map((ts) => (
-                                      <option key={ts._uid || ts.id} value={ts._uid || ts.id}>
-                                        {ts.nama_lengkap || ts.nama}
-                                      </option>
-                                    ))}
-                                  </select>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyPenghuniFromSuspect('')}
-                                  disabled={suspectCopyPool.length === 0}
-                                  style={{
-                                    fontSize: '11px',
-                                    fontWeight: 700,
-                                    padding: '4px 10px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(251, 191, 36, 0.16)',
-                                    border: '1px solid rgba(251, 191, 36, 0.45)',
-                                    color: '#FDE68A',
-                                    cursor: suspectCopyPool.length === 0 ? 'not-allowed' : 'pointer',
-                                    opacity: suspectCopyPool.length === 0 ? 0.5 : 1
-                                  }}
-                                >
-                                  Salin dari Tersangka
-                                </button>
-                              </div>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              {[
-                                { key: 'NAMA_PENGHUNI_GELEDAH', label: 'Nama Penghuni / Pemilik', ph: 'Nama lengkap penghuni rumah' },
-                                { key: 'NIK_PENGHUNI_GELEDAH', label: 'NIK Penghuni', ph: '16 digit NIK' },
-                                { key: 'TTL_PENGHUNI_GELEDAH', label: 'Tempat / Tanggal Lahir', ph: 'Contoh: Kolaka, 10 Mei 1990' },
-                                { key: 'PEKERJAAN_PENGHUNI_GELEDAH', label: 'Pekerjaan', ph: 'Contoh: Petani / Wiraswasta' },
-                                { key: 'KEWARGANEGARAAN_PENGHUNI_GELEDAH', label: 'Kewarganegaraan', ph: 'Indonesia' },
-                                { key: 'AGAMA_PENGHUNI_GELEDAH', label: 'Agama', ph: 'Islam' },
-                                { key: 'ALAMAT_PENGHUNI_GELEDAH', label: 'Alamat Penghuni', ph: 'Alamat lengkap sesuai KTP / domisili', fullWidth: true }
-                              ].map((pf) => (
-                                <div key={pf.key} className={pf.fullWidth ? 'md:col-span-2' : ''}>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
-                                    {pf.label}
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={formValues[pf.key] ?? ''}
-                                    onChange={(e) => handleInputChange(pf.key, e.target.value)}
-                                    placeholder={pf.ph}
-                                    className="form-input"
-                                    style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {penggeledahanUiCfg.needsSaksi && (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {[1, 2].map((slotNum) => (
-                              <div
-                                key={slotNum}
-                                style={{
-                                  padding: '12px',
-                                  borderRadius: '8px',
-                                  background: '#0B0E14',
-                                  border: '1px solid rgba(148, 163, 184, 0.22)',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '8px'
-                                }}
-                              >
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                                    Saksi {slotNum} Penggeledahan
-                                  </span>
-                                  {allCaseSubjects.saksi.length > 0 && (
-                                    <select
-                                      defaultValue=""
-                                      onChange={(e) => {
-                                        if (e.target.value) {
-                                          handleSelectSaksiBa(slotNum, e.target.value);
-                                        }
-                                      }}
-                                      className="form-select"
-                                      style={{ fontSize: '11px', padding: '2px 8px', maxWidth: '175px', background: '#161D2A', borderColor: 'rgba(148, 163, 184, 0.3)', color: '#E2E8F0' }}
-                                    >
-                                      <option value="">-- Pilih dari Saksi Perkara --</option>
-                                      {allCaseSubjects.saksi.map((sx) => (
-                                        <option key={sx._uid} value={sx._uid}>
-                                          {sx.nama_lengkap || sx.nama}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  )}
-                                </div>
-                                {[
-                                  { key: `NAMA_SAKSI_${slotNum}`, label: `Nama Saksi ${slotNum}`, ph: 'Nama lengkap saksi' },
-                                  ...(penggeledahanUiCfg.needsJabatanSaksi
-                                    ? [{ key: `JABATAN_SAKSI_${slotNum}`, label: `Jabatan Saksi ${slotNum}`, ph: 'Contoh: Kepala Lingkungan / Ketua RT / Aparat Desa' }]
-                                    : []),
-                                  { key: `TTL_SAKSI_${slotNum}`, label: 'Tempat / Tanggal Lahir', ph: 'Contoh: Kolaka, 12 Mei 1995' },
-                                  { key: `PEKERJAAN_SAKSI_${slotNum}`, label: 'Pekerjaan', ph: 'Contoh: Wiraswasta / Kepala Dusun' },
-                                  { key: `KEWARGANEGARAAN_SAKSI_${slotNum}`, label: 'Kewarganegaraan', ph: 'Indonesia' },
-                                  { key: `AGAMA_SAKSI_${slotNum}`, label: 'Agama', ph: 'Islam' },
-                                  { key: `ALAMAT_SAKSI_${slotNum}`, label: 'Alamat', ph: 'Alamat lengkap domisili saksi' }
-                                ].map((sf) => (
-                                  <div key={sf.key}>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
-                                      {sf.label}
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={formValues[sf.key] ?? ''}
-                                      onChange={(e) => handleInputChange(sf.key, e.target.value)}
-                                      placeholder={sf.ph}
-                                      className="form-input"
-                                      style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {penggeledahanUiCfg.needsHasil && (
-                          <div>
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Uraian Hasil Penggeledahan / Objek Barang yang Dicari atau Ditemukan
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={formValues.URAIAN_HASIL_GELEDAH ?? ''}
-                              onChange={(e) => handleInputChange('URAIAN_HASIL_GELEDAH', e.target.value)}
-                              placeholder="Tuliskan hasil penggeledahan atau rincian barang yang ditemukan/dicari..."
-                              className="form-input"
-                              style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {penangguhanAlihUiCfg.isPenangguhanAlihDoc && (() => {
-                    const penBadgeMap = {
-                      '06_TAP_JAMINAN': 'S-9',
-                      '07_TAP_TANGGUNGAN': 'S-9.1',
-                      '08_SPRIN_BA_TANGGUH': 'S-9.2 & S-9.3',
-                      '09_SURAT_KELUARGA_TANGGUH': 'S-9.4',
-                      '10_SPRIN_BA_CABUT': 'S-9.5 & S-9.6',
-                      '11_SURAT_KELUARGA_CABUT': 'S-9.7',
-                      '12_SPRIN_BA_ALIH': 'S-10 & S-10.1',
-                      '13_SURAT_KELUARGA_ALIH': 'S-10.2'
-                    };
-                    const penBadge = penBadgeMap[penangguhanAlihUiCfg.subtype] || 'HAN';
-                    const penBaSuffix = penangguhanAlihUiCfg.baSuffix;
-                    const effTglPenBa = penBaSuffix
-                      ? (toIsoDateString(formValues[`TANGGAL_${penBaSuffix}_DATE`]) || toIsoDateString(formValues[`TANGGAL_${penBaSuffix}`]) || toIsoDateString(formValues.TANGGAL_SURAT) || '')
-                      : '';
-                    const effJamPenBa = penBaSuffix ? (formValues[`JAM_${penBaSuffix}_TIME`] || '10:00') : '10:00';
-                    const previewPenBaTags = penBaSuffix
-                      ? buildWaktuBATags(effTglPenBa, effJamPenBa, penBaSuffix, formValues.TANGGAL_SURAT)
-                      : {};
-                    const terbilangJaminanPreview = formValues.NOMINAL_UANG_JAMINAN
-                      ? terbilangRupiah(formValues.NOMINAL_UANG_JAMINAN)
-                      : (formValues.TERBILANG_UANG_JAMINAN || '');
-                    const terbilangTanggunganPreview = formValues.NOMINAL_UANG_TANGGUNGAN
-                      ? terbilangRupiah(formValues.NOMINAL_UANG_TANGGUNGAN)
-                      : (formValues.TERBILANG_UANG_TANGGUNGAN || '');
-                    const formattedJaminanLive = formatNominalRibuan(formValues.NOMINAL_UANG_JAMINAN);
-                    const formattedTanggunganLive = formatNominalRibuan(formValues.NOMINAL_UANG_TANGGUNGAN);
-                    const computedSisaPreview =
-                      String(formValues.SISA_HARI_HAN || '').trim() ||
-                      hitungLamaHariInklusif(formValues.TGL_MULAI_HAN_LANJUTAN, formValues.TGL_AKHIR_HAN_LANJUTAN);
-                    const computedAlihHariPreview =
-                      String(formValues.LAMA_HARI_ALIH_HAN || '').trim() ||
-                      hitungLamaHariInklusif(formValues.TGL_MULAI_ALIH_HAN, formValues.TGL_AKHIR_ALIH_HAN);
-
-                    return (
-                      <div style={{
-                        padding: '14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                            Data Penangguhan / Pencabutan / Pengalihan Jenis Penahanan
-                          </span>
-                          <span className="mono" style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: 'rgba(16, 185, 129, 0.14)',
-                            border: '1px solid rgba(16, 185, 129, 0.35)',
-                            color: '#34D399'
-                          }}>
-                            {penBadge}
-                          </span>
-                        </div>
-
-                        {(penangguhanAlihUiCfg.needsUangJaminan || penangguhanAlihUiCfg.needsUangTanggungan) && (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                            {penangguhanAlihUiCfg.needsUangJaminan && (
-                              <div className={penangguhanAlihUiCfg.needsUangTanggungan ? '' : 'md:col-span-2'}>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                  Nominal Uang Jaminan (Rp)
-                                </label>
-                                <input
-                                  type="text"
-                                  value={formValues.NOMINAL_UANG_JAMINAN ?? ''}
-                                  onChange={(e) => handleInputChange('NOMINAL_UANG_JAMINAN', e.target.value)}
-                                  placeholder="Contoh: 10000000 atau 10.000.000"
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                                {(formattedJaminanLive || terbilangJaminanPreview) && (
-                                  <div style={{ marginTop: '5px', padding: '6px 8px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.28)', fontSize: '11px', color: '#A7F3D0' }}>
-                                    <div>Format cetak: <strong>Rp {formattedJaminanLive || formValues.NOMINAL_UANG_JAMINAN}</strong></div>
-                                    <div>Terbilang: <strong style={{ textTransform: 'capitalize' }}>{terbilangJaminanPreview || '-'}</strong></div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            {penangguhanAlihUiCfg.needsUangTanggungan && (
-                              <div className={penangguhanAlihUiCfg.needsUangJaminan ? '' : 'md:col-span-2'}>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
-                                  Nominal Uang Tanggungan Penjamin (Rp)
-                                </label>
-                                <input
-                                  type="text"
-                                  value={formValues.NOMINAL_UANG_TANGGUNGAN ?? ''}
-                                  onChange={(e) => handleInputChange('NOMINAL_UANG_TANGGUNGAN', e.target.value)}
-                                  placeholder="Contoh: 15000000 atau 15.000.000"
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                                {(formattedTanggunganLive || terbilangTanggunganPreview) && (
-                                  <div style={{ marginTop: '5px', padding: '6px 8px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.28)', fontSize: '11px', color: '#A7F3D0' }}>
-                                    <div>Format cetak: <strong>Rp {formattedTanggunganLive || formValues.NOMINAL_UANG_TANGGUNGAN}</strong></div>
-                                    <div>Terbilang: <strong style={{ textTransform: 'capitalize' }}>{terbilangTanggunganPreview || '-'}</strong></div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {penangguhanAlihUiCfg.needsPenjamin && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                                Identitas Penjamin ({penangguhanAlihUiCfg.needsPenjaminWajib ? 'Wajib S-9.1' : 'Opsional / Sesuai Permohonan'})
+                              <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                                Masa &amp; Tempat Penahanan (Otomatis {detentionStageUi.durationDays} Hari Inklusif)
+                              </div>
+                              <span style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                background: 'rgba(16, 185, 129, 0.14)',
+                                border: '1px solid rgba(16, 185, 129, 0.38)',
+                                color: '#6EE7B7'
+                              }}>
+                                {detentionStageUi.stage === 'SP_HAN'
+                                  ? 'Tahap 1: SP.Han Penyidik (20 Hari)'
+                                  : detentionStageUi.stage === 'PU'
+                                    ? 'Tahap 2: Perpanjangan PU / Kejari (40 Hari — H+1 SP.Han)'
+                                    : detentionStageUi.stage === 'PN1'
+                                      ? 'Tahap 3: Perpanjangan Ketua PN 1 (30 Hari — H+1 PU)'
+                                      : 'Tahap 4: Perpanjangan Ketua PN 2 (30 Hari — H+1 PN 1)'}
                               </span>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Nama Penjamin</label>
-                                <input type="text" value={formValues.NAMA_PENJAMIN ?? ''} onChange={(e) => handleInputChange('NAMA_PENJAMIN', e.target.value)} placeholder="Nama lengkap penjamin" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>NIK Penjamin</label>
-                                <input type="text" value={formValues.NIK_PENJAMIN ?? ''} onChange={(e) => handleInputChange('NIK_PENJAMIN', e.target.value)} placeholder="16 digit NIK" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Jenis Kelamin Penjamin</label>
-                                <select value={formValues.JENIS_KELAMIN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('JENIS_KELAMIN_PENJAMIN', e.target.value)} className="form-select" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}>
-                                  <option value="">-- Pilih --</option>
-                                  <option value="Laki-laki">Laki-laki</option>
-                                  <option value="Perempuan">Perempuan</option>
-                                </select>
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Tempat / Tanggal Lahir</label>
-                                <input type="text" value={formValues.TTL_PENJAMIN ?? ''} onChange={(e) => handleInputChange('TTL_PENJAMIN', e.target.value)} placeholder="Contoh: Kolaka, 10 Mei 1978" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Pekerjaan</label>
-                                <input type="text" value={formValues.PEKERJAAN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('PEKERJAAN_PENJAMIN', e.target.value)} placeholder="Contoh: Wiraswasta / PNS" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Kewarganegaraan</label>
-                                <input type="text" value={formValues.KEWARGANEGARAAN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('KEWARGANEGARAAN_PENJAMIN', e.target.value)} placeholder="Indonesia" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Agama</label>
-                                <input type="text" value={formValues.AGAMA_PENJAMIN ?? ''} onChange={(e) => handleInputChange('AGAMA_PENJAMIN', e.target.value)} placeholder="Islam" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Hubungan dengan Tersangka</label>
-                                <input type="text" value={formValues.HUBUNGAN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('HUBUNGAN_PENJAMIN', e.target.value)} placeholder="Contoh: Istri / Orang Tua / Penasihat Hukum" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div className="md:col-span-3">
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Alamat Penjamin</label>
-                                <input type="text" value={formValues.ALAMAT_PENJAMIN ?? ''} onChange={(e) => handleInputChange('ALAMAT_PENJAMIN', e.target.value)} placeholder="Alamat lengkap domisili penjamin" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                            </div>
-                          </div>
-                        )}
 
-                        {(penangguhanAlihUiCfg.needsMohonTangguh || penangguhanAlihUiCfg.needsWajibLapor || penangguhanAlihUiCfg.needsTapJaminanRef || penangguhanAlihUiCfg.needsSprinTangguhRef || penangguhanAlihUiCfg.needsSprinCabutRef || penangguhanAlihUiCfg.needsKetJaminan) && (
-                          <div style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                              Rujukan &amp; Ketentuan Penangguhan / Pencabutan
-                            </span>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              {penangguhanAlihUiCfg.needsMohonTangguh && (
-                                <div>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Permohonan Penangguhan</label>
-                                  <input type="date" value={toIsoDateString(formValues.TGL_MOHON_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MOHON_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                </div>
-                              )}
-                              {penangguhanAlihUiCfg.needsWajibLapor && (
-                                <div>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Hari Wajib Lapor</label>
-                                  <input type="text" value={formValues.HARI_WAJIB_LAPOR ?? ''} onChange={(e) => handleInputChange('HARI_WAJIB_LAPOR', e.target.value)} placeholder="Contoh: Senin dan Kamis" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                </div>
-                              )}
-                              {penangguhanAlihUiCfg.needsTapJaminanRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Ketetapan Jaminan/Tanggungan (06/07)</label>
-                                    <input type="text" value={formValues.NO_TAP_JAMINAN_HAN ?? ''} onChange={(e) => handleInputChange('NO_TAP_JAMINAN_HAN', e.target.value)} placeholder="Otomatis dari arsip 06/07 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Ketetapan Jaminan/Tanggungan</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_TAP_JAMINAN_HAN) || ''} onChange={(e) => handleInputChange('TGL_TAP_JAMINAN_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-                              {penangguhanAlihUiCfg.needsSprinTangguhRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Penangguhan Penahanan (08)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_TANGGUH_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_TANGGUH_HAN', e.target.value)} placeholder="Otomatis dari arsip 08 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Penangguhan Penahanan</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-                              {penangguhanAlihUiCfg.needsSprinCabutRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pencabutan Penangguhan (10)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_CABUT_TANGGUH_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_CABUT_TANGGUH_HAN', e.target.value)} placeholder="Otomatis dari arsip 10 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pencabutan Penangguhan</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_CABUT_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_CABUT_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-                              {penangguhanAlihUiCfg.needsKetJaminan && (
-                                <div className="md:col-span-2">
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Keterangan Uang Jaminan / Uang Tanggungan</label>
-                                  <textarea rows={2} value={formValues.KET_JAMINAN_CABUT_TANGGUH ?? ''} onChange={(e) => handleInputChange('KET_JAMINAN_CABUT_TANGGUH', e.target.value)} placeholder="Uraikan status uang jaminan/tanggungan (mis. dikembalikan / disetorkan ke kas negara karena melanggar syarat)..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="md:col-span-3">
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Mulai Ditahan
+                  </label>
+                  <input
+                    type="date"
+                    value={effectiveMulaiHanIso ?? ''}
+                    onChange={(e) => handleInputChange('MULAI_DITAHAN', e.target.value)}
+                    className="form-input mono"
+                    style={{
+                      width: '100%',
+                      fontSize: '12px',
+                      background: '#0B0E14',
+                      borderColor: 'rgba(148, 163, 184, 0.24)',
+                      color: '#FFFFFF'
+                    }}
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Akhir Ditahan (Otomatis {detentionStageUi.durationDays} Hari Inklusif)
+                  </label>
+                  <input
+                    type="date"
+                    value={effectiveAkhirHanIso ?? ''}
+                    onChange={(e) => handleInputChange('AKHIR_DITAHAN', e.target.value)}
+                    className="form-input mono"
+                    style={{
+                      width: '100%',
+                      fontSize: '12px',
+                      background: '#0B0E14',
+                      borderColor: 'rgba(16, 185, 129, 0.38)',
+                      color: '#FFFFFF'
+                    }}
+                  />
+                </div>
+                <div className="md:col-span-5">
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Tempat Penahanan
+                  </label>
+                  <input
+                    type="text"
+                    value={effectiveTempatHan ?? ''}
+                    onChange={(e) => handleInputChange('TEMPAT_PENAHANAN', e.target.value)}
+                    placeholder="Rumah Tahanan Negara Polres Kolaka Timur"
+                    className="form-input"
+                    style={{
+                      width: '100%',
+                      fontSize: '12px',
+                      background: '#0B0E14',
+                      borderColor: 'rgba(148, 163, 184, 0.24)',
+                      color: '#FFFFFF'
+                    }}
+                  />
+                </div>
+              </div>
 
-                        {penangguhanAlihUiCfg.needsSisaMasaHan && (
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Mulai Penahanan Lanjutan</label>
-                              <input type="date" value={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Akhir Penahanan Lanjutan</label>
-                              <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                            </div>
-                            <div>
-                              <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#34D399', marginBottom: '3px', display: 'block' }}>Sisa Masa Penahanan (Hari)</label>
-                              <input type="text" value={formValues.SISA_HARI_HAN ?? computedSisaPreview ?? ''} onChange={(e) => handleInputChange('SISA_HARI_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(16, 185, 129, 0.35)', color: '#FFFFFF' }} />
-                            </div>
-                          </div>
-                        )}
+              <div style={{
+                padding: '7px 10px',
+                borderRadius: '7px',
+                background: '#0B0E14',
+                border: '1px solid rgba(16, 185, 129, 0.28)',
+                fontSize: '11px',
+                color: '#6EE7B7'
+              }}>
+                Perhitungan inklusif (tanggal mulai dihitung hari ke-1):{' '}
+                <strong style={{ color: '#FFFFFF' }}>
+                  {effectiveMulaiHanIso ? formatTanggalIndonesia(effectiveMulaiHanIso) : '-'} s.d. {effectiveAkhirHanIso ? formatTanggalIndonesia(effectiveAkhirHanIso) : '-'} ({detentionStageUi.durationDays} hari)
+                </strong>
+              </div>
+            </div>
 
-                        {penangguhanAlihUiCfg.needsAlihHan && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                              Pengalihan Jenis Penahanan ({penangguhanAlihUiCfg.subtype === '13_SURAT_KELUARGA_ALIH' ? 'Rujukan S-10 & Periode' : 'Asal, Tujuan & Periode'})
-                            </span>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                              {penangguhanAlihUiCfg.needsSprinAlihRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pengalihan (12)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_ALIH_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_ALIH_HAN', e.target.value)} placeholder="Otomatis dari arsip 12 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pengalihan</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Permohonan Pengalihan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_MOHON_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MOHON_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Penahanan Asal</label>
-                                <select value={formValues.JENIS_HAN_ASAL ?? 'Rutan'} onChange={(e) => handleInputChange('JENIS_HAN_ASAL', e.target.value)} className="form-select" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}>
-                                  <option value="Rutan">Rutan</option>
-                                  <option value="Penahanan Rumah">Penahanan Rumah</option>
-                                  <option value="Penahanan Kota">Penahanan Kota</option>
-                                </select>
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Penahanan Tujuan</label>
-                                <select value={formValues.JENIS_HAN_TUJUAN ?? 'Penahanan Rumah'} onChange={(e) => handleInputChange('JENIS_HAN_TUJUAN', e.target.value)} className="form-select" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}>
-                                  <option value="Rutan">Rutan</option>
-                                  <option value="Penahanan Rumah">Penahanan Rumah</option>
-                                  <option value="Penahanan Kota">Penahanan Kota</option>
-                                </select>
-                              </div>
-                              <div className="md:col-span-3">
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tempat / Alamat Penahanan Tujuan</label>
-                                <input type="text" value={formValues.TEMPAT_HAN_TUJUAN ?? ''} onChange={(e) => handleInputChange('TEMPAT_HAN_TUJUAN', e.target.value)} placeholder="Contoh: Rumah tinggal tersangka di Desa..., Kec..., Kab. Kolaka Timur" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Mulai Pengalihan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_MULAI_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Akhir Pengalihan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#34D399', marginBottom: '2px', display: 'block' }}>Lama Pengalihan (Hari)</label>
-                                <input type="text" value={formValues.LAMA_HARI_ALIH_HAN ?? computedAlihHariPreview ?? ''} onChange={(e) => handleInputChange('LAMA_HARI_ALIH_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(16, 185, 129, 0.35)', color: '#FFFFFF' }} />
-                              </div>
-                            </div>
-                          </div>
-                        )}
+            {/* Blok B & Blok C: Waktu BA Penahanan & Waktu Pelaksanaan Penahanan */}
+            {isBaHanActive && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Blok B — 1. Waktu BA Penahanan */}
+                <div style={{
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  background: '#161D2A',
+                  border: '1px solid rgba(255, 42, 42, 0.30)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px'
+                }}>
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                    1. Waktu BA Penahanan
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                        Tanggal BA HAN
+                      </label>
+                      <input
+                        type="date"
+                        value={effectiveTglBaHan ?? ''}
+                        onChange={(e) => handleInputChange('TANGGAL_BA_HAN_DATE', e.target.value)}
+                        className="form-input mono"
+                        style={{
+                          width: '100%',
+                          fontSize: '12px',
+                          background: '#0B0E14',
+                          borderColor: 'rgba(148, 163, 184, 0.24)',
+                          color: '#FFFFFF'
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                        Jam BA HAN (WITA)
+                      </label>
+                      <input
+                        type="time"
+                        value={effectiveJamBaHan ?? '09:00'}
+                        onChange={(e) => handleInputChange('JAM_BA_HAN_TIME', e.target.value)}
+                        className="form-input mono"
+                        style={{
+                          width: '100%',
+                          fontSize: '12px',
+                          background: '#0B0E14',
+                          borderColor: 'rgba(148, 163, 184, 0.24)',
+                          color: '#FFFFFF'
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
 
-                        {penangguhanAlihUiCfg.needsWaktuBA && penBaSuffix && (
-                          <>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  Tanggal Berita Acara
-                                </label>
-                                <input
-                                  type="date"
-                                  value={effTglPenBa ?? ''}
-                                  onChange={(e) => handleInputChange(`TANGGAL_${penBaSuffix}_DATE`, e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  Jam Pelaksanaan BA (WITA)
-                                </label>
-                                <input
-                                  type="time"
-                                  value={effJamPenBa ?? '10:00'}
-                                  onChange={(e) => handleInputChange(`JAM_${penBaSuffix}_TIME`, e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                            </div>
-                            <div style={{
-                              padding: '8px 10px',
-                              borderRadius: '8px',
-                              background: '#0B0E14',
-                              border: '1px solid rgba(148, 163, 184, 0.18)',
-                              fontSize: '11px',
-                              color: '#94A3B8',
-                              lineHeight: 1.45
-                            }}>
-                              Terurai di Berita Acara:{' '}
-                              <strong style={{ color: '#FFFFFF' }}>
-                                Hari {previewPenBaTags[`HARI_${penBaSuffix}`] || '-'} tanggal {previewPenBaTags[`TANGGAL_${penBaSuffix}`] || '-'} bulan {previewPenBaTags[`BULAN_${penBaSuffix}`] || '-'} tahun {previewPenBaTags[`TAHUN_${penBaSuffix}`] || '-'} ({previewPenBaTags[`TERBILANG_TAHUN_${penBaSuffix}`] || '-'}), Pukul {previewPenBaTags[`JAM_${penBaSuffix}`] || '10.00'} WITA
-                              </strong>
-                            </div>
-                          </>
-                        )}
+                {/* Blok C — 2. Waktu Pelaksanaan Penahanan */}
+                <div style={{
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  background: '#161D2A',
+                  border: '1px solid rgba(255, 42, 42, 0.30)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '10px'
+                }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                      2. Waktu Pelaksanaan Penahanan
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                          Tanggal Pelaksanaan Penahanan
+                        </label>
+                        <input
+                          type="date"
+                          value={effectiveTglPelaksanaanHan ?? ''}
+                          onChange={(e) => handleInputChange('TANGGAL_PELAKSANAAN_HAN', e.target.value)}
+                          className="form-input mono"
+                          style={{
+                            width: '100%',
+                            fontSize: '12px',
+                            background: '#0B0E14',
+                            borderColor: 'rgba(148, 163, 184, 0.24)',
+                            color: '#FFFFFF'
+                          }}
+                        />
                       </div>
-                    );
-                  })()}
-
-                  {pembantaranLanjutanUiCfg.isPembantaranLanjutanDoc && (() => {
-                    const pemBadgeMap = {
-                      '14_MOHON_RAWAT_INAP': 'S-12',
-                      '15_SPRIN_BA_BANTAR': 'S-12.1 & S-12.2',
-                      '16_SURAT_KELUARGA_BANTAR': 'S-12.3',
-                      '17_SURAT_AMBIL_RS': 'S-12.4',
-                      '18_SPRIN_BA_CABUT_BANTAR': 'S-12.5 & S-12.6',
-                      '19_SURAT_KELUARGA_CABUT_BANTAR': 'S-12.7',
-                      '20_SPRIN_BA_LANJUTAN': 'S-13 & S-13.1',
-                      '21_SURAT_KELUARGA_LANJUTAN': 'S-13.2',
-                      '22_BA_KABUR': 'S-7.1'
-                    };
-                    const pemBadge = pemBadgeMap[pembantaranLanjutanUiCfg.subtype] || 'BANTAR';
-                    const pemBaSuffix = pembantaranLanjutanUiCfg.baSuffix;
-                    const effTglPemBa = pemBaSuffix
-                      ? (toIsoDateString(formValues[`TANGGAL_${pemBaSuffix}_DATE`]) || toIsoDateString(formValues[`TANGGAL_${pemBaSuffix}`]) || toIsoDateString(formValues.TANGGAL_SURAT) || '')
-                      : '';
-                    const effJamPemBa = pemBaSuffix ? (formValues[`JAM_${pemBaSuffix}_TIME`] || '10:00') : '10:00';
-                    const previewPemBaTags = pemBaSuffix
-                      ? buildWaktuBATags(effTglPemBa, effJamPemBa, pemBaSuffix, formValues.TANGGAL_SURAT)
-                      : {};
-                    const targetSubjPemUi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
-                    const archCabutBantarUi = resolveLatestArchiveDoc(activeCaseDocs, ['SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN', '18_SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN']);
-                    const archCabutTangguhUi = resolveLatestArchiveDoc(activeCaseDocs, ['SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN', '10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN']);
-                    const archKaburUi = resolveLatestArchiveDoc(activeCaseDocs, ['BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI', '22_BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI']);
-                    const quickDasarOptions = [
-                      archCabutBantarUi ? { label: 'Dari Pencabutan Pembantaran (18)', text: `Surat Perintah Pencabutan Pembantaran Penahanan Nomor: ${getArchiveRowDocNumber(archCabutBantarUi)}${archCabutBantarUi.tgl_surat ? `, tanggal ${formatTanggalIndonesia(archCabutBantarUi.tgl_surat)}` : ''}`, alasan: 'dibantarkan penahanannya' } : null,
-                      archCabutTangguhUi ? { label: 'Dari Pencabutan Penangguhan (10)', text: `Surat Perintah Pencabutan Penangguhan Penahanan Nomor: ${getArchiveRowDocNumber(archCabutTangguhUi)}${archCabutTangguhUi.tgl_surat ? `, tanggal ${formatTanggalIndonesia(archCabutTangguhUi.tgl_surat)}` : ''}`, alasan: 'dicabut penangguhan penahanannya' } : null,
-                      archKaburUi ? { label: 'Dari BA Melarikan Diri (22)', text: `Berita Acara Tersangka Melarikan Diri Nomor: ${getArchiveRowDocNumber(archKaburUi)}${archKaburUi.tgl_surat ? `, tanggal ${formatTanggalIndonesia(archKaburUi.tgl_surat)}` : ''}`, alasan: 'melarikan diri' } : null
-                    ].filter(Boolean);
-                    const computedPemSisaPreview =
-                      String(formValues.SISA_HARI_HAN || '').trim() ||
-                      hitungLamaHariInklusif(formValues.TGL_MULAI_HAN_LANJUTAN, formValues.TGL_AKHIR_HAN_LANJUTAN);
-                    const ALASAN_LANJUTAN_PRESETS = [
-                      'dibantarkan penahanannya',
-                      'dicabut penangguhan penahanannya',
-                      'dipindahkan tempat penahanannya',
-                      'dialihkan jenis penahanannya',
-                      'melarikan diri'
-                    ];
-                    const currentAlasanPem = String(formValues.ALASAN_HAN_LANJUTAN || 'dibantarkan penahanannya');
-
-                    return (
-                      <div style={{
-                        padding: '14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(168, 85, 247, 0.35)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                            Data Rawat Inap / Pembantaran / Penahanan Lanjutan / Melarikan Diri
-                            {targetSubjPemUi ? ` • ${targetSubjPemUi.nama_lengkap || targetSubjPemUi.nama}` : ''}
-                          </span>
-                          <span className="mono" style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: 'rgba(168, 85, 247, 0.16)',
-                            border: '1px solid rgba(168, 85, 247, 0.4)',
-                            color: '#D8B4FE'
-                          }}>
-                            {pemBadge}
-                          </span>
-                        </div>
-
-                        {pembantaranLanjutanUiCfg.needsMedisRS && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                                Data Medis &amp; Rumah Sakit (Tersimpan Otomatis Antardokumen 14–19)
-                              </span>
-                              {pembantaranLanjutanUiCfg.isHospitalSurat && formValues.NAMA_RUMAH_SAKIT && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleInputChange('TUJUAN_SURAT', `DIREKTUR/KEPALA ${formValues.NAMA_RUMAH_SAKIT}`);
-                                    if (formValues.ALAMAT_RUMAH_SAKIT) {
-                                      handleInputChange('ALAMAT_TUJUAN', formValues.ALAMAT_RUMAH_SAKIT);
-                                    }
-                                  }}
-                                  style={{
-                                    fontSize: '10.5px',
-                                    fontWeight: 700,
-                                    padding: '3px 9px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(168, 85, 247, 0.16)',
-                                    border: '1px solid rgba(168, 85, 247, 0.45)',
-                                    color: '#E9D5FF',
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  Gunakan Nama RS ke Tujuan Surat
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nama Rumah Sakit</label>
-                                <input type="text" value={formValues.NAMA_RUMAH_SAKIT ?? ''} onChange={(e) => handleInputChange('NAMA_RUMAH_SAKIT', e.target.value)} placeholder="Contoh: RSUD Kab. Kolaka Timur" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nama Dokter Pemeriksa</label>
-                                <input type="text" value={formValues.NAMA_DOKTER ?? ''} onChange={(e) => handleInputChange('NAMA_DOKTER', e.target.value)} placeholder="Contoh: dr. Andi Wijaya, Sp.PD" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div className="md:col-span-2">
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Alamat Rumah Sakit</label>
-                                <input type="text" value={formValues.ALAMAT_RUMAH_SAKIT ?? ''} onChange={(e) => handleInputChange('ALAMAT_RUMAH_SAKIT', e.target.value)} placeholder="Alamat lengkap Rumah Sakit" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-
-                              {pembantaranLanjutanUiCfg.needsDiagnosaAwal && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Keterangan Dokter</label>
-                                    <input type="text" value={formValues.NO_SURAT_DOKTER ?? ''} onChange={(e) => handleInputChange('NO_SURAT_DOKTER', e.target.value)} placeholder="Nomor surat keterangan sakit / dokter" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Keterangan Dokter</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SURAT_DOKTER) || ''} onChange={(e) => handleInputChange('TGL_SURAT_DOKTER', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Mulai Rawat Inap</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_MULAI_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_MULAI_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Hasil Diagnosa Dokter</label>
-                                    <input type="text" value={formValues.HASIL_DIAGNOSA_DOKTER ?? ''} onChange={(e) => handleInputChange('HASIL_DIAGNOSA_DOKTER', e.target.value)} placeholder="Contoh: Perlu rawat inap observasi medis" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-
-                              {pembantaranLanjutanUiCfg.needsSuratSehat && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Ket. Sehat / Selesai Rawat Dokter</label>
-                                    <input type="text" value={formValues.NO_SURAT_DOKTER_SEHAT ?? ''} onChange={(e) => handleInputChange('NO_SURAT_DOKTER_SEHAT', e.target.value)} placeholder="Nomor surat sehat dokter" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Ket. Sehat Dokter</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SURAT_DOKTER_SEHAT) || ''} onChange={(e) => handleInputChange('TGL_SURAT_DOKTER_SEHAT', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Selesai Rawat Inap</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SELESAI_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_SELESAI_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-
-                              {pembantaranLanjutanUiCfg.needsRawatInapRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Permohonan Rawat Inap (14)</label>
-                                    <input type="text" value={formValues.NO_SURAT_RAWAT_INAP ?? ''} onChange={(e) => handleInputChange('NO_SURAT_RAWAT_INAP', e.target.value)} placeholder="Otomatis dari arsip 14 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Permohonan Rawat Inap</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SURAT_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_SURAT_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-
-                              {pembantaranLanjutanUiCfg.needsBantarRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pembantaran (15)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_BANTAR_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_BANTAR_HAN', e.target.value)} placeholder="Otomatis dari arsip 15 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pembantaran</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_BANTAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_BANTAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-
-                              {pembantaranLanjutanUiCfg.needsCabutBantarRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pencabutan Pembantaran (18)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_CABUT_BANTAR_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_CABUT_BANTAR_HAN', e.target.value)} placeholder="Otomatis dari arsip 18 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pencabutan Pembantaran</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_CABUT_BANTAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_CABUT_BANTAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-
-                              {(pembantaranLanjutanUiCfg.needsUraianBantar || pembantaranLanjutanUiCfg.needsBantarRef) && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pengeluaran Tahanan (17.)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_KELUAR_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_KELUAR_HAN', e.target.value)} placeholder="Otomatis dari arsip SP.Keluar.Han atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pengeluaran Tahanan</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_KELUAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_KELUAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-
-                              {pembantaranLanjutanUiCfg.needsUraianBantar && (
-                                <div className="md:col-span-2">
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Uraian Pembantaran Penahanan</label>
-                                  <textarea rows={2} value={formValues.URAIAN_BANTAR_HAN ?? ''} onChange={(e) => handleInputChange('URAIAN_BANTAR_HAN', e.target.value)} placeholder="Uraikan pelaksanaan pembantaran & pengawalan selama dirawat di Rumah Sakit..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
-                                </div>
-                              )}
-
-                              {pembantaranLanjutanUiCfg.needsUraianCabutBantar && (
-                                <div className="md:col-span-2">
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Uraian Pencabutan Pembantaran</label>
-                                  <textarea rows={2} value={formValues.URAIAN_CABUT_BANTAR ?? ''} onChange={(e) => handleInputChange('URAIAN_CABUT_BANTAR', e.target.value)} placeholder="Uraikan kondisi kesehatan tersangka & pencabutan pembantaran penahanan..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {pembantaranLanjutanUiCfg.needsHanLanjutan && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
-                                Dasar, Alasan &amp; Sisa Masa Penahanan Lanjutan
-                              </span>
-                              {quickDasarOptions.length > 0 && (
-                                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                                  {quickDasarOptions.map((opt) => (
-                                    <button
-                                      key={opt.label}
-                                      type="button"
-                                      onClick={() => {
-                                        handleInputChange('DASAR_HAN_LANJUTAN', opt.text);
-                                        handleInputChange('ALASAN_HAN_LANJUTAN', opt.alasan);
-                                      }}
-                                      style={{
-                                        fontSize: '10px',
-                                        fontWeight: 700,
-                                        padding: '2px 7px',
-                                        borderRadius: '5px',
-                                        background: 'rgba(168, 85, 247, 0.16)',
-                                        border: '1px solid rgba(168, 85, 247, 0.4)',
-                                        color: '#E9D5FF',
-                                        cursor: 'pointer'
-                                      }}
-                                    >
-                                      {opt.label}
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              {pembantaranLanjutanUiCfg.needsSprinHanLanjutanRef && (
-                                <>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Penahanan Lanjutan (20)</label>
-                                    <input type="text" value={formValues.NO_SPRIN_HAN_LANJUTAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_HAN_LANJUTAN', e.target.value)} placeholder="Otomatis dari arsip 20 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Penahanan Lanjutan</label>
-                                    <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                  </div>
-                                </>
-                              )}
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Alasan Penahanan Lanjutan</label>
-                                <select
-                                  value={ALASAN_LANJUTAN_PRESETS.includes(currentAlasanPem) ? currentAlasanPem : '__CUSTOM__'}
-                                  onChange={(e) => {
-                                    if (e.target.value !== '__CUSTOM__') {
-                                      handleInputChange('ALASAN_HAN_LANJUTAN', e.target.value);
-                                    }
-                                  }}
-                                  className="form-select"
-                                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                >
-                                  {ALASAN_LANJUTAN_PRESETS.map((al) => (
-                                    <option key={al} value={al}>{al}</option>
-                                  ))}
-                                  <option value="__CUSTOM__">-- Kustom / Ketik Sendiri --</option>
-                                </select>
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Detail Alasan (dapat disesuaikan)</label>
-                                <input type="text" value={formValues.ALASAN_HAN_LANJUTAN ?? ''} onChange={(e) => handleInputChange('ALASAN_HAN_LANJUTAN', e.target.value)} placeholder="dibantarkan penahanannya" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div className="md:col-span-2">
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Dasar Penahanan Lanjutan (Nomor &amp; Tanggal Surat/BA Pencabutan/Kabur)</label>
-                                <input type="text" value={formValues.DASAR_HAN_LANJUTAN ?? ''} onChange={(e) => handleInputChange('DASAR_HAN_LANJUTAN', e.target.value)} placeholder="Contoh: Surat Perintah Pencabutan Pembantaran Penahanan Nomor..., tanggal..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Mulai Penahanan Lanjutan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Akhir Penahanan Lanjutan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#D8B4FE', marginBottom: '3px', display: 'block' }}>Sisa Masa Penahanan (Hari)</label>
-                                <input type="text" value={formValues.SISA_HARI_HAN ?? computedPemSisaPreview ?? ''} onChange={(e) => handleInputChange('SISA_HARI_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(168, 85, 247, 0.4)', color: '#FFFFFF' }} />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {pembantaranLanjutanUiCfg.needsKabur && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)' }}>
-                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                              Kronologis Singkat Tersangka Melarikan Diri
-                            </label>
-                            <textarea
-                              rows={3}
-                              value={formValues.KRONOLOGIS_MELARIKAN_DIRI ?? ''}
-                              onChange={(e) => handleInputChange('KRONOLOGIS_MELARIKAN_DIRI', e.target.value)}
-                              placeholder="Uraikan kronologis kejadian tersangka melarikan diri dari tahanan / pengawalan..."
-                              className="form-input"
-                              style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
-                            />
-                          </div>
-                        )}
-
-                        {pembantaranLanjutanUiCfg.needsWaktuBA && pemBaSuffix && (
-                          <>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  {pembantaranLanjutanUiCfg.needsKabur ? 'Tanggal Kejadian / BA Melarikan Diri' : 'Tanggal Berita Acara'}
-                                </label>
-                                <input
-                                  type="date"
-                                  value={effTglPemBa ?? ''}
-                                  onChange={(e) => handleInputChange(`TANGGAL_${pemBaSuffix}_DATE`, e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                                  {pembantaranLanjutanUiCfg.needsKabur ? 'Jam Kejadian (WITA)' : 'Jam Pelaksanaan BA (WITA)'}
-                                </label>
-                                <input
-                                  type="time"
-                                  value={effJamPemBa ?? '10:00'}
-                                  onChange={(e) => handleInputChange(`JAM_${pemBaSuffix}_TIME`, e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                            </div>
-                            <div style={{
-                              padding: '8px 10px',
-                              borderRadius: '8px',
-                              background: '#0B0E14',
-                              border: '1px solid rgba(148, 163, 184, 0.18)',
-                              fontSize: '11px',
-                              color: '#94A3B8',
-                              lineHeight: 1.45
-                            }}>
-                              Terurai di Berita Acara:{' '}
-                              <strong style={{ color: '#FFFFFF' }}>
-                                Hari {previewPemBaTags[`HARI_${pemBaSuffix}`] || '-'} tanggal {previewPemBaTags[`TANGGAL_${pemBaSuffix}`] || '-'} bulan {previewPemBaTags[`BULAN_${pemBaSuffix}`] || '-'} tahun {previewPemBaTags[`TAHUN_${pemBaSuffix}`] || '-'} ({previewPemBaTags[`TERBILANG_TAHUN_${pemBaSuffix}`] || '-'}), Pukul {previewPemBaTags[`JAM_${pemBaSuffix}`] || '10.00'} WITA
-                              </strong>
-                            </div>
-                          </>
-                        )}
+                      <div>
+                        <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                          Jam Penahanan (WITA)
+                        </label>
+                        <input
+                          type="time"
+                          value={effectiveJamPelaksanaanHan ?? '08:30'}
+                          onChange={(e) => handleInputChange('JAM_PELAKSANAAN_HAN_TIME', e.target.value)}
+                          className="form-input mono"
+                          style={{
+                            width: '100%',
+                            fontSize: '12px',
+                            background: '#0B0E14',
+                            borderColor: 'rgba(148, 163, 184, 0.24)',
+                            color: '#FFFFFF'
+                          }}
+                        />
                       </div>
-                    );
-                  })()}
+                    </div>
+                  </div>
 
-                  {penghentianRjUiCfg.isPenghentianRjDoc && (() => {
-                    const pengBadgeMap = {
-                      '23_SPRIN_HENTI': 'SP3 · UMUM',
-                      '24_TAP_HENTI': 'S.TAP SP3 · UMUM',
-                      '25_SURAT_PU_HENTI': 'PEMBERITAHUAN PU',
-                      '26_SPRIN_CABUT_HENTI': 'CABUT SP3',
-                      '27_TAP_CABUT_HENTI': 'S.TAP CABUT SP3',
-                      '28_SPRIN_HENTI_GELAR': 'GELAR PU · KUHAP 2025',
-                      '29_TAP_HENTI_GELAR': 'S.TAP GELAR PU',
-                      '30_SURAT_PU_HENTI_GELAR': 'SURAT GELAR PU',
-                      '31_SPRIN_HENTI_LIDIK_RJ': 'RJ LIDIK · A.15',
-                      '32_TAP_HENTI_LIDIK_RJ': 'S.TAP RJ LIDIK · A.15.1',
-                      '33_SPRIN_HENTI_SIDIK_RJ': 'RJ SIDIK · A.16',
-                      '34_TAP_HENTI_SIDIK_RJ': 'S.TAP RJ SIDIK · A.16.1',
-                      'SP_HENTI_SIDIK': 'SP3',
-                      'TAP_HENTI_SIDIK': 'S.TAP SP3'
-                    };
-                    const pengBadge = pengBadgeMap[penghentianRjUiCfg.subtype] || 'PENGHENTIAN';
-                    const pelaporProfUi = extractPelaporProfileFromCase(currentCase);
-                    const curAlasanVal = String(formValues.ALASAN_PENGHENTIAN_SIDIK || '');
-                    const isKnownPasal24Option = PASAL_24_ALASAN_PENGHENTIAN_OPTIONS.includes(curAlasanVal);
-                    const dropdownAlasanVal = curAlasanVal === '' ? '' : (isKnownPasal24Option ? curAlasanVal : '__MANUAL__');
+                  <div style={{
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    background: '#0B0E14',
+                    border: '1px solid rgba(148, 163, 184, 0.18)',
+                    fontSize: '11px',
+                    color: '#94A3B8',
+                    lineHeight: 1.45
+                  }}>
+                    Tercetak di BA:{' '}
+                    <strong style={{ color: '#FFFFFF' }}>
+                      Hari {hariPelaksanaanHanPreview} tanggal {tglPelaksanaanHanPreview}, sekitar Pukul {jamPelaksanaanHanPreview} WITA
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            )}
+        </div>
+                      )}
+        {isKeluarHanActive && (
+          <div style={{
+            padding: '12px 14px',
+            borderRadius: '10px',
+            background: '#161D2A',
+            border: '1px solid rgba(56, 189, 248, 0.30)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                Masa Penahanan &amp; Pelaksanaan Pengeluaran Tahanan
+              </div>
+              <span style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: '999px',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                color: '#38BDF8'
+              }}>
+                {lamaHariHanPreview ? `${lamaHariHanPreview} Hari Inklusif` : 'Hitung Otomatis'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+              <div>
+                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                  Tgl Mulai Ditahan
+                </label>
+                <input
+                  type="date"
+                  value={effectiveMulaiHanIso ?? ''}
+                  onChange={(e) => handleInputChange('TANGGAL_MULAI_HAN', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                  Tgl Akhir Ditahan
+                </label>
+                <input
+                  type="date"
+                  value={effectiveAkhirHanIso ?? ''}
+                  onChange={(e) => handleInputChange('TANGGAL_AKHIR_HAN', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                  Tanggal Pengeluaran
+                </label>
+                <input
+                  type="date"
+                  value={effectiveTglKeluarHan ?? ''}
+                  onChange={(e) => handleInputChange('TANGGAL_KELUAR_HAN_DATE', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                  Tempat Pengeluaran
+                </label>
+                <input
+                  type="text"
+                  value={effectiveTempatKeluarHan ?? 'Tirawuta'}
+                  onChange={(e) => handleInputChange('TEMPAT_KELUAR_HAN', e.target.value)}
+                  className="form-input"
+                  style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+            </div>
+            <div style={{
+              padding: '8px 10px',
+              borderRadius: '8px',
+              background: '#0B0E14',
+              border: '1px solid rgba(148, 163, 184, 0.18)',
+              fontSize: '11px',
+              color: '#94A3B8',
+              lineHeight: 1.45
+            }}>
+              Terurai di BA Keluar:{' '}
+              <strong style={{ color: '#FFFFFF' }}>
+                Hari {parsedKeluarHanPreview.hari || '-'} tanggal {parsedKeluarHanPreview.tanggal || '-'} bulan {parsedKeluarHanPreview.bulan || '-'} tahun {parsedKeluarHanPreview.tahun || '-'} ({parsedKeluarHanPreview.terbilangTahun || '-'}) — {effectiveTempatKeluarHan}
+              </strong>
+            </div>
+          </div>
+        )}
+        {isBaKapActive && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Sub-Blok 1: Waktu BA Penangkapan */}
+            <div style={{
+              padding: '12px 14px',
+              borderRadius: '10px',
+              background: '#161D2A',
+              border: '1px solid rgba(255, 42, 42, 0.30)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                1. Waktu BA Penangkapan
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Tanggal BA KAP
+                  </label>
+                  <input
+                    type="date"
+                    value={effectiveTglBaKap ?? ''}
+                    onChange={(e) => handleInputChange('TANGGAL_BA_KAP', e.target.value)}
+                    className="form-input mono"
+                    style={{
+                      width: '100%',
+                      fontSize: '12px',
+                      background: '#0B0E14',
+                      borderColor: 'rgba(148, 163, 184, 0.24)',
+                      color: '#FFFFFF'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Jam BA KAP (WITA)
+                  </label>
+                  <input
+                    type="time"
+                    value={effectiveJamBaKap ?? '09:00'}
+                    onChange={(e) => handleInputChange('JAM_BA_KAP_TIME', e.target.value)}
+                    className="form-input mono"
+                    style={{
+                      width: '100%',
+                      fontSize: '12px',
+                      background: '#0B0E14',
+                      borderColor: 'rgba(148, 163, 184, 0.24)',
+                      color: '#FFFFFF'
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
 
-                    return (
-                      <div style={{
-                        padding: '14px',
-                        borderRadius: '10px',
-                        background: '#161D2A',
-                        border: '1px solid rgba(56, 189, 248, 0.35)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                          <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-                            Penghentian Penyelidikan / Penyidikan &amp; Keadilan Restoratif (RJ)
-                          </div>
-                          <span style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: 'rgba(56, 189, 248, 0.16)',
-                            color: '#7DD3FC',
-                            border: '1px solid rgba(56, 189, 248, 0.35)'
-                          }}>
-                            {pengBadge}
-                          </span>
-                        </div>
+            {/* Sub-Blok 2: Waktu & Tempat Penangkapan (Saat Tersangka Ditangkap) */}
+            <div style={{
+              padding: '12px 14px',
+              borderRadius: '10px',
+              background: '#161D2A',
+              border: '1px solid rgba(255, 42, 42, 0.30)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '10px'
+            }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                  2. Waktu &amp; Tempat Penangkapan (Saat Tersangka Ditangkap)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                      Tanggal Penangkapan
+                    </label>
+                    <input
+                      type="date"
+                      value={effectiveTglPenangkapan ?? ''}
+                      onChange={(e) => handleInputChange('TANGGAL_PENANGKAPAN', e.target.value)}
+                      className="form-input mono"
+                      style={{
+                        width: '100%',
+                        fontSize: '12px',
+                        background: '#0B0E14',
+                        borderColor: 'rgba(148, 163, 184, 0.24)',
+                        color: '#FFFFFF'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                      Jam Penangkapan (WITA)
+                    </label>
+                    <input
+                      type="time"
+                      value={effectiveJamPenangkapan ?? '08:00'}
+                      onChange={(e) => handleInputChange('JAM_PENANGKAPAN_TIME', e.target.value)}
+                      className="form-input mono"
+                      style={{
+                        width: '100%',
+                        fontSize: '12px',
+                        background: '#0B0E14',
+                        borderColor: 'rgba(148, 163, 184, 0.24)',
+                        color: '#FFFFFF'
+                      }}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                      Tempat Penangkapan
+                    </label>
+                    <input
+                      type="text"
+                      value={formValues.TEMPAT_KAP ?? ''}
+                      onChange={(e) => handleInputChange('TEMPAT_KAP', e.target.value)}
+                      placeholder="Contoh: Desa Tirawuta, Kec. Tirawuta, Kab. Kolaka Timur"
+                      className="form-input"
+                      style={{
+                        width: '100%',
+                        fontSize: '12px',
+                        background: '#0B0E14',
+                        borderColor: 'rgba(148, 163, 184, 0.24)',
+                        color: '#FFFFFF'
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
 
-                        {penghentianRjUiCfg.needsAlasanPenghentian && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#7DD3FC' }}>
-                              Alasan Penghentian Penyidikan — Pasal 24 KUHAP 2025
-                            </div>
-                            <select
-                              value={dropdownAlasanVal}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                if (v === '__MANUAL__') {
-                                  if (isKnownPasal24Option) handleInputChange('ALASAN_PENGHENTIAN_SIDIK', '');
-                                } else {
-                                  handleInputChange('ALASAN_PENGHENTIAN_SIDIK', v);
-                                }
-                              }}
-                              className="form-input"
-                              style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                            >
-                              <option value="">-- Pilih 10 Alasan Resmi Pasal 24 KUHAP 2025 --</option>
-                              {PASAL_24_ALASAN_PENGHENTIAN_OPTIONS.map((opt) => (
-                                <option key={opt} value={opt}>{opt}</option>
-                              ))}
-                              <option value="__MANUAL__">Ketik Alasan Manual...</option>
-                            </select>
-                            <textarea
-                              rows={2}
-                              value={formValues.ALASAN_PENGHENTIAN_SIDIK ?? ''}
-                              onChange={(e) => handleInputChange('ALASAN_PENGHENTIAN_SIDIK', e.target.value)}
-                              placeholder="Pilih dari dropdown Pasal 24 KUHAP 2025 atau ketik manual alasan penghentian penyidikan..."
-                              className="form-input"
-                              style={{ width: '100%', fontSize: '11.5px', padding: '6px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
-                            />
-                          </div>
-                        )}
+              <div style={{
+                padding: '8px 10px',
+                borderRadius: '8px',
+                background: '#0B0E14',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+                fontSize: '11px',
+                color: '#94A3B8',
+                lineHeight: 1.45
+              }}>
+                Tercetak di BA:{' '}
+                <strong style={{ color: '#FFFFFF' }}>
+                  bertempat di {formValues.TEMPAT_KAP || '...'}, Pada Hari {hariPenangkapanPreview} tanggal {tglPenangkapanPreview}, sekitar Pukul {jamPenangkapanPreview} WITA
+                </strong>
+              </div>
+            </div>
+          </div>
+        )}
 
-                        {penghentianRjUiCfg.needsTglGelarBersamaPu && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#7DD3FC' }}>
-                              Jadwal Gelar Perkara Bersama Penuntut Umum (Pasal 62 ayat (2) &amp; (3) KUHAP 2025)
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
-                                  Tanggal Gelar Perkara Bersama PU
-                                </label>
-                                <input
-                                  type="date"
-                                  value={toIsoDateString(formValues.TGL_GELAR_BERSAMA_PU) || ''}
-                                  onChange={(e) => handleInputChange('TGL_GELAR_BERSAMA_PU', e.target.value)}
-                                  className="form-input mono"
-                                  style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                />
-                              </div>
-                              <div style={{ display: 'flex', alignItems: 'center', fontSize: '11px', color: '#94A3B8', paddingTop: '14px' }}>
-                                {formValues.TGL_GELAR_BERSAMA_PU
-                                  ? <>Terformat: <strong style={{ color: '#FFFFFF', marginLeft: '4px' }}>{formatTanggalIndonesia(formValues.TGL_GELAR_BERSAMA_PU)}</strong></>
-                                  : <>Fallback otomatis ke <strong style={{ color: '#FFFFFF', marginLeft: '4px' }}>TANGGAL_GELAR_PERKARA</strong> ({formValues.TANGGAL_GELAR_PERKARA ? formatTanggalIndonesia(formValues.TANGGAL_GELAR_PERKARA) : '-'})</>}
-                              </div>
-                            </div>
-                          </div>
-                        )}
+{
+  isLepasKapActive && (
+    <div style={{
+      padding: '14px',
+      borderRadius: '10px',
+      background: '#161D2A',
+      border: '1px solid rgba(56, 189, 248, 0.35)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '12px'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+        <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+          Waktu BA Pelepasan Penangkapan &amp; Identitas 2 Saksi (10.2)
+        </span>
+        <span className="mono" style={{
+          fontSize: '10px',
+          fontWeight: 700,
+          padding: '2px 8px',
+          borderRadius: '999px',
+          background: 'rgba(56, 189, 248, 0.14)',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
+          color: '#38BDF8'
+        }}>
+          S-6.12 &amp; S-6.13
+        </span>
+      </div>
 
-                        {penghentianRjUiCfg.needsPrapidPencabutan && (
-                          <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
-                              Rujukan Penghentian Penyidikan &amp; Putusan Praperadilan
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nomor Putusan Praperadilan</label>
-                                <input type="text" value={formValues.NO_PUTUSAN_PRAPID ?? ''} onChange={(e) => handleInputChange('NO_PUTUSAN_PRAPID', e.target.value)} placeholder="Nomor Putusan PN Praperadilan / dasar baru" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Putusan Praperadilan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_PUTUSAN_PRAPID) || ''} onChange={(e) => handleInputChange('TGL_PUTUSAN_PRAPID', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. SP Penghentian Penyidikan (23/28/33)</label>
-                                <input type="text" value={formValues.NO_SP_HENTI_SIDIK ?? ''} onChange={(e) => handleInputChange('NO_SP_HENTI_SIDIK', e.target.value)} placeholder="Terisi otomatis dari arsip" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. SP Penghentian Penyidikan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_SP_HENTI_SIDIK) || ''} onChange={(e) => handleInputChange('TGL_SP_HENTI_SIDIK', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. S.Tap Penghentian Penyidikan (24/29/34)</label>
-                                <input type="text" value={formValues.NO_TAP_HENTI_SIDIK ?? ''} onChange={(e) => handleInputChange('NO_TAP_HENTI_SIDIK', e.target.value)} placeholder="Terisi otomatis dari arsip" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                              <div>
-                                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. S.Tap Penghentian Penyidikan</label>
-                                <input type="date" value={toIsoDateString(formValues.TGL_TAP_HENTI_SIDIK) || ''} onChange={(e) => handleInputChange('TGL_TAP_HENTI_SIDIK', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                              </div>
-                            </div>
-                          </div>
-                        )}
+      {/* Tanggal & Jam Pelepasan Penangkapan */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+            Tanggal Pelepasan Penangkapan
+          </label>
+          <input
+            type="date"
+            value={effectiveTglLepasKap ?? ''}
+            onChange={(e) => handleInputChange('TANGGAL_LEPAS_KAP_DATE', e.target.value)}
+            className="form-input mono"
+            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+          />
+        </div>
+        <div>
+          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+            Jam Pelepasan (WITA)
+          </label>
+          <input
+            type="time"
+            value={effectiveJamLepasKap ?? '10:00'}
+            onChange={(e) => handleInputChange('JAM_LEPAS_KAP_TIME', e.target.value)}
+            className="form-input mono"
+            style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+          />
+        </div>
+      </div>
+      <div style={{
+        padding: '8px 10px',
+        borderRadius: '8px',
+        background: '#0B0E14',
+        border: '1px solid rgba(148, 163, 184, 0.18)',
+        fontSize: '11px',
+        color: '#94A3B8',
+        lineHeight: 1.45
+      }}>
+        Terurai di BA Pelepasan:{' '}
+        <strong style={{ color: '#FFFFFF' }}>
+          Hari {previewLepasKapTags.HARI_LEPAS_KAP || '-'} tanggal {previewLepasKapTags.TANGGAL_LEPAS_KAP || '-'} bulan {previewLepasKapTags.BULAN_LEPAS_KAP || '-'} tahun {previewLepasKapTags.TAHUN_LEPAS_KAP || '-'} ({previewLepasKapTags.TERBILANG_TAHUN_LEPAS_KAP || '-'}), Pukul {previewLepasKapTags.JAM_LEPAS_KAP || '10.00'} WITA
+        </strong>
+      </div>
 
-                        {penghentianRjUiCfg.needsTapHentiLidikRef && (
-                          <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', fontSize: '11px', color: '#94A3B8', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <div>
-                              Rujukan S.Tap Penghentian Penyelidikan RJ (A.15.1):{' '}
-                              <strong style={{ color: '#FFFFFF' }}>
-                                {formValues.NO_TAP_HENTI_LIDIK || '(belum diterbitkan)'}
-                                {formValues.TGL_TAP_HENTI_LIDIK ? ` · ${formatTanggalIndonesia(formValues.TGL_TAP_HENTI_LIDIK)}` : ''}
-                              </strong>
-                            </div>
-                            {penghentianRjUiCfg.group === 'RESTORATIF_SIDIK' && (
-                              <div>
-                                Rujukan SP Penghentian Penyidikan (A.16):{' '}
-                                <strong style={{ color: '#FFFFFF' }}>
-                                  {formValues.NO_SP_HENTI_SIDIK || '(otomatis saat terbit)'}
-                                  {formValues.TGL_SP_HENTI_SIDIK ? ` · ${formatTanggalIndonesia(formValues.TGL_SP_HENTI_SIDIK)}` : ''}
-                                </strong>
-                              </div>
+      {/* Input / Pilih 2 Saksi BA */}
+      <TwoWitnessBaCards
+        formValues={formValues}
+        onChangeField={handleInputChange}
+        onSelectCaseWitness={handleSelectSaksiBa}
+        saksiPool={allCaseSubjects.saksi}
+        includeJabatan={false}
+        cardTitlePrefix="Saksi"
+      />
+    </div>
+  )
+}
+
+                      {
+    penggeledahanUiCfg.isPenggeledahanDoc && (() => {
+      const badgeMap = {
+        '01_BADAN': 'S-6.6 & S-6.7',
+        '02_RUMAH_MENDESAK': 'S-15 & S-15.2',
+        '03_PERSETUJUAN_KPN': 'S-15.3',
+        '04_IZIN_KPN': 'S-15.5',
+        '05_RUMAH_IZIN_PN': 'S-15.7 & S-15.2'
+      };
+      const geledahBadge = badgeMap[penggeledahanUiCfg.subtype] || 'GELEDAH';
+      const suspectCopyPool = allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects;
+      return (
+        <div style={{
+          padding: '14px',
+          borderRadius: '10px',
+          background: '#161D2A',
+          border: '1px solid rgba(251, 191, 36, 0.35)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+              Data Penggeledahan &amp; Berita Acara ({penggeledahanUiCfg.subtype.replace('_', ' ')})
+            </span>
+            <span className="mono" style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: '999px',
+              background: 'rgba(251, 191, 36, 0.14)',
+              border: '1px solid rgba(251, 191, 36, 0.35)',
+              color: '#FBBF24'
+            }}>
+              {geledahBadge}
+            </span>
+          </div>
+
+          {penggeledahanUiCfg.needsSprinRef && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                  No. Sprin Geledah (Rujukan 02)
+                </label>
+                <input
+                  type="text"
+                  value={formValues.NO_SPRIN_GELEDAH ?? ''}
+                  onChange={(e) => handleInputChange('NO_SPRIN_GELEDAH', e.target.value)}
+                  placeholder="Otomatis dari arsip 02 atau isi manual"
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                  Tgl. Sprin Geledah
+                </label>
+                <input
+                  type="date"
+                  value={toIsoDateString(formValues.TGL_SPRIN_GELEDAH) || ''}
+                  onChange={(e) => handleInputChange('TGL_SPRIN_GELEDAH', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                  Tgl. BA Geledah (Pelaksanaan)
+                </label>
+                <input
+                  type="date"
+                  value={toIsoDateString(formValues.TGL_BA_GELEDAH) || ''}
+                  onChange={(e) => handleInputChange('TGL_BA_GELEDAH', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+            </div>
+          )}
+
+          {penggeledahanUiCfg.needsIzinRef && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                  No. Surat Permintaan Izin KPN (Rujukan 04)
+                </label>
+                <input
+                  type="text"
+                  value={formValues.NO_SURAT_IZIN_GELEDAH ?? ''}
+                  onChange={(e) => handleInputChange('NO_SURAT_IZIN_GELEDAH', e.target.value)}
+                  placeholder="Otomatis dari arsip 04 atau isi manual"
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                  Tgl. Surat Permintaan Izin KPN
+                </label>
+                <input
+                  type="date"
+                  value={toIsoDateString(formValues.TGL_SURAT_IZIN_GELEDAH) || ''}
+                  onChange={(e) => handleInputChange('TGL_SURAT_IZIN_GELEDAH', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#FDE68A', marginBottom: '3px', display: 'block' }}>
+                  No. Penetapan Izin Ketua PN
+                </label>
+                <input
+                  type="text"
+                  value={formValues.NO_TAP_IZIN_GELEDAH ?? ''}
+                  onChange={(e) => handleInputChange('NO_TAP_IZIN_GELEDAH', e.target.value)}
+                  placeholder="Contoh: .../Pen.Pid.B-Gld/2026/PN Kka"
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(251, 191, 36, 0.35)', color: '#FFFFFF' }}
+                />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#FDE68A', marginBottom: '3px', display: 'block' }}>
+                  Tgl. Penetapan Izin Ketua PN
+                </label>
+                <input
+                  type="date"
+                  value={toIsoDateString(formValues.TGL_TAP_IZIN_GELEDAH) || ''}
+                  onChange={(e) => handleInputChange('TGL_TAP_IZIN_GELEDAH', e.target.value)}
+                  className="form-input mono"
+                  style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(251, 191, 36, 0.35)', color: '#FFFFFF' }}
+                />
+              </div>
+            </div>
+          )}
+
+          {penggeledahanUiCfg.needsWaktuBA && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Tanggal BA Penggeledahan
+                  </label>
+                  <input
+                    type="date"
+                    value={effectiveTglGeledah ?? ''}
+                    onChange={(e) => handleInputChange('TANGGAL_GELEDAH_DATE', e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Jam Pelaksanaan Geledah (WITA)
+                  </label>
+                  <input
+                    type="time"
+                    value={effectiveJamGeledah ?? '10:00'}
+                    onChange={(e) => handleInputChange('JAM_GELEDAH_TIME', e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+              </div>
+              <div style={{
+                padding: '8px 10px',
+                borderRadius: '8px',
+                background: '#0B0E14',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+                fontSize: '11px',
+                color: '#94A3B8',
+                lineHeight: 1.45
+              }}>
+                Terurai di BA Geledah:{' '}
+                <strong style={{ color: '#FFFFFF' }}>
+                  Hari {previewGeledahTags.HARI_GELEDAH || '-'} tanggal {previewGeledahTags.TANGGAL_GELEDAH || '-'} bulan {previewGeledahTags.BULAN_GELEDAH || '-'} tahun {previewGeledahTags.TAHUN_GELEDAH || '-'} ({previewGeledahTags.TERBILANG_TAHUN_GELEDAH || '-'}), Pukul {previewGeledahTags.JAM_GELEDAH || '10.00'} WITA
+                </strong>
+              </div>
+            </>
+          )}
+
+          {penggeledahanUiCfg.needsLokasi && (
+            <div>
+              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                Lokasi / Tempat Penggeledahan
+              </label>
+              <input
+                type="text"
+                value={formValues.LOKASI_GELEDAH ?? ''}
+                onChange={(e) => handleInputChange('LOKASI_GELEDAH', e.target.value)}
+                placeholder="Contoh: Rumah tinggal / pekarangan di Desa..., Kec..., Kab. Kolaka Timur"
+                className="form-input"
+                style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+              />
+            </div>
+          )}
+
+          {penggeledahanUiCfg.needsPenghuni && (
+            <div style={{
+              padding: '12px',
+              borderRadius: '8px',
+              background: '#0B0E14',
+              border: '1px solid rgba(148, 163, 184, 0.22)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
+                  Identitas Penghuni / Pemilik Rumah
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  {suspectCopyPool.length > 1 && (
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        if (e.target.value) handleCopyPenghuniFromSuspect(e.target.value);
+                      }}
+                      className="form-select"
+                      style={{ fontSize: '11px', padding: '3px 8px', background: '#161D2A', borderColor: 'rgba(148, 163, 184, 0.3)', color: '#E2E8F0' }}
+                    >
+                      <option value="">-- Salin dari Tersangka... --</option>
+                      {suspectCopyPool.map((ts) => (
+                        <option key={ts._uid || ts.id} value={ts._uid || ts.id}>
+                          {ts.nama_lengkap || ts.nama}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPenghuniFromSuspect('')}
+                    disabled={suspectCopyPool.length === 0}
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      background: 'rgba(251, 191, 36, 0.16)',
+                      border: '1px solid rgba(251, 191, 36, 0.45)',
+                      color: '#FDE68A',
+                      cursor: suspectCopyPool.length === 0 ? 'not-allowed' : 'pointer',
+                      opacity: suspectCopyPool.length === 0 ? 0.5 : 1
+                    }}
+                  >
+                    Salin dari Tersangka
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {[
+                  { key: 'NAMA_PENGHUNI_GELEDAH', label: 'Nama Penghuni / Pemilik', ph: 'Nama lengkap penghuni rumah' },
+                  { key: 'NIK_PENGHUNI_GELEDAH', label: 'NIK Penghuni', ph: '16 digit NIK' },
+                  { key: 'TTL_PENGHUNI_GELEDAH', label: 'Tempat / Tanggal Lahir', ph: 'Contoh: Kolaka, 10 Mei 1990' },
+                  { key: 'PEKERJAAN_PENGHUNI_GELEDAH', label: 'Pekerjaan', ph: 'Contoh: Petani / Wiraswasta' },
+                  { key: 'KEWARGANEGARAAN_PENGHUNI_GELEDAH', label: 'Kewarganegaraan', ph: 'Indonesia' },
+                  { key: 'AGAMA_PENGHUNI_GELEDAH', label: 'Agama', ph: 'Islam' },
+                  { key: 'ALAMAT_PENGHUNI_GELEDAH', label: 'Alamat Penghuni', ph: 'Alamat lengkap sesuai KTP / domisili', fullWidth: true }
+                ].map((pf) => (
+                  <div key={pf.key} className={pf.fullWidth ? 'md:col-span-2' : ''}>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
+                      {pf.label}
+                    </label>
+                    <input
+                      type="text"
+                      value={formValues[pf.key] ?? ''}
+                      onChange={(e) => handleInputChange(pf.key, e.target.value)}
+                      placeholder={pf.ph}
+                      className="form-input"
+                      style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+                            {penggeledahanUiCfg.needsSaksi && (
+                              <TwoWitnessBaCards
+                                formValues={formValues}
+                                onChangeField={handleInputChange}
+                                onSelectCaseWitness={handleSelectSaksiBa}
+                                saksiPool={allCaseSubjects.saksi}
+                                includeJabatan={penggeledahanUiCfg.needsJabatanSaksi}
+                                cardTitlePrefix="Saksi"
+                              />
                             )}
-                          </div>
-                        )}
 
-                        {penghentianRjUiCfg.needsPelaporIdentity && (
-                          pelaporProfUi.isIncomplete ? (
-                            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(251, 191, 36, 0.35)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                                <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
-                                  Lengkapi Identitas Pelapor ({pelaporProfUi.nama || 'Pelapor Perkara'})
-                                </div>
-                                <span style={{ fontSize: '10px', color: '#94A3B8' }}>
-                                  Profil pelapor perkara belum lengkap — isi untuk S.Tap RJ
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <div>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Kelamin Pelapor</label>
-                                  <select
-                                    value={formValues.JENIS_KELAMIN_PELAPOR ?? ''}
-                                    onChange={(e) => handleInputChange('JENIS_KELAMIN_PELAPOR', e.target.value)}
-                                    className="form-input"
-                                    style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-                                  >
-                                    <option value="">-- Pilih Jenis Kelamin --</option>
-                                    <option value="Laki-laki">Laki-laki</option>
-                                    <option value="Perempuan">Perempuan</option>
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tempat, Tanggal Lahir Pelapor</label>
-                                  <input type="text" value={formValues.TTL_PELAPOR ?? ''} onChange={(e) => handleInputChange('TTL_PELAPOR', e.target.value)} placeholder="Contoh: Kolaka, 12 Maret 1988" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                </div>
-                                <div>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Pekerjaan Pelapor</label>
-                                  <input type="text" value={formValues.PEKERJAAN_PELAPOR ?? ''} onChange={(e) => handleInputChange('PEKERJAAN_PELAPOR', e.target.value)} placeholder="Contoh: Petani / Wiraswasta / PNS" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                </div>
-                                <div>
-                                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Alamat Lengkap Pelapor</label>
-                                  <input type="text" value={formValues.ALAMAT_PELAPOR ?? ''} onChange={(e) => handleInputChange('ALAMAT_PELAPOR', e.target.value)} placeholder="Desa/Kelurahan, Kecamatan, Kabupaten" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(52, 211, 153, 0.30)', fontSize: '11px', color: '#A7F3D0' }}>
-                              Identitas Pelapor terisi otomatis dari profil perkara: <strong>{pelaporProfUi.nama || '-'}</strong> ({pelaporProfUi.jenis_kelamin}, {pelaporProfUi.ttl}, {pelaporProfUi.pekerjaan}, {pelaporProfUi.alamat})
-                            </div>
-                          )
-                        )}
-                      </div>
-                    );
-                  })()}
+          {penggeledahanUiCfg.needsHasil && (
+            <div>
+              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                Uraian Hasil Penggeledahan / Objek Barang yang Dicari atau Ditemukan
+              </label>
+              <textarea
+                rows={3}
+                value={formValues.URAIAN_HASIL_GELEDAH ?? ''}
+                onChange={(e) => handleInputChange('URAIAN_HASIL_GELEDAH', e.target.value)}
+                placeholder="Tuliskan hasil penggeledahan atau rincian barang yang ditemukan/dicari..."
+                className="form-input"
+                style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
+              />
+            </div>
+          )}
+        </div>
+      );
+    })()
+  }
+
+  {
+    penangguhanAlihUiCfg.isPenangguhanAlihDoc && (() => {
+      const penBadgeMap = {
+        '06_TAP_JAMINAN': 'S-9',
+        '07_TAP_TANGGUNGAN': 'S-9.1',
+        '08_SPRIN_BA_TANGGUH': 'S-9.2 & S-9.3',
+        '09_SURAT_KELUARGA_TANGGUH': 'S-9.4',
+        '10_SPRIN_BA_CABUT': 'S-9.5 & S-9.6',
+        '11_SURAT_KELUARGA_CABUT': 'S-9.7',
+        '12_SPRIN_BA_ALIH': 'S-10 & S-10.1',
+        '13_SURAT_KELUARGA_ALIH': 'S-10.2'
+      };
+      const penBadge = penBadgeMap[penangguhanAlihUiCfg.subtype] || 'HAN';
+      const penBaSuffix = penangguhanAlihUiCfg.baSuffix;
+      const effTglPenBa = penBaSuffix
+        ? (toIsoDateString(formValues[`TANGGAL_${penBaSuffix}_DATE`]) || toIsoDateString(formValues[`TANGGAL_${penBaSuffix}`]) || toIsoDateString(formValues.TANGGAL_SURAT) || '')
+        : '';
+      const effJamPenBa = penBaSuffix ? (formValues[`JAM_${penBaSuffix}_TIME`] || '10:00') : '10:00';
+      const previewPenBaTags = penBaSuffix
+        ? buildWaktuBATags(effTglPenBa, effJamPenBa, penBaSuffix, formValues.TANGGAL_SURAT)
+        : {};
+      const terbilangJaminanPreview = formValues.NOMINAL_UANG_JAMINAN
+        ? terbilangRupiah(formValues.NOMINAL_UANG_JAMINAN)
+        : (formValues.TERBILANG_UANG_JAMINAN || '');
+      const terbilangTanggunganPreview = formValues.NOMINAL_UANG_TANGGUNGAN
+        ? terbilangRupiah(formValues.NOMINAL_UANG_TANGGUNGAN)
+        : (formValues.TERBILANG_UANG_TANGGUNGAN || '');
+      const formattedJaminanLive = formatNominalRibuan(formValues.NOMINAL_UANG_JAMINAN);
+      const formattedTanggunganLive = formatNominalRibuan(formValues.NOMINAL_UANG_TANGGUNGAN);
+      const computedSisaPreview =
+        String(formValues.SISA_HARI_HAN || '').trim() ||
+        hitungLamaHariInklusif(formValues.TGL_MULAI_HAN_LANJUTAN, formValues.TGL_AKHIR_HAN_LANJUTAN);
+      const computedAlihHariPreview =
+        String(formValues.LAMA_HARI_ALIH_HAN || '').trim() ||
+        hitungLamaHariInklusif(formValues.TGL_MULAI_ALIH_HAN, formValues.TGL_AKHIR_ALIH_HAN);
+
+      return (
+        <div style={{
+          padding: '14px',
+          borderRadius: '10px',
+          background: '#161D2A',
+          border: '1px solid rgba(16, 185, 129, 0.35)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+              Data Penangguhan / Pencabutan / Pengalihan Jenis Penahanan
+            </span>
+            <span className="mono" style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: '999px',
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              color: '#34D399'
+            }}>
+              {penBadge}
+            </span>
+          </div>
+
+          {(penangguhanAlihUiCfg.needsUangJaminan || penangguhanAlihUiCfg.needsUangTanggungan) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+              {penangguhanAlihUiCfg.needsUangJaminan && (
+                <div className={penangguhanAlihUiCfg.needsUangTanggungan ? '' : 'md:col-span-2'}>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                    Nominal Uang Jaminan (Rp)
+                  </label>
+                  <input
+                    type="text"
+                    value={formValues.NOMINAL_UANG_JAMINAN ?? ''}
+                    onChange={(e) => handleInputChange('NOMINAL_UANG_JAMINAN', e.target.value)}
+                    placeholder="Contoh: 10000000 atau 10.000.000"
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                  {(formattedJaminanLive || terbilangJaminanPreview) && (
+                    <div style={{ marginTop: '5px', padding: '6px 8px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.28)', fontSize: '11px', color: '#A7F3D0' }}>
+                      <div>Format cetak: <strong>Rp {formattedJaminanLive || formValues.NOMINAL_UANG_JAMINAN}</strong></div>
+                      <div>Terbilang: <strong style={{ textTransform: 'capitalize' }}>{terbilangJaminanPreview || '-'}</strong></div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {penangguhanAlihUiCfg.needsUangTanggungan && (
+                <div className={penangguhanAlihUiCfg.needsUangJaminan ? '' : 'md:col-span-2'}>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>
+                    Nominal Uang Tanggungan Penjamin (Rp)
+                  </label>
+                  <input
+                    type="text"
+                    value={formValues.NOMINAL_UANG_TANGGUNGAN ?? ''}
+                    onChange={(e) => handleInputChange('NOMINAL_UANG_TANGGUNGAN', e.target.value)}
+                    placeholder="Contoh: 15000000 atau 15.000.000"
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                  {(formattedTanggunganLive || terbilangTanggunganPreview) && (
+                    <div style={{ marginTop: '5px', padding: '6px 8px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.10)', border: '1px solid rgba(16, 185, 129, 0.28)', fontSize: '11px', color: '#A7F3D0' }}>
+                      <div>Format cetak: <strong>Rp {formattedTanggunganLive || formValues.NOMINAL_UANG_TANGGUNGAN}</strong></div>
+                      <div>Terbilang: <strong style={{ textTransform: 'capitalize' }}>{terbilangTanggunganPreview || '-'}</strong></div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {penangguhanAlihUiCfg.needsPenjamin && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
+                  Identitas Penjamin ({penangguhanAlihUiCfg.needsPenjaminWajib ? 'Wajib S-9.1' : 'Opsional / Sesuai Permohonan'})
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Nama Penjamin</label>
+                  <input type="text" value={formValues.NAMA_PENJAMIN ?? ''} onChange={(e) => handleInputChange('NAMA_PENJAMIN', e.target.value)} placeholder="Nama lengkap penjamin" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>NIK Penjamin</label>
+                  <input type="text" value={formValues.NIK_PENJAMIN ?? ''} onChange={(e) => handleInputChange('NIK_PENJAMIN', e.target.value)} placeholder="16 digit NIK" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Jenis Kelamin Penjamin</label>
+                  <select value={formValues.JENIS_KELAMIN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('JENIS_KELAMIN_PENJAMIN', e.target.value)} className="form-select" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}>
+                    <option value="">-- Pilih --</option>
+                    <option value="Laki-laki">Laki-laki</option>
+                    <option value="Perempuan">Perempuan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Tempat / Tanggal Lahir</label>
+                  <input type="text" value={formValues.TTL_PENJAMIN ?? ''} onChange={(e) => handleInputChange('TTL_PENJAMIN', e.target.value)} placeholder="Contoh: Kolaka, 10 Mei 1978" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Pekerjaan</label>
+                  <input type="text" value={formValues.PEKERJAAN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('PEKERJAAN_PENJAMIN', e.target.value)} placeholder="Contoh: Wiraswasta / PNS" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Kewarganegaraan</label>
+                  <input type="text" value={formValues.KEWARGANEGARAAN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('KEWARGANEGARAAN_PENJAMIN', e.target.value)} placeholder="Indonesia" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Agama</label>
+                  <input type="text" value={formValues.AGAMA_PENJAMIN ?? ''} onChange={(e) => handleInputChange('AGAMA_PENJAMIN', e.target.value)} placeholder="Islam" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Hubungan dengan Tersangka</label>
+                  <input type="text" value={formValues.HUBUNGAN_PENJAMIN ?? ''} onChange={(e) => handleInputChange('HUBUNGAN_PENJAMIN', e.target.value)} placeholder="Contoh: Istri / Orang Tua / Penasihat Hukum" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#94A3B8', marginBottom: '2px', display: 'block' }}>Alamat Penjamin</label>
+                  <input type="text" value={formValues.ALAMAT_PENJAMIN ?? ''} onChange={(e) => handleInputChange('ALAMAT_PENJAMIN', e.target.value)} placeholder="Alamat lengkap domisili penjamin" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(penangguhanAlihUiCfg.needsMohonTangguh || penangguhanAlihUiCfg.needsWajibLapor || penangguhanAlihUiCfg.needsTapJaminanRef || penangguhanAlihUiCfg.needsSprinTangguhRef || penangguhanAlihUiCfg.needsSprinCabutRef || penangguhanAlihUiCfg.needsKetJaminan) && (
+            <div style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
+                Rujukan &amp; Ketentuan Penangguhan / Pencabutan
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {penangguhanAlihUiCfg.needsMohonTangguh && (
+                  <div>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Permohonan Penangguhan</label>
+                    <input type="date" value={toIsoDateString(formValues.TGL_MOHON_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MOHON_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  </div>
+                )}
+                {penangguhanAlihUiCfg.needsWajibLapor && (
+                  <div>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Hari Wajib Lapor</label>
+                    <input type="text" value={formValues.HARI_WAJIB_LAPOR ?? ''} onChange={(e) => handleInputChange('HARI_WAJIB_LAPOR', e.target.value)} placeholder="Contoh: Senin dan Kamis" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  </div>
+                )}
+                {penangguhanAlihUiCfg.needsTapJaminanRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Ketetapan Jaminan/Tanggungan (06/07)</label>
+                      <input type="text" value={formValues.NO_TAP_JAMINAN_HAN ?? ''} onChange={(e) => handleInputChange('NO_TAP_JAMINAN_HAN', e.target.value)} placeholder="Otomatis dari arsip 06/07 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Ketetapan Jaminan/Tanggungan</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_TAP_JAMINAN_HAN) || ''} onChange={(e) => handleInputChange('TGL_TAP_JAMINAN_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+                {penangguhanAlihUiCfg.needsSprinTangguhRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Penangguhan Penahanan (08)</label>
+                      <input type="text" value={formValues.NO_SPRIN_TANGGUH_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_TANGGUH_HAN', e.target.value)} placeholder="Otomatis dari arsip 08 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Penangguhan Penahanan</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+                {penangguhanAlihUiCfg.needsSprinCabutRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pencabutan Penangguhan (10)</label>
+                      <input type="text" value={formValues.NO_SPRIN_CABUT_TANGGUH_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_CABUT_TANGGUH_HAN', e.target.value)} placeholder="Otomatis dari arsip 10 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pencabutan Penangguhan</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_CABUT_TANGGUH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_CABUT_TANGGUH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+                {penangguhanAlihUiCfg.needsKetJaminan && (
+                  <div className="md:col-span-2">
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Keterangan Uang Jaminan / Uang Tanggungan</label>
+                    <textarea rows={2} value={formValues.KET_JAMINAN_CABUT_TANGGUH ?? ''} onChange={(e) => handleInputChange('KET_JAMINAN_CABUT_TANGGUH', e.target.value)} placeholder="Uraikan status uang jaminan/tanggungan (mis. dikembalikan / disetorkan ke kas negara karena melanggar syarat)..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {penangguhanAlihUiCfg.needsSisaMasaHan && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Mulai Penahanan Lanjutan</label>
+                <input type="date" value={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Akhir Penahanan Lanjutan</label>
+                <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+              </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#34D399', marginBottom: '3px', display: 'block' }}>Sisa Masa Penahanan (Hari)</label>
+                <input type="text" value={formValues.SISA_HARI_HAN ?? computedSisaPreview ?? ''} onChange={(e) => handleInputChange('SISA_HARI_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(16, 185, 129, 0.35)', color: '#FFFFFF' }} />
+              </div>
+            </div>
+          )}
+
+          {penangguhanAlihUiCfg.needsAlihHan && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
+                Pengalihan Jenis Penahanan ({penangguhanAlihUiCfg.subtype === '13_SURAT_KELUARGA_ALIH' ? 'Rujukan S-10 & Periode' : 'Asal, Tujuan & Periode'})
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {penangguhanAlihUiCfg.needsSprinAlihRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pengalihan (12)</label>
+                      <input type="text" value={formValues.NO_SPRIN_ALIH_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_ALIH_HAN', e.target.value)} placeholder="Otomatis dari arsip 12 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pengalihan</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Permohonan Pengalihan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_MOHON_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MOHON_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Penahanan Asal</label>
+                  <select value={formValues.JENIS_HAN_ASAL ?? 'Rutan'} onChange={(e) => handleInputChange('JENIS_HAN_ASAL', e.target.value)} className="form-select" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}>
+                    <option value="Rutan">Rutan</option>
+                    <option value="Penahanan Rumah">Penahanan Rumah</option>
+                    <option value="Penahanan Kota">Penahanan Kota</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Penahanan Tujuan</label>
+                  <select value={formValues.JENIS_HAN_TUJUAN ?? 'Penahanan Rumah'} onChange={(e) => handleInputChange('JENIS_HAN_TUJUAN', e.target.value)} className="form-select" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}>
+                    <option value="Rutan">Rutan</option>
+                    <option value="Penahanan Rumah">Penahanan Rumah</option>
+                    <option value="Penahanan Kota">Penahanan Kota</option>
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tempat / Alamat Penahanan Tujuan</label>
+                  <input type="text" value={formValues.TEMPAT_HAN_TUJUAN ?? ''} onChange={(e) => handleInputChange('TEMPAT_HAN_TUJUAN', e.target.value)} placeholder="Contoh: Rumah tinggal tersangka di Desa..., Kec..., Kab. Kolaka Timur" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Mulai Pengalihan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_MULAI_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Akhir Pengalihan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_ALIH_HAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_ALIH_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#34D399', marginBottom: '2px', display: 'block' }}>Lama Pengalihan (Hari)</label>
+                  <input type="text" value={formValues.LAMA_HARI_ALIH_HAN ?? computedAlihHariPreview ?? ''} onChange={(e) => handleInputChange('LAMA_HARI_ALIH_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(16, 185, 129, 0.35)', color: '#FFFFFF' }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {penangguhanAlihUiCfg.needsWaktuBA && penBaSuffix && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Tanggal Berita Acara
+                  </label>
+                  <input
+                    type="date"
+                    value={effTglPenBa ?? ''}
+                    onChange={(e) => handleInputChange(`TANGGAL_${penBaSuffix}_DATE`, e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    Jam Pelaksanaan BA (WITA)
+                  </label>
+                  <input
+                    type="time"
+                    value={effJamPenBa ?? '10:00'}
+                    onChange={(e) => handleInputChange(`JAM_${penBaSuffix}_TIME`, e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+              </div>
+              <div style={{
+                padding: '8px 10px',
+                borderRadius: '8px',
+                background: '#0B0E14',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+                fontSize: '11px',
+                color: '#94A3B8',
+                lineHeight: 1.45
+              }}>
+                Terurai di Berita Acara:{' '}
+                <strong style={{ color: '#FFFFFF' }}>
+                  Hari {previewPenBaTags[`HARI_${penBaSuffix}`] || '-'} tanggal {previewPenBaTags[`TANGGAL_${penBaSuffix}`] || '-'} bulan {previewPenBaTags[`BULAN_${penBaSuffix}`] || '-'} tahun {previewPenBaTags[`TAHUN_${penBaSuffix}`] || '-'} ({previewPenBaTags[`TERBILANG_TAHUN_${penBaSuffix}`] || '-'}), Pukul {previewPenBaTags[`JAM_${penBaSuffix}`] || '10.00'} WITA
+                </strong>
+              </div>
+            </>
+          )}
+        </div>
+      );
+    })()
+  }
+
+  {
+    pembantaranLanjutanUiCfg.isPembantaranLanjutanDoc && (() => {
+      const pemBadgeMap = {
+        '14_MOHON_RAWAT_INAP': 'S-12',
+        '15_SPRIN_BA_BANTAR': 'S-12.1 & S-12.2',
+        '16_SURAT_KELUARGA_BANTAR': 'S-12.3',
+        '17_SURAT_AMBIL_RS': 'S-12.4',
+        '18_SPRIN_BA_CABUT_BANTAR': 'S-12.5 & S-12.6',
+        '19_SURAT_KELUARGA_CABUT_BANTAR': 'S-12.7',
+        '20_SPRIN_BA_LANJUTAN': 'S-13 & S-13.1',
+        '21_SURAT_KELUARGA_LANJUTAN': 'S-13.2',
+        '22_BA_KABUR': 'S-7.1'
+      };
+      const pemBadge = pemBadgeMap[pembantaranLanjutanUiCfg.subtype] || 'BANTAR';
+      const pemBaSuffix = pembantaranLanjutanUiCfg.baSuffix;
+      const effTglPemBa = pemBaSuffix
+        ? (toIsoDateString(formValues[`TANGGAL_${pemBaSuffix}_DATE`]) || toIsoDateString(formValues[`TANGGAL_${pemBaSuffix}`]) || toIsoDateString(formValues.TANGGAL_SURAT) || '')
+        : '';
+      const effJamPemBa = pemBaSuffix ? (formValues[`JAM_${pemBaSuffix}_TIME`] || '10:00') : '10:00';
+      const previewPemBaTags = pemBaSuffix
+        ? buildWaktuBATags(effTglPemBa, effJamPemBa, pemBaSuffix, formValues.TANGGAL_SURAT)
+        : {};
+      const targetSubjPemUi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
+      const archCabutBantarUi = resolveLatestArchiveDoc(activeCaseDocs, ['SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN', '18_SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN']);
+      const archCabutTangguhUi = resolveLatestArchiveDoc(activeCaseDocs, ['SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN', '10_SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN']);
+      const archKaburUi = resolveLatestArchiveDoc(activeCaseDocs, ['BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI', '22_BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI']);
+      const quickDasarOptions = [
+        archCabutBantarUi ? { label: 'Dari Pencabutan Pembantaran (18)', text: `Surat Perintah Pencabutan Pembantaran Penahanan Nomor: ${getArchiveRowDocNumber(archCabutBantarUi)}${archCabutBantarUi.tgl_surat ? `, tanggal ${formatTanggalIndonesia(archCabutBantarUi.tgl_surat)}` : ''}`, alasan: 'dibantarkan penahanannya' } : null,
+        archCabutTangguhUi ? { label: 'Dari Pencabutan Penangguhan (10)', text: `Surat Perintah Pencabutan Penangguhan Penahanan Nomor: ${getArchiveRowDocNumber(archCabutTangguhUi)}${archCabutTangguhUi.tgl_surat ? `, tanggal ${formatTanggalIndonesia(archCabutTangguhUi.tgl_surat)}` : ''}`, alasan: 'dicabut penangguhan penahanannya' } : null,
+        archKaburUi ? { label: 'Dari BA Melarikan Diri (22)', text: `Berita Acara Tersangka Melarikan Diri Nomor: ${getArchiveRowDocNumber(archKaburUi)}${archKaburUi.tgl_surat ? `, tanggal ${formatTanggalIndonesia(archKaburUi.tgl_surat)}` : ''}`, alasan: 'melarikan diri' } : null
+      ].filter(Boolean);
+      const computedPemSisaPreview =
+        String(formValues.SISA_HARI_HAN || '').trim() ||
+        hitungLamaHariInklusif(formValues.TGL_MULAI_HAN_LANJUTAN, formValues.TGL_AKHIR_HAN_LANJUTAN);
+      const ALASAN_LANJUTAN_PRESETS = [
+        'dibantarkan penahanannya',
+        'dicabut penangguhan penahanannya',
+        'dipindahkan tempat penahanannya',
+        'dialihkan jenis penahanannya',
+        'melarikan diri'
+      ];
+      const currentAlasanPem = String(formValues.ALASAN_HAN_LANJUTAN || 'dibantarkan penahanannya');
+
+      return (
+        <div style={{
+          padding: '14px',
+          borderRadius: '10px',
+          background: '#161D2A',
+          border: '1px solid rgba(168, 85, 247, 0.35)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+              Data Rawat Inap / Pembantaran / Penahanan Lanjutan / Melarikan Diri
+              {targetSubjPemUi ? ` • ${targetSubjPemUi.nama_lengkap || targetSubjPemUi.nama}` : ''}
+            </span>
+            <span className="mono" style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: '999px',
+              background: 'rgba(168, 85, 247, 0.16)',
+              border: '1px solid rgba(168, 85, 247, 0.4)',
+              color: '#D8B4FE'
+            }}>
+              {pemBadge}
+            </span>
+          </div>
+
+          {pembantaranLanjutanUiCfg.needsMedisRS && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
+                  Data Medis &amp; Rumah Sakit (Tersimpan Otomatis Antardokumen 14–19)
+                </span>
+                {pembantaranLanjutanUiCfg.isHospitalSurat && formValues.NAMA_RUMAH_SAKIT && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleInputChange('TUJUAN_SURAT', `DIREKTUR/KEPALA ${formValues.NAMA_RUMAH_SAKIT}`);
+                      if (formValues.ALAMAT_RUMAH_SAKIT) {
+                        handleInputChange('ALAMAT_TUJUAN', formValues.ALAMAT_RUMAH_SAKIT);
+                      }
+                    }}
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      padding: '3px 9px',
+                      borderRadius: '6px',
+                      background: 'rgba(168, 85, 247, 0.16)',
+                      border: '1px solid rgba(168, 85, 247, 0.45)',
+                      color: '#E9D5FF',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Gunakan Nama RS ke Tujuan Surat
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nama Rumah Sakit</label>
+                  <input type="text" value={formValues.NAMA_RUMAH_SAKIT ?? ''} onChange={(e) => handleInputChange('NAMA_RUMAH_SAKIT', e.target.value)} placeholder="Contoh: RSUD Kab. Kolaka Timur" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nama Dokter Pemeriksa</label>
+                  <input type="text" value={formValues.NAMA_DOKTER ?? ''} onChange={(e) => handleInputChange('NAMA_DOKTER', e.target.value)} placeholder="Contoh: dr. Andi Wijaya, Sp.PD" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Alamat Rumah Sakit</label>
+                  <input type="text" value={formValues.ALAMAT_RUMAH_SAKIT ?? ''} onChange={(e) => handleInputChange('ALAMAT_RUMAH_SAKIT', e.target.value)} placeholder="Alamat lengkap Rumah Sakit" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+
+                {pembantaranLanjutanUiCfg.needsDiagnosaAwal && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Keterangan Dokter</label>
+                      <input type="text" value={formValues.NO_SURAT_DOKTER ?? ''} onChange={(e) => handleInputChange('NO_SURAT_DOKTER', e.target.value)} placeholder="Nomor surat keterangan sakit / dokter" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Keterangan Dokter</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_DOKTER) || ''} onChange={(e) => handleInputChange('TGL_SURAT_DOKTER', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Mulai Rawat Inap</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_MULAI_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_MULAI_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Hasil Diagnosa Dokter</label>
+                      <input type="text" value={formValues.HASIL_DIAGNOSA_DOKTER ?? ''} onChange={(e) => handleInputChange('HASIL_DIAGNOSA_DOKTER', e.target.value)} placeholder="Contoh: Perlu rawat inap observasi medis" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+
+                {pembantaranLanjutanUiCfg.needsSuratSehat && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Ket. Sehat / Selesai Rawat Dokter</label>
+                      <input type="text" value={formValues.NO_SURAT_DOKTER_SEHAT ?? ''} onChange={(e) => handleInputChange('NO_SURAT_DOKTER_SEHAT', e.target.value)} placeholder="Nomor surat sehat dokter" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Ket. Sehat Dokter</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_DOKTER_SEHAT) || ''} onChange={(e) => handleInputChange('TGL_SURAT_DOKTER_SEHAT', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Selesai Rawat Inap</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SELESAI_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_SELESAI_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+
+                {pembantaranLanjutanUiCfg.needsRawatInapRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Surat Permohonan Rawat Inap (14)</label>
+                      <input type="text" value={formValues.NO_SURAT_RAWAT_INAP ?? ''} onChange={(e) => handleInputChange('NO_SURAT_RAWAT_INAP', e.target.value)} placeholder="Otomatis dari arsip 14 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Surat Permohonan Rawat Inap</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SURAT_RAWAT_INAP) || ''} onChange={(e) => handleInputChange('TGL_SURAT_RAWAT_INAP', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+
+                {pembantaranLanjutanUiCfg.needsBantarRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pembantaran (15)</label>
+                      <input type="text" value={formValues.NO_SPRIN_BANTAR_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_BANTAR_HAN', e.target.value)} placeholder="Otomatis dari arsip 15 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pembantaran</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_BANTAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_BANTAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+
+                {pembantaranLanjutanUiCfg.needsCabutBantarRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pencabutan Pembantaran (18)</label>
+                      <input type="text" value={formValues.NO_SPRIN_CABUT_BANTAR_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_CABUT_BANTAR_HAN', e.target.value)} placeholder="Otomatis dari arsip 18 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pencabutan Pembantaran</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_CABUT_BANTAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_CABUT_BANTAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+
+                {(pembantaranLanjutanUiCfg.needsUraianBantar || pembantaranLanjutanUiCfg.needsBantarRef) && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Pengeluaran Tahanan (17.)</label>
+                      <input type="text" value={formValues.NO_SPRIN_KELUAR_HAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_KELUAR_HAN', e.target.value)} placeholder="Otomatis dari arsip SP.Keluar.Han atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Pengeluaran Tahanan</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_KELUAR_HAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_KELUAR_HAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+
+                {pembantaranLanjutanUiCfg.needsUraianBantar && (
+                  <div className="md:col-span-2">
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Uraian Pembantaran Penahanan</label>
+                    <textarea rows={2} value={formValues.URAIAN_BANTAR_HAN ?? ''} onChange={(e) => handleInputChange('URAIAN_BANTAR_HAN', e.target.value)} placeholder="Uraikan pelaksanaan pembantaran & pengawalan selama dirawat di Rumah Sakit..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
+                  </div>
+                )}
+
+                {pembantaranLanjutanUiCfg.needsUraianCabutBantar && (
+                  <div className="md:col-span-2">
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Uraian Pencabutan Pembantaran</label>
+                    <textarea rows={2} value={formValues.URAIAN_CABUT_BANTAR ?? ''} onChange={(e) => handleInputChange('URAIAN_CABUT_BANTAR', e.target.value)} placeholder="Uraikan kondisi kesehatan tersangka & pencabutan pembantaran penahanan..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {pembantaranLanjutanUiCfg.needsHanLanjutan && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', textTransform: 'uppercase' }}>
+                  Dasar, Alasan &amp; Sisa Masa Penahanan Lanjutan
+                </span>
+                {quickDasarOptions.length > 0 && (
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    {quickDasarOptions.map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => {
+                          handleInputChange('DASAR_HAN_LANJUTAN', opt.text);
+                          handleInputChange('ALASAN_HAN_LANJUTAN', opt.alasan);
+                        }}
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: '5px',
+                          background: 'rgba(168, 85, 247, 0.16)',
+                          border: '1px solid rgba(168, 85, 247, 0.4)',
+                          color: '#E9D5FF',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {pembantaranLanjutanUiCfg.needsSprinHanLanjutanRef && (
+                  <>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. Sprin Penahanan Lanjutan (20)</label>
+                      <input type="text" value={formValues.NO_SPRIN_HAN_LANJUTAN ?? ''} onChange={(e) => handleInputChange('NO_SPRIN_HAN_LANJUTAN', e.target.value)} placeholder="Otomatis dari arsip 20 atau manual" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                    <div>
+                      <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. Sprin Penahanan Lanjutan</label>
+                      <input type="date" value={toIsoDateString(formValues.TGL_SPRIN_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_SPRIN_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                    </div>
+                  </>
+                )}
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Alasan Penahanan Lanjutan</label>
+                  <select
+                    value={ALASAN_LANJUTAN_PRESETS.includes(currentAlasanPem) ? currentAlasanPem : '__CUSTOM__'}
+                    onChange={(e) => {
+                      if (e.target.value !== '__CUSTOM__') {
+                        handleInputChange('ALASAN_HAN_LANJUTAN', e.target.value);
+                      }
+                    }}
+                    className="form-select"
+                    style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  >
+                    {ALASAN_LANJUTAN_PRESETS.map((al) => (
+                      <option key={al} value={al}>{al}</option>
+                    ))}
+                    <option value="__CUSTOM__">-- Kustom / Ketik Sendiri --</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Detail Alasan (dapat disesuaikan)</label>
+                  <input type="text" value={formValues.ALASAN_HAN_LANJUTAN ?? ''} onChange={(e) => handleInputChange('ALASAN_HAN_LANJUTAN', e.target.value)} placeholder="dibantarkan penahanannya" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Dasar Penahanan Lanjutan (Nomor &amp; Tanggal Surat/BA Pencabutan/Kabur)</label>
+                  <input type="text" value={formValues.DASAR_HAN_LANJUTAN ?? ''} onChange={(e) => handleInputChange('DASAR_HAN_LANJUTAN', e.target.value)} placeholder="Contoh: Surat Perintah Pencabutan Pembantaran Penahanan Nomor..., tanggal..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Mulai Penahanan Lanjutan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_MULAI_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_MULAI_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '3px', display: 'block' }}>Akhir Penahanan Lanjutan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_AKHIR_HAN_LANJUTAN) || ''} onChange={(e) => handleInputChange('TGL_AKHIR_HAN_LANJUTAN', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#D8B4FE', marginBottom: '3px', display: 'block' }}>Sisa Masa Penahanan (Hari)</label>
+                  <input type="text" value={formValues.SISA_HARI_HAN ?? computedPemSisaPreview ?? ''} onChange={(e) => handleInputChange('SISA_HARI_HAN', e.target.value)} placeholder="Otomatis dari selisih hari" className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(168, 85, 247, 0.4)', color: '#FFFFFF' }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {pembantaranLanjutanUiCfg.needsKabur && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)' }}>
+              <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                Kronologis Singkat Tersangka Melarikan Diri
+              </label>
+              <textarea
+                rows={3}
+                value={formValues.KRONOLOGIS_MELARIKAN_DIRI ?? ''}
+                onChange={(e) => handleInputChange('KRONOLOGIS_MELARIKAN_DIRI', e.target.value)}
+                placeholder="Uraikan kronologis kejadian tersangka melarikan diri dari tahanan / pengawalan..."
+                className="form-input"
+                style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
+              />
+            </div>
+          )}
+
+          {pembantaranLanjutanUiCfg.needsWaktuBA && pemBaSuffix && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    {pembantaranLanjutanUiCfg.needsKabur ? 'Tanggal Kejadian / BA Melarikan Diri' : 'Tanggal Berita Acara'}
+                  </label>
+                  <input
+                    type="date"
+                    value={effTglPemBa ?? ''}
+                    onChange={(e) => handleInputChange(`TANGGAL_${pemBaSuffix}_DATE`, e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                    {pembantaranLanjutanUiCfg.needsKabur ? 'Jam Kejadian (WITA)' : 'Jam Pelaksanaan BA (WITA)'}
+                  </label>
+                  <input
+                    type="time"
+                    value={effJamPemBa ?? '10:00'}
+                    onChange={(e) => handleInputChange(`JAM_${pemBaSuffix}_TIME`, e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+              </div>
+              <div style={{
+                padding: '8px 10px',
+                borderRadius: '8px',
+                background: '#0B0E14',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+                fontSize: '11px',
+                color: '#94A3B8',
+                lineHeight: 1.45
+              }}>
+                Terurai di Berita Acara:{' '}
+                <strong style={{ color: '#FFFFFF' }}>
+                  Hari {previewPemBaTags[`HARI_${pemBaSuffix}`] || '-'} tanggal {previewPemBaTags[`TANGGAL_${pemBaSuffix}`] || '-'} bulan {previewPemBaTags[`BULAN_${pemBaSuffix}`] || '-'} tahun {previewPemBaTags[`TAHUN_${pemBaSuffix}`] || '-'} ({previewPemBaTags[`TERBILANG_TAHUN_${pemBaSuffix}`] || '-'}), Pukul {previewPemBaTags[`JAM_${pemBaSuffix}`] || '10.00'} WITA
+                </strong>
+              </div>
+            </>
+          )}
+        </div>
+      );
+    })()
+  }
+
+  {
+    penghentianRjUiCfg.isPenghentianRjDoc && (() => {
+      const pengBadgeMap = {
+        '23_SPRIN_HENTI': 'SP3 · UMUM',
+        '24_TAP_HENTI': 'S.TAP SP3 · UMUM',
+        '25_SURAT_PU_HENTI': 'PEMBERITAHUAN PU',
+        '26_SPRIN_CABUT_HENTI': 'CABUT SP3',
+        '27_TAP_CABUT_HENTI': 'S.TAP CABUT SP3',
+        '28_SPRIN_HENTI_GELAR': 'GELAR PU · KUHAP 2025',
+        '29_TAP_HENTI_GELAR': 'S.TAP GELAR PU',
+        '30_SURAT_PU_HENTI_GELAR': 'SURAT GELAR PU',
+        '31_SPRIN_HENTI_LIDIK_RJ': 'RJ LIDIK · A.15',
+        '32_TAP_HENTI_LIDIK_RJ': 'S.TAP RJ LIDIK · A.15.1',
+        '33_SPRIN_HENTI_SIDIK_RJ': 'RJ SIDIK · A.16',
+        '34_TAP_HENTI_SIDIK_RJ': 'S.TAP RJ SIDIK · A.16.1',
+        'SP_HENTI_SIDIK': 'SP3',
+        'TAP_HENTI_SIDIK': 'S.TAP SP3'
+      };
+      const pengBadge = pengBadgeMap[penghentianRjUiCfg.subtype] || 'PENGHENTIAN';
+      const pelaporProfUi = extractPelaporProfileFromCase(currentCase);
+      const curAlasanVal = String(formValues.ALASAN_PENGHENTIAN_SIDIK || '');
+      const isKnownPasal24Option = PASAL_24_ALASAN_PENGHENTIAN_OPTIONS.includes(curAlasanVal);
+      const dropdownAlasanVal = curAlasanVal === '' ? '' : (isKnownPasal24Option ? curAlasanVal : '__MANUAL__');
+
+      return (
+        <div style={{
+          padding: '14px',
+          borderRadius: '10px',
+          background: '#161D2A',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+              Penghentian Penyelidikan / Penyidikan &amp; Keadilan Restoratif (RJ)
+            </div>
+            <span style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              padding: '2px 8px',
+              borderRadius: '999px',
+              background: 'rgba(56, 189, 248, 0.16)',
+              color: '#7DD3FC',
+              border: '1px solid rgba(56, 189, 248, 0.35)'
+            }}>
+              {pengBadge}
+            </span>
+          </div>
+
+          {penghentianRjUiCfg.needsAlasanPenghentian && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#7DD3FC' }}>
+                Alasan Penghentian Penyidikan — Pasal 24 KUHAP 2025
+              </div>
+              <select
+                value={dropdownAlasanVal}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '__MANUAL__') {
+                    if (isKnownPasal24Option) handleInputChange('ALASAN_PENGHENTIAN_SIDIK', '');
+                  } else {
+                    handleInputChange('ALASAN_PENGHENTIAN_SIDIK', v);
+                  }
+                }}
+                className="form-input"
+                style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+              >
+                <option value="">-- Pilih 10 Alasan Resmi Pasal 24 KUHAP 2025 --</option>
+                {PASAL_24_ALASAN_PENGHENTIAN_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+                <option value="__MANUAL__">Ketik Alasan Manual...</option>
+              </select>
+              <textarea
+                rows={2}
+                value={formValues.ALASAN_PENGHENTIAN_SIDIK ?? ''}
+                onChange={(e) => handleInputChange('ALASAN_PENGHENTIAN_SIDIK', e.target.value)}
+                placeholder="Pilih dari dropdown Pasal 24 KUHAP 2025 atau ketik manual alasan penghentian penyidikan..."
+                className="form-input"
+                style={{ width: '100%', fontSize: '11.5px', padding: '6px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
+              />
+            </div>
+          )}
+
+          {penghentianRjUiCfg.needsTglGelarBersamaPu && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#7DD3FC' }}>
+                Jadwal Gelar Perkara Bersama Penuntut Umum (Pasal 62 ayat (2) &amp; (3) KUHAP 2025)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
+                    Tanggal Gelar Perkara Bersama PU
+                  </label>
+                  <input
+                    type="date"
+                    value={toIsoDateString(formValues.TGL_GELAR_BERSAMA_PU) || ''}
+                    onChange={(e) => handleInputChange('TGL_GELAR_BERSAMA_PU', e.target.value)}
+                    className="form-input mono"
+                    style={{ width: '100%', fontSize: '12px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', fontSize: '11px', color: '#94A3B8', paddingTop: '14px' }}>
+                  {formValues.TGL_GELAR_BERSAMA_PU
+                    ? <>Terformat: <strong style={{ color: '#FFFFFF', marginLeft: '4px' }}>{formatTanggalIndonesia(formValues.TGL_GELAR_BERSAMA_PU)}</strong></>
+                    : <>Fallback otomatis ke <strong style={{ color: '#FFFFFF', marginLeft: '4px' }}>TANGGAL_GELAR_PERKARA</strong> ({formValues.TANGGAL_GELAR_PERKARA ? formatTanggalIndonesia(formValues.TANGGAL_GELAR_PERKARA) : '-'})</>}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {penghentianRjUiCfg.needsPrapidPencabutan && (
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
+                Rujukan Penghentian Penyidikan &amp; Putusan Praperadilan
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nomor Putusan Praperadilan</label>
+                  <input type="text" value={formValues.NO_PUTUSAN_PRAPID ?? ''} onChange={(e) => handleInputChange('NO_PUTUSAN_PRAPID', e.target.value)} placeholder="Nomor Putusan PN Praperadilan / dasar baru" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Putusan Praperadilan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_PUTUSAN_PRAPID) || ''} onChange={(e) => handleInputChange('TGL_PUTUSAN_PRAPID', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. SP Penghentian Penyidikan (23/28/33)</label>
+                  <input type="text" value={formValues.NO_SP_HENTI_SIDIK ?? ''} onChange={(e) => handleInputChange('NO_SP_HENTI_SIDIK', e.target.value)} placeholder="Terisi otomatis dari arsip" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. SP Penghentian Penyidikan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_SP_HENTI_SIDIK) || ''} onChange={(e) => handleInputChange('TGL_SP_HENTI_SIDIK', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>No. S.Tap Penghentian Penyidikan (24/29/34)</label>
+                  <input type="text" value={formValues.NO_TAP_HENTI_SIDIK ?? ''} onChange={(e) => handleInputChange('NO_TAP_HENTI_SIDIK', e.target.value)} placeholder="Terisi otomatis dari arsip" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tgl. S.Tap Penghentian Penyidikan</label>
+                  <input type="date" value={toIsoDateString(formValues.TGL_TAP_HENTI_SIDIK) || ''} onChange={(e) => handleInputChange('TGL_TAP_HENTI_SIDIK', e.target.value)} className="form-input mono" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {penghentianRjUiCfg.needsTapHentiLidikRef && (
+            <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', fontSize: '11px', color: '#94A3B8', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div>
+                Rujukan S.Tap Penghentian Penyelidikan RJ (A.15.1):{' '}
+                <strong style={{ color: '#FFFFFF' }}>
+                  {formValues.NO_TAP_HENTI_LIDIK || '(belum diterbitkan)'}
+                  {formValues.TGL_TAP_HENTI_LIDIK ? ` · ${formatTanggalIndonesia(formValues.TGL_TAP_HENTI_LIDIK)}` : ''}
+                </strong>
+              </div>
+              {penghentianRjUiCfg.group === 'RESTORATIF_SIDIK' && (
+                <div>
+                  Rujukan SP Penghentian Penyidikan (A.16):{' '}
+                  <strong style={{ color: '#FFFFFF' }}>
+                    {formValues.NO_SP_HENTI_SIDIK || '(otomatis saat terbit)'}
+                    {formValues.TGL_SP_HENTI_SIDIK ? ` · ${formatTanggalIndonesia(formValues.TGL_SP_HENTI_SIDIK)}` : ''}
+                  </strong>
+                </div>
+              )}
+            </div>
+          )}
+
+          {penghentianRjUiCfg.needsPelaporIdentity && (
+            pelaporProfUi.isIncomplete ? (
+              <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(251, 191, 36, 0.35)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
+                    Lengkapi Identitas Pelapor ({pelaporProfUi.nama || 'Pelapor Perkara'})
+                  </div>
+                  <span style={{ fontSize: '10px', color: '#94A3B8' }}>
+                    Profil pelapor perkara belum lengkap — isi untuk S.Tap RJ
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jenis Kelamin Pelapor</label>
+                    <select
+                      value={formValues.JENIS_KELAMIN_PELAPOR ?? ''}
+                      onChange={(e) => handleInputChange('JENIS_KELAMIN_PELAPOR', e.target.value)}
+                      className="form-input"
+                      style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                    >
+                      <option value="">-- Pilih Jenis Kelamin --</option>
+                      <option value="Laki-laki">Laki-laki</option>
+                      <option value="Perempuan">Perempuan</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tempat, Tanggal Lahir Pelapor</label>
+                    <input type="text" value={formValues.TTL_PELAPOR ?? ''} onChange={(e) => handleInputChange('TTL_PELAPOR', e.target.value)} placeholder="Contoh: Kolaka, 12 Maret 1988" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  </div>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Pekerjaan Pelapor</label>
+                    <input type="text" value={formValues.PEKERJAAN_PELAPOR ?? ''} onChange={(e) => handleInputChange('PEKERJAAN_PELAPOR', e.target.value)} placeholder="Contoh: Petani / Wiraswasta / PNS" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  </div>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Alamat Lengkap Pelapor</label>
+                    <input type="text" value={formValues.ALAMAT_PELAPOR ?? ''} onChange={(e) => handleInputChange('ALAMAT_PELAPOR', e.target.value)} placeholder="Desa/Kelurahan, Kecamatan, Kabupaten" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(52, 211, 153, 0.30)', fontSize: '11px', color: '#A7F3D0' }}>
+                Identitas Pelapor terisi otomatis dari profil perkara: <strong>{pelaporProfUi.nama || '-'}</strong> ({pelaporProfUi.jenis_kelamin}, {pelaporProfUi.ttl}, {pelaporProfUi.pekerjaan}, {pelaporProfUi.alamat})
+              </div>
+            )
+          )}
+        </div>
+      );
+    })()
+  }
+
+  {/* PANEL KONDISIONAL KELOMPOK TAHAP 6 (01 BA TAHAP II, 02-03 VISUM, 04-07 SAKSI/TSK, 10 SPDP P-20, 11 BUNGKUS SEGEL) */}
+  <Tahap6FormPanel
+    tahap6UiCfg={tahap6UiCfg}
+    currentTemplate={currentTemplate}
+    formValues={formValues}
+    handleInputChange={handleInputChange}
+    handleBatchInputChange={handleBatchInputChange}
+    handleSelectSaksiBa={handleSelectSaksiBa}
+    allCaseSubjects={allCaseSubjects}
+    activeSuspect={activeSuspectForShortcut}
+    currentCase={currentCase}
+  />
+  {/* PANEL KONDISIONAL KELOMPOK TAHAP 7 (KLARIFIKASI, SP2HP, DPO & DPB) */}
+  <Tahap7FormPanel
+    tahap7UiCfg={tahap7UiCfg}
+    currentTemplate={currentTemplate}
+    formValues={formValues}
+    handleInputChange={handleInputChange}
+    handleBatchInputChange={handleBatchInputChange}
+    handleSelectSaksiBa={handleSelectSaksiBa}
+    allCaseSubjects={allCaseSubjects}
+    activeSuspect={activeSuspectForShortcut}
+    currentCase={currentCase}
+  />
+  {/* PANEL KONDISIONAL KELOMPOK TAHAP 8 (7 BERITA ACARA HAK S-38.3) */}
+  <Tahap8FormPanel
+    tahap8UiCfg={tahap8UiCfg}
+    currentTemplate={currentTemplate}
+    formValues={formValues}
+    handleInputChange={handleInputChange}
+    handleBatchInputChange={handleBatchInputChange}
+    handleSelectSaksiBa={handleSelectSaksiBa}
+    allCaseSubjects={allCaseSubjects}
+    activeSuspect={activeSuspectForShortcut}
+    currentCase={currentCase}
+  />
 
                   {operatorDynamicFields.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -7339,424 +8201,430 @@ export default function MindikGeneratorView({
                 }}
                 disabled={!effectiveChainAllowed}
                 title={!effectiveChainAllowed ? sanitizedChainReason : 'Pratinjau naskah dinas melalui Microsoft Office Online Viewer'}
-                style={{
-                  position: 'relative',
-                  padding: '9px 14px',
-                  borderRadius: '8px',
-                  background: '#161D2A',
-                  border: '1px solid rgba(148, 163, 184, 0.30)',
-                  color: effectiveChainAllowed ? '#FFFFFF' : '#64748B',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  cursor: effectiveChainAllowed ? 'pointer' : 'not-allowed',
-                  opacity: effectiveChainAllowed ? 1 : 0.55
-                }}
-              >
-                <span className="mtree-spark-clip" aria-hidden="true" />
-                <Eye size={14} />
-                <span>1. Pratinjau Dokumen</span>
-              </button>
+                    style={{
+                      position: 'relative',
+                      padding: '9px 14px',
+                      borderRadius: '8px',
+                      background: '#161D2A',
+                      border: '1px solid rgba(148, 163, 184, 0.30)',
+                      color: effectiveChainAllowed ? '#FFFFFF' : '#64748B',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      cursor: effectiveChainAllowed ? 'pointer' : 'not-allowed',
+                      opacity: effectiveChainAllowed ? 1 : 0.55
+                    }}
+                  >
+                    <span className="mtree-spark-clip" aria-hidden="true" />
+                    <Eye size={14} />
+                    <span>1. Pratinjau Dokumen</span>
+                  </button>
 
-              <button
-                type="button"
-                disabled={isSaving || !canSaveOrDownload}
-                onClick={(e) => {
-                  triggerMtreeClickSpark(e);
-                  handleSaveArchive();
-                }}
-                title={actionDisabledTooltip || 'Simpan metadata & nomor resmi dokumen ke Arsip Perkara'}
-                style={{
-                  position: 'relative',
-                  padding: '9px 14px',
-                  borderRadius: '8px',
-                  background: isSaved ? 'rgba(16, 185, 129, 0.16)' : '#161D2A',
-                  border: isSaved ? '1px solid #10B981' : '1px solid rgba(255, 42, 42, 0.55)',
-                  color: !canSaveOrDownload ? '#64748B' : (isSaved ? '#10B981' : '#FFFFFF'),
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  cursor: !isSaving && canSaveOrDownload ? 'pointer' : 'not-allowed',
-                  opacity: canSaveOrDownload ? 1 : 0.55
-                }}
-              >
-                <span className="mtree-spark-clip" aria-hidden="true" />
-                {isSaving ? <RefreshCw size={14} className="animate-spin" /> : (isSaved ? <CheckCircle2 size={14} /> : <Save size={14} />)}
-                <span>{isSaving ? 'Menyimpan...' : (isSaved ? '2. Tersimpan di Arsip' : '2. Simpan ke Arsip')}</span>
-              </button>
+                  <button
+                    type="button"
+                    disabled={isSaving || !canSaveOrDownload}
+                    onClick={(e) => {
+                      triggerMtreeClickSpark(e);
+                      handleSaveArchive();
+                    }}
+                    title={actionDisabledTooltip || 'Simpan metadata & nomor resmi dokumen ke Arsip Perkara'}
+                    style={{
+                      position: 'relative',
+                      padding: '9px 14px',
+                      borderRadius: '8px',
+                      background: isSaved ? 'rgba(16, 185, 129, 0.16)' : '#161D2A',
+                      border: isSaved ? '1px solid #10B981' : '1px solid rgba(255, 42, 42, 0.55)',
+                      color: !canSaveOrDownload ? '#64748B' : (isSaved ? '#10B981' : '#FFFFFF'),
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      cursor: !isSaving && canSaveOrDownload ? 'pointer' : 'not-allowed',
+                      opacity: canSaveOrDownload ? 1 : 0.55
+                    }}
+                  >
+                    <span className="mtree-spark-clip" aria-hidden="true" />
+                    {isSaving ? <RefreshCw size={14} className="animate-spin" /> : (isSaved ? <CheckCircle2 size={14} /> : <Save size={14} />)}
+                    <span>{isSaving ? 'Menyimpan...' : (isSaved ? '2. Tersimpan di Arsip' : '2. Simpan ke Arsip')}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  triggerMtreeClickSpark(e);
-                  handleDownloadDocx();
-                }}
-                disabled={isGenerating || !canSaveOrDownload}
-                title={actionDisabledTooltip || 'Unduh dokumen .docx resmi (otomatis menyimpan arsip jika belum tersimpan)'}
-                style={{
-                  position: 'relative',
-                  padding: '9px 16px',
-                  borderRadius: '8px',
-                  background: canSaveOrDownload ? '#FF2A2A' : '#161D2A',
-                  border: canSaveOrDownload ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)',
-                  color: canSaveOrDownload ? '#FFFFFF' : '#64748B',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  cursor: !isGenerating && canSaveOrDownload ? 'pointer' : 'not-allowed',
-                  boxShadow: canSaveOrDownload ? '0 4px 16px rgba(255, 42, 42, 0.35)' : 'none',
-                  opacity: canSaveOrDownload ? 1 : 0.55
-                }}
-              >
-                <span className="mtree-spark-clip" aria-hidden="true" />
-                {isGenerating ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
-                <span>{isGenerating ? 'Memproses...' : '3. Unduh .docx'}</span>
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      triggerMtreeClickSpark(e);
+                      handleDownloadDocx();
+                    }}
+                    disabled={isGenerating || !canSaveOrDownload}
+                    title={actionDisabledTooltip || 'Unduh dokumen .docx resmi (otomatis menyimpan arsip jika belum tersimpan)'}
+                    style={{
+                      position: 'relative',
+                      padding: '9px 16px',
+                      borderRadius: '8px',
+                      background: canSaveOrDownload ? '#FF2A2A' : '#161D2A',
+                      border: canSaveOrDownload ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)',
+                      color: canSaveOrDownload ? '#FFFFFF' : '#64748B',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      cursor: !isGenerating && canSaveOrDownload ? 'pointer' : 'not-allowed',
+                      boxShadow: canSaveOrDownload ? '0 4px 16px rgba(255, 42, 42, 0.35)' : 'none',
+                      opacity: canSaveOrDownload ? 1 : 0.55
+                    }}
+                  >
+                    <span className="mtree-spark-clip" aria-hidden="true" />
+                    {isGenerating ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
+                    <span>{isGenerating ? 'Memproses...' : '3. Unduh .docx'}</span>
+                  </button>
+                </div>
+              </div >
+            </div >
+          </MindikInspectorContainer >
+        </div >
+      </div >
+
+  {/* --- MODAL DETAIL PERKARA --- */ }
+{
+  isCaseDetailModalOpen && currentCase && (
+    <div
+      onClick={() => setIsCaseDetailModalOpen(false)}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0, 0, 0, 0.78)',
+        backdropFilter: 'blur(4px)',
+        zIndex: 9998,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '720px',
+          maxHeight: '85vh',
+          background: '#11161F',
+          borderRadius: '14px',
+          border: '1px solid rgba(148, 163, 184, 0.22)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
+        }}
+      >
+        <div style={{
+          padding: '14px 18px',
+          borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          background: '#161D2A'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+            <Briefcase size={16} color="#FF2A2A" />
+            <span className="heading-font" style={{ fontSize: '14px', fontWeight: 800, color: '#FFFFFF' }}>
+              Detail Perkara: {currentCase.nomor_lp || currentCase.no_lp || '-'}
+            </span>
           </div>
-        </div>
-          </MindikInspectorContainer>
-        </div>
-      </div>
-
-      {/* --- MODAL DETAIL PERKARA --- */}
-      {isCaseDetailModalOpen && currentCase && (
-        <div
-          onClick={() => setIsCaseDetailModalOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.78)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 9998,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px'
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
+          <button
+            type="button"
+            onClick={() => setIsCaseDetailModalOpen(false)}
             style={{
-              width: '100%',
-              maxWidth: '720px',
-              maxHeight: '85vh',
-              background: '#11161F',
-              borderRadius: '14px',
-              border: '1px solid rgba(148, 163, 184, 0.22)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
+              padding: '5px 10px',
+              borderRadius: '7px',
+              background: '#0B0E14',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              color: '#CBD5E1',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              cursor: 'pointer'
             }}
           >
-            <div style={{
-              padding: '14px 18px',
-              borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: '#161D2A'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                <Briefcase size={16} color="#FF2A2A" />
-                <span className="heading-font" style={{ fontSize: '14px', fontWeight: 800, color: '#FFFFFF' }}>
-                  Detail Perkara: {currentCase.nomor_lp || currentCase.no_lp || '-'}
-                </span>
+            <X size={14} />
+            <span>Tutup</span>
+          </button>
+        </div>
+
+        <div style={{ padding: '18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" style={{
+            padding: '12px',
+            borderRadius: '10px',
+            background: '#0B0E14',
+            border: '1px solid rgba(148, 163, 184, 0.14)'
+          }}>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Nomor LP</div>
+              <div className="mono" style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
+                {currentCase.nomor_lp || currentCase.no_lp || '-'}
               </div>
-              <button
-                type="button"
-                onClick={() => setIsCaseDetailModalOpen(false)}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '7px',
-                  background: '#0B0E14',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  color: '#CBD5E1',
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  cursor: 'pointer'
-                }}
-              >
-                <X size={14} />
-                <span>Tutup</span>
-              </button>
             </div>
-
-            <div style={{ padding: '18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" style={{
-                padding: '12px',
-                borderRadius: '10px',
-                background: '#0B0E14',
-                border: '1px solid rgba(148, 163, 184, 0.14)'
-              }}>
-                <div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Nomor LP</div>
-                  <div className="mono" style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
-                    {currentCase.nomor_lp || currentCase.no_lp || '-'}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Tanggal LP</div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
-                    {formatTanggalIndonesia(currentCase.tanggal_lp || currentCase.sprin_date) || '-'}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Tindak Pidana / Perkara</div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
-                    {currentCase.tindak_pidana || currentCase.crime_category || currentCase.kasus || '-'}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Pasal Disangkakan</div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#CBD5E1' }}>
-                    {currentCase.pasal_uu || currentCase.pasal || '-'}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Locus Delicti</div>
-                  <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{currentCase.locus || currentCase.tkp || '-'}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Tempus Delicti</div>
-                  <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{currentCase.tempus || currentCase.waktu_kejadian || '-'}</div>
-                </div>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Tanggal LP</div>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
+                {formatTanggalIndonesia(currentCase.tanggal_lp || currentCase.sprin_date) || '-'}
               </div>
+            </div>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Tindak Pidana / Perkara</div>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
+                {currentCase.tindak_pidana || currentCase.crime_category || currentCase.kasus || '-'}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Pasal Disangkakan</div>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#CBD5E1' }}>
+                {currentCase.pasal_uu || currentCase.pasal || '-'}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Locus Delicti</div>
+              <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{currentCase.locus || currentCase.tkp || '-'}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Tempus Delicti</div>
+              <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{currentCase.tempus || currentCase.waktu_kejadian || '-'}</div>
+            </div>
+          </div>
 
-              {[
-                { label: 'Pelapor / Korban', items: allCaseSubjects.pelapor },
-                { label: 'Terlapor (Calon Tersangka)', items: allCaseSubjects.terlapor },
-                { label: 'Tersangka Ditetapkan', items: allCaseSubjects.tersangka },
-                { label: 'Saksi-saksi', items: allCaseSubjects.saksi }
-              ].map((grp) => (
-                <div key={grp.label} style={{
+          {[
+            { label: 'Pelapor / Korban', items: allCaseSubjects.pelapor },
+            { label: 'Terlapor (Calon Tersangka)', items: allCaseSubjects.terlapor },
+            { label: 'Tersangka Ditetapkan', items: allCaseSubjects.tersangka },
+            { label: 'Saksi-saksi', items: allCaseSubjects.saksi }
+          ].map((grp) => (
+            <div key={grp.label} style={{
+              padding: '10px 12px',
+              borderRadius: '9px',
+              background: '#0B0E14',
+              border: '1px solid rgba(148, 163, 184, 0.14)'
+            }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#CBD5E1', marginBottom: '6px' }}>
+                {grp.label} ({grp.items.length})
+              </div>
+              {grp.items.length === 0 ? (
+                <div style={{ fontSize: '11.5px', color: '#64748B' }}>Belum tercatat pada berkas perkara.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  {grp.items.map((item, idx) => (
+                    <div key={item._uid || idx} style={{ fontSize: '12px', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                      <span style={{ fontWeight: 700 }}>{idx + 1}. {item.nama_lengkap || item.nama}</span>
+                      <span style={{ fontSize: '11px', color: '#94A3B8' }}>{item.nik ? `NIK: ${item.nik}` : (item.pekerjaan || '-')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* --- MODAL TIM PENYIDIK TERWARISI --- */ }
+{
+  isTeamModalOpen && currentCase && (
+    <div
+      onClick={() => setIsTeamModalOpen(false)}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0, 0, 0, 0.78)',
+        backdropFilter: 'blur(4px)',
+        zIndex: 9998,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '640px',
+          maxHeight: '80vh',
+          background: '#11161F',
+          borderRadius: '14px',
+          border: '1px solid rgba(148, 163, 184, 0.22)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
+        }}
+      >
+        <div style={{
+          padding: '14px 18px',
+          borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          background: '#161D2A'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+            <Users size={16} color="#FF2A2A" />
+            <span className="heading-font" style={{ fontSize: '14px', fontWeight: 800, color: '#FFFFFF' }}>
+              Tim Penyidik Terwarisi ({inheritedTeamMembers.length} Personel)
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsTeamModalOpen(false)}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '7px',
+              background: '#0B0E14',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              color: '#CBD5E1',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              cursor: 'pointer'
+            }}
+          >
+            <X size={14} />
+            <span>Tutup</span>
+          </button>
+        </div>
+
+        <div style={{ padding: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {inheritedTeamMembers.length === 0 ? (
+            <div style={{ padding: '20px', textAlign: 'center', color: '#94A3B8', fontSize: '12px' }}>
+              Belum ada personel penyidik tercantum pada berkas perkara ini.
+            </div>
+          ) : (
+            inheritedTeamMembers.map((member) => (
+              <div
+                key={`${member.no}_${member.nama}`}
+                style={{
                   padding: '10px 12px',
                   borderRadius: '9px',
                   background: '#0B0E14',
-                  border: '1px solid rgba(148, 163, 184, 0.14)'
-                }}>
-                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#CBD5E1', marginBottom: '6px' }}>
-                    {grp.label} ({grp.items.length})
-                  </div>
-                  {grp.items.length === 0 ? (
-                    <div style={{ fontSize: '11.5px', color: '#64748B' }}>Belum tercatat pada berkas perkara.</div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                      {grp.items.map((item, idx) => (
-                        <div key={item._uid || idx} style={{ fontSize: '12px', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-                          <span style={{ fontWeight: 700 }}>{idx + 1}. {item.nama_lengkap || item.nama}</span>
-                          <span style={{ fontSize: '11px', color: '#94A3B8' }}>{item.nik ? `NIK: ${item.nik}` : (item.pekerjaan || '-')}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- MODAL TIM PENYIDIK TERWARISI --- */}
-      {isTeamModalOpen && currentCase && (
-        <div
-          onClick={() => setIsTeamModalOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.78)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 9998,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px'
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '640px',
-              maxHeight: '80vh',
-              background: '#11161F',
-              borderRadius: '14px',
-              border: '1px solid rgba(148, 163, 184, 0.22)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
-            }}
-          >
-            <div style={{
-              padding: '14px 18px',
-              borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: '#161D2A'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                <Users size={16} color="#FF2A2A" />
-                <span className="heading-font" style={{ fontSize: '14px', fontWeight: 800, color: '#FFFFFF' }}>
-                  Tim Penyidik Terwarisi ({inheritedTeamMembers.length} Personel)
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsTeamModalOpen(false)}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: '7px',
-                  background: '#0B0E14',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  color: '#CBD5E1',
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  display: 'inline-flex',
+                  border: '1px solid rgba(148, 163, 184, 0.16)',
+                  display: 'flex',
                   alignItems: 'center',
-                  gap: '5px',
-                  cursor: 'pointer'
+                  justifyContent: 'space-between',
+                  gap: '10px'
                 }}
               >
-                <X size={14} />
-                <span>Tutup</span>
-              </button>
-            </div>
-
-            <div style={{ padding: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {inheritedTeamMembers.length === 0 ? (
-                <div style={{ padding: '20px', textAlign: 'center', color: '#94A3B8', fontSize: '12px' }}>
-                  Belum ada personel penyidik tercantum pada berkas perkara ini.
-                </div>
-              ) : (
-                inheritedTeamMembers.map((member) => (
-                  <div
-                    key={`${member.no}_${member.nama}`}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: '9px',
-                      background: '#0B0E14',
-                      border: '1px solid rgba(148, 163, 184, 0.16)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '10px'
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
-                        {member.no}. {member.pangkat ? `${member.pangkat} ` : ''}{member.nama}
-                      </div>
-                      <div className="mono" style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
-                        NRP: {member.nrp || '-'}
-                      </div>
-                    </div>
-                    <span style={{
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      padding: '3px 9px',
-                      borderRadius: '6px',
-                      background: 'rgba(255, 42, 42, 0.14)',
-                      border: '1px solid rgba(255, 42, 42, 0.35)',
-                      color: '#CBD5E1'
-                    }}>
-                      {member.jabatan}
-                    </span>
+                <div>
+                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF' }}>
+                    {member.no}. {member.pangkat ? `${member.pangkat} ` : ''}{member.nama}
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL POP-UP PRATINJAU DOKUMEN (OFFICIAL DOC PREVIEW ISOLASI) */}
-      {isPreviewModalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.82)',
-          backdropFilter: 'blur(5px)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px'
-        }}>
-          <div style={{
-            width: '95vw',
-            maxWidth: '1200px',
-            height: '90vh',
-            background: '#0B0E14',
-            borderRadius: '18px',
-            border: '1px solid rgba(148, 163, 184, 0.18)',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
-          }}>
-            <div style={{
-              padding: '14px 20px',
-              borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: '#11161F'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Eye color="#FF2A2A" size={18} />
-                <span className="heading-font" style={{ fontWeight: 800, fontSize: '14px', color: '#FFFFFF' }}>
-                  Pratinjau Resmi: {currentTemplate?.title || currentTemplate?.name || selectedTemplateCode}
+                  <div className="mono" style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
+                    NRP: {member.nrp || '-'}
+                  </div>
+                </div>
+                <span style={{
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  padding: '3px 9px',
+                  borderRadius: '6px',
+                  background: 'rgba(255, 42, 42, 0.14)',
+                  border: '1px solid rgba(255, 42, 42, 0.35)',
+                  color: '#CBD5E1'
+                }}>
+                  {member.jabatan}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsPreviewModalOpen(false)}
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
-              >
-                <X size={15} />
-                <span>Tutup (Esc)</span>
-              </button>
-            </div>
-
-            <div style={{ flex: 1, overflow: 'auto', padding: '16px' }}>
-              <OfficialDocPreview
-                key={`${currentCase?.id || 'case'}_${currentTemplate?.id || currentTemplate?.code || 'tpl'}_${selectedSuspectId || 'none'}`}
-                selectedCase={currentCase}
-                caseData={currentCase}
-                template={currentTemplate}
-                formValues={formValues}
-                docDate={formValues.TANGGAL_SURAT || formValues.DOC_DATE || ''}
-                personnel={personnel}
-                personnelList={personnel}
-                activeSuspect={
-                  requiresSuspectTarget
-                    ? (caseSuspects.find(s => String(s.id) === String(selectedSuspectId)) || caseSuspects[0] || null)
-                    : null
-                }
-                suspectsList={caseSuspects || []}
-                onSaveArchive={handleSaveArchive}
-                isSaved={isSaved}
-              />
-            </div>
-          </div>
+            ))
+          )}
         </div>
-      )}
+      </div>
     </div>
+  )
+}
+
+{/* MODAL POP-UP PRATINJAU DOKUMEN (OFFICIAL DOC PREVIEW ISOLASI) */ }
+{
+  isPreviewModalOpen && (
+    <div style={{
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      background: 'rgba(0, 0, 0, 0.82)',
+      backdropFilter: 'blur(5px)',
+      zIndex: 9999,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '24px'
+    }}>
+      <div style={{
+        width: '95vw',
+        maxWidth: '1200px',
+        height: '90vh',
+        background: '#0B0E14',
+        borderRadius: '18px',
+        border: '1px solid rgba(148, 163, 184, 0.18)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
+      }}>
+        <div style={{
+          padding: '14px 20px',
+          borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          background: '#11161F'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Eye color="#FF2A2A" size={18} />
+            <span className="heading-font" style={{ fontWeight: 800, fontSize: '14px', color: '#FFFFFF' }}>
+              Pratinjau Resmi: {currentTemplate?.title || currentTemplate?.name || selectedTemplateCode}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsPreviewModalOpen(false)}
+            className="btn btn-secondary btn-sm"
+            style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
+          >
+            <X size={15} />
+            <span>Tutup (Esc)</span>
+          </button>
+        </div>
+
+        <div style={{ flex: 1, overflow: 'auto', padding: '16px' }}>
+          <OfficialDocPreview
+            key={`${currentCase?.id || 'case'}_${currentTemplate?.id || currentTemplate?.code || 'tpl'}_${selectedSuspectId || 'none'}`}
+            selectedCase={currentCase}
+            caseData={currentCase}
+            template={currentTemplate}
+            formValues={formValues}
+            docDate={formValues.TANGGAL_SURAT || formValues.DOC_DATE || ''}
+            personnel={personnel}
+            personnelList={personnel}
+            activeSuspect={
+              requiresSuspectTarget
+                ? (caseSuspects.find(s => String(s.id) === String(selectedSuspectId)) || caseSuspects[0] || null)
+                : null
+            }
+            suspectsList={caseSuspects || []}
+            onSaveArchive={handleSaveArchive}
+            isSaved={isSaved}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+    </div >
   );
 }

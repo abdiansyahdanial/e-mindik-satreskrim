@@ -141,6 +141,9 @@ export const MINDIK_PRESETS = {
     { tag: "JAM_BA_BAWA", label: "BA - Jam Berita Acara", type: "text", default: "…......", required: true }
   ],
   BA_CARI_SAKSI: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Cari.Saksi/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "HARI_BA", label: "Hari Berita Acara", type: "text", default: "…......", required: true },
     { tag: "TANGGAL_BA", label: "Tanggal Berita Acara", type: "text", default: "…......", required: true },
     { tag: "BULAN_BA", label: "Bulan Berita Acara", type: "text", default: "…......", required: true },
@@ -404,21 +407,21 @@ export const MINDIK_PRESETS = {
     { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/VER/      /I/RES.0.0./2026/Satreskrim", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "KEPALA PUSKESMAS .....", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "DIREKTUR/KEPALA RUMAH SAKIT ...", required: true },
     { tag: "ALAMAT_TUJUAN", label: "Alamat Surat", type: "text", default: "Tempat", required: true },
-    { tag: "WAKTU_LAPOR", label: "Waktu Laporan", type: "text", default: "Hari ...... tanggal ...... 2026, Pukul ...... WITA", required: true },
-    { tag: "KONDISI_KORBAN", label: "Kondisi yang Dialami", type: "text", default: "[pada bagian/berupa*] ……… akibat tindakan ……… yang ia alami pada tanggal ……. bertempat di …… yang diduga dilakukan oleh terlapor …….", required: true },
-    { tag: "PETUGAS_PENERIMA", label: "Nama Petugas Penerima", type: "text", default: "….....................", required: true }
+    { tag: "WAKTU_LAPOR", label: "Waktu Laporan", type: "text", default: "Hari ...... tanggal ...... 2026, Pukul ...... WITA", required: false },
+    { tag: "KONDISI_KORBAN", label: "Kondisi yang Dialami", type: "text", default: "[pada bagian/berupa*] ……… akibat tindakan ……… yang ia alami pada tanggal ……. bertempat di …… yang diduga dilakukan oleh terlapor …….", required: false },
+    { tag: "PETUGAS_PENERIMA", label: "Nama Petugas Penerima", type: "text", default: "….....................", required: false }
   ],
   VER_PSIKIATRI: [
-    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/VER/      /I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/VEP/      /I/RES.0.0./2026/Satreskrim", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "DIREKTUR RUMAH SAKIT JIWA PROVINSI SULAWESI TENGGARA", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "DIREKTUR/KEPALA RUMAH SAKIT ...", required: true },
     { tag: "ALAMAT_TUJUAN", label: "Alamat Surat", type: "text", default: "Tempat", required: true },
-    { tag: "WAKTU_LAPOR", label: "Waktu Laporan", type: "text", default: "Hari ...... tanggal ...... 2026, Pukul ...... WITA", required: true },
-    { tag: "KONDISI_KORBAN", label: "Kondisi yang Dialami", type: "text", default: "tindakan ……… yang ia alami pada tanggal ……. bertempat di …… yang diduga dilakukan oleh terlapor …….", required: true },
-    { tag: "PETUGAS_PENERIMA", label: "Nama Petugas Penerima", type: "text", default: "….....................", required: true }
+    { tag: "WAKTU_LAPOR", label: "Waktu Laporan", type: "text", default: "Hari ...... tanggal ...... 2026, Pukul ...... WITA", required: false },
+    { tag: "KONDISI_KORBAN", label: "Kondisi yang Dialami", type: "text", default: "tindakan ……… yang ia alami pada tanggal ……. bertempat di …… yang diduga dilakukan oleh terlapor …….", required: false },
+    { tag: "PETUGAS_PENERIMA", label: "Nama Petugas Penerima", type: "text", default: "….....................", required: false }
   ],
   SPRIN_HAN_DAN_BA: [
     { tag: "NOMOR_SURAT", label: "Sprin - Nomor Surat", type: "text", default: "SP.Han/......./I/RES.0.0/2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
@@ -715,6 +718,169 @@ export const MINDIK_PRESETS = {
     { tag: "ALAMAT_TUJUAN", label: "Alamat Surat", type: "text", default: "Kolaka", required: true },
     { tag: "TEMPAT_HAN", label: "Tempat Penahanan", type: "text", default: "rumah tahanan Negara ..... cabang ..... (Satker)", required: true },
     { tag: "NO_P21_KN", label: "Nomor P21 KN", type: "text", default: "B-......../P.3.12/Ft.1/01/2026, tanggal …. Januari 2026", required: true }
+  ],
+  BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II: [
+    { tag: "NOMOR_SURAT", label: "Nomor BA Tahap II", type: "text", default: "BA.Serah.TahapII/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Kolaka", required: true },
+    { tag: "TEMPAT_TAHAP_2", label: "Tempat Penyerahan Tahap II", type: "text", default: "Kolaka", required: true },
+    { tag: "NO_P21_KN", label: "Nomor Surat P-21 KN", type: "text", default: "B-......../P.3.12/Eoh.1/01/2026", required: false }
+  ],
+  SURAT_UNDANGAN_KLARIFIKASI: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Kepada / Yang Diundang", type: "text", default: "", required: false },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: false },
+    { tag: "STATUS_DIUNDANG", label: "Status Pihak Diundang", type: "text", default: "Pelapor", required: true },
+    { tag: "TANGGAL_KLARIFIKASI", label: "Tanggal Klarifikasi", type: "date", default: "", required: true },
+    { tag: "JAM_KLARIFIKASI", label: "Jam Klarifikasi", type: "time", default: "09:00", required: true },
+    { tag: "TEMPAT_KLARIFIKASI", label: "Tempat Klarifikasi", type: "text", default: "Ruang Unit Idik Satreskrim Polres Kolaka Timur", required: true },
+    { tag: "DOKUMEN_DIBAWA_KLARIFIKASI", label: "Dokumen yang Dibawa", type: "textarea", default: "", required: false }
+  ],
+  SP2HP_PENYELIDIKAN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/SP2HP/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "{NAMA_PELAPOR} (Pelapor)", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: true },
+    { tag: "PERKEMBANGAN_LIDIK_1", label: "Perkembangan Lidik 1", type: "text", default: "", required: false },
+    { tag: "RTL_LIDIK_1", label: "Rencana Tindak Lanjut 1", type: "text", default: "", required: false }
+  ],
+  SP2HP_PENYIDIKAN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/SP2HP/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "{NAMA_PELAPOR} (Pelapor)", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: true },
+    { tag: "PERKEMBANGAN_SIDIK_1", label: "Perkembangan Sidik 1", type: "text", default: "", required: false },
+    { tag: "RTL_SIDIK_1", label: "Rencana Tindak Lanjut 1", type: "text", default: "", required: false }
+  ],
+  DAFTAR_PENCARIAN_ORANG_DPO: [
+    { tag: "NOMOR_SURAT", label: "Nomor DPO", type: "text", default: "DPO/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal DPO", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "CIRI_KHUSUS_DPO", label: "Ciri-ciri Khusus DPO", type: "textarea", default: "", required: false }
+  ],
+  SURAT_BANTUAN_PENCARIAN_DPO_SATKER_LAIN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/DPO/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "PARA KAPOLDA / KAPOLRES JAJARAN", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: true }
+  ],
+  BERITA_ACARA_PENCARIAN_ORANG_DPO: [
+    { tag: "NOMOR_SURAT", label: "Nomor BA Pencarian DPO", type: "text", default: "BA.Cari.DPO/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "URAIAN_CARI_DPO", label: "Uraian Pencarian DPO", type: "textarea", default: "", required: false }
+  ],
+  BERITA_ACARA_PENYERAHAN_DIRI_DPO: [
+    { tag: "NOMOR_SURAT", label: "Nomor BA Penyerahan Diri", type: "text", default: "BA.Serah.Diri/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "KONDISI_FISIK_SERAH_DIRI", label: "Kondisi Fisik Saat Menyerahkan Diri", type: "text", default: "sehat jasmani dan rohani", required: true },
+    { tag: "URAIAN_SERAH_DIRI", label: "Uraian Penyerahan Diri DPO", type: "textarea", default: "", required: false }
+  ],
+  PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: [
+    { tag: "NOMOR_SURAT", label: "Nomor Pencabutan DPO", type: "text", default: "DPO/Cabut/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Pencabutan DPO", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "ALASAN_CABUT_DPO", label: "Alasan Pencabutan DPO", type: "text", default: "telah tertangkap", required: true }
+  ],
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/DPO/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "PARA KAPOLDA / KAPOLRES JAJARAN", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: true }
+  ],
+  DAFTAR_PENCARIAN_BARANG_DPB: [
+    { tag: "NOMOR_SURAT", label: "Nomor DPB", type: "text", default: "DPB/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal DPB", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "NAMA_BARANG_DPB", label: "Nama Barang Dicari", type: "text", default: "", required: false }
+  ],
+  SURAT_BANTUAN_PENCARIAN_BARANG_DPB_SATKER_LAIN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/DPB/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "PARA KAPOLDA / KAPOLRES JAJARAN", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: true }
+  ],
+  BERITA_ACARA_PENCARIAN_BARANG_DPB: [
+    { tag: "NOMOR_SURAT", label: "Nomor BA Pencarian DPB", type: "text", default: "BA.Cari.DPB/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "URAIAN_CARI_DPB", label: "Uraian Pencarian DPB", type: "textarea", default: "", required: false }
+  ],
+  BERITA_ACARA_PENYERAHAN_BARANG_DPB: [
+    { tag: "NOMOR_SURAT", label: "Nomor BA Penyerahan DPB", type: "text", default: "BA.Serah.DPB/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "URAIAN_SERAH_DPB", label: "Uraian Penyerahan Barang DPB", type: "textarea", default: "", required: false }
+  ],
+  PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: [
+    { tag: "NOMOR_SURAT", label: "Nomor Pencabutan DPB", type: "text", default: "DPB/Cabut/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Pencabutan DPB", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true }
+  ],
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPB_SATKER_LAIN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/DPB/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "PARA KAPOLDA / KAPOLRES JAJARAN", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tempat", required: true }
+  ],
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Tsk/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Tersangka", required: true },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+  ],
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Saksi/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Saksi", required: true },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+  ],
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Korban/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+  ],
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Disabilitas/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Penyandang Disabilitas", required: true },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+  ],
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Perempuan/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+  ],
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Lansia/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+  ],
+  BA_PEMULIHAN_HAK: [
+    { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Pulih.Hak/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "NO_SPRIN_PULIH_HAK", label: "No. Sprin Pemulihan Hak", type: "text", default: "", required: false },
+    { tag: "TGL_SPRIN_PULIH_HAK", label: "Tgl. Sprin Pemulihan Hak", type: "date", default: "", required: false },
+    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Pemulihan Hak", type: "textarea", default: "", required: false }
   ]
 };
 
@@ -739,11 +905,11 @@ export const MINDIK_PRESET_TITLES = {
   HAK_KORBAN: "Berita Acara Pemberitahuan Hak Korban",
   HAK_PEREMPUAN: "Berita Acara Pemberitahuan Hak Perempuan",
   HAK_SAKSI: "Berita Acara Pemberitahuan Hak Saksi",
-  SPRIN_BAWA_SAKSI_DAN_BA: "Surat Perintah Membawa Saksi dan Berita Acara",
-  BA_CARI_SAKSI: "Berita Acara Pencarian Saksi",
-  SPRIN_BAWA_TSK_DAN_BA: "Surat Perintah Membawa Tersangka dan Berita Acara",
+  SPRIN_BAWA_SAKSI_DAN_BA: "Sprin & BA Membawa Saksi (S-5.2 & S-5.3)",
+  BA_CARI_SAKSI: "Berita Acara Pencarian Saksi (S-5.16)",
+  SPRIN_BAWA_TSK_DAN_BA: "Sprin & BA Membawa Tersangka (S-5.7 & S-5.8)",
   SPRIN_SITA_UMUM: "Surat Perintah Penyitaan Umum",
-  SPRIN_BUNGKUS_SEGEL: "Surat Perintah Pembungkusan & Penyegelan Barang Bukti",
+  SPRIN_BUNGKUS_SEGEL: "Sprin & BA Pembungkusan & Penyegelan BB (S-17.7 & S-17.8)",
   IZIN_SITA_PN: "Permohonan Izin Sita ke Pengadilan Negeri",
   MOHON_TITIP_RAWAT_BB: "Permohonan Penitipan / Perawatan Barang Bukti",
   SPRIN_TITIP_RAWAT_BB: "Surat Perintah Penitipan Rawat Barang Bukti",
@@ -753,16 +919,16 @@ export const MINDIK_PRESET_TITLES = {
   SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN: "Permintaan Izin Penggeledahan ke KPN (S-15.5)",
   SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN: "Sprin & BA Penggeledahan Rumah/Bangunan Setelah Izin PN (S-15.7 & S-15.2)",
   TAP_TSK: "Surat Ketetapan Penetapan Tersangka",
-  PEMBERITAHUAN_TAP_TSK: "Pemberitahuan Penetapan Tersangka kepada Tersangka",
-  PEMBERITAHUAN_TAP_TSK_JPU: "Pemberitahuan Penetapan Tersangka kepada Penuntut Umum",
+  PEMBERITAHUAN_TAP_TSK: "Pemberitahuan Penetapan Tersangka ke Tersangka (S-4.1)",
+  PEMBERITAHUAN_TAP_TSK_JPU: "Pemberitahuan Penetapan Tersangka ke Penuntut Umum (S-4.1)",
   SPDP_TSK: "Surat Pemberitahuan Dimulainya Penyidikan (Tersangka)",
   SPDP_TERLAPOR: "Surat Pemberitahuan Dimulainya Penyidikan (Terlapor)",
   SPDP_LIDIK_ANON: "Surat Pemberitahuan Dimulainya Penyidikan (Dalam Lidik / Anon)",
   SPDP_KORPORASI: "Surat Pemberitahuan Dimulainya Penyidikan (Korporasi)",
-  PENGIRIMAN_KEMBALI_SPDP_P20: "Surat Pengiriman Kembali SPDP (Susulan P-20)",
+  PENGIRIMAN_KEMBALI_SPDP_P20: "Pengiriman Kembali SPDP Setelah P-20 (S-2.2)",
   SPRIN_KAP_DAN_BA: "Surat Perintah Penangkapan & Berita Acara Penangkapan",
   SPGAS_KAP: "Surat Perintah Tugas Penangkapan (S-6.2)",
-  SPRIN_BAWA_LEWAT_KAP: "Surat Perintah Membawa Setelah Penangkapan",
+  SPRIN_BAWA_LEWAT_KAP: "Sprin & BA Membawa Tersangka Lewat Waktu Penangkapan (S-5.14 & S-5.15)",
   BA_HAK_TSK: "Berita Acara Pemberitahuan Hak Tersangka",
   SPRIN_LEPAS_KAP_DAN_BA: "Sprin & BA Pelepasan Penangkapan (S-6.12 & S-6.13)",
   SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA: "Pemberitahuan Pelepasan Penangkapan ke Keluarga (S-6.14)",
@@ -772,8 +938,8 @@ export const MINDIK_PRESET_TITLES = {
   SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA: "Pemberitahuan Perpanjangan Han PU ke Keluarga (S-8.4)",
   SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA: "Pemberitahuan Perpanjangan Han PN 1 ke Keluarga (S-8.8)",
   SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA: "Pemberitahuan Perpanjangan Han PN 2 ke Keluarga (S-8.12)",
-  VER_LUKA: "Surat Permintaan Visum et Repertum (Luka / Medis)",
-  VER_PSIKIATRI: "Surat Permintaan Visum et Repertum (Psikiatri / Kejiwaan)",
+  VER_LUKA: "Surat Permintaan Visum et Repertum (S-48)",
+  VER_PSIKIATRI: "Surat Permintaan Visum et Psikiatrikum (S-48)",
   SPRIN_HAN_DAN_BA: "Surat Perintah Penahanan & Berita Acara Penahanan",
   MINTA_PANJANG_HAN_40_KN: "Permohonan Perpanjangan Penahanan 40 Hari ke Kejari",
   SPRIN_PANJANG_HAN_40_KN_DAN_BA: "Surat Perintah Perpanjangan Penahanan 40 Hari Kejari & BA",
@@ -816,7 +982,30 @@ export const MINDIK_PRESET_TITLES = {
   TANDA_TERIMA_TAHAP1: "Tanda Terima Berkas Perkara Tahap I",
   PENGANTAR_BP_KEMBALI_P19: "Surat Pengantar Pengiriman Kembali Berkas Perkara Tahap I (P-19)",
   TANDA_TERIMA_KEMBALI_P19: "Tanda Terima Pengembalian Berkas Perkara (P-19)",
-  PENGANTAR_TAHAP2: "Surat Pengantar Pengiriman Tsk dan BB Tahap II"
+  PENGANTAR_TAHAP2: "Surat Pengantar Pengiriman Tsk dan BB Tahap II",
+  BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II: "BA Penyerahan Tersangka & Barang Bukti Tahap II (S-50.4)",
+  SURAT_UNDANGAN_KLARIFIKASI: "Surat Undangan Klarifikasi (A.6)",
+  SP2HP_PENYELIDIKAN: "SP2HP Penyelidikan (S-51.1)",
+  SP2HP_PENYIDIKAN: "SP2HP Penyidikan (S-51.1)",
+  DAFTAR_PENCARIAN_ORANG_DPO: "Daftar Pencarian Orang (DPO) (S-23)",
+  SURAT_BANTUAN_PENCARIAN_DPO_SATKER_LAIN: "Surat Bantuan Pencarian DPO ke Satker Lain (S-23.1)",
+  BERITA_ACARA_PENCARIAN_ORANG_DPO: "Berita Acara Pencarian Orang (DPO) (S-23.2)",
+  BERITA_ACARA_PENYERAHAN_DIRI_DPO: "Berita Acara Penyerahan Diri (DPO) (S-23.3)",
+  PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: "Pencabutan Daftar Pencarian Orang (DPO) (S-23.5)",
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN: "Pemberitahuan Pencabutan DPO ke Satker Lain (S-23.6)",
+  DAFTAR_PENCARIAN_BARANG_DPB: "Daftar Pencarian Barang (DPB) (S-24)",
+  SURAT_BANTUAN_PENCARIAN_BARANG_DPB_SATKER_LAIN: "Surat Bantuan Pencarian Barang (DPB) ke Satker Lain (S-24.1)",
+  BERITA_ACARA_PENCARIAN_BARANG_DPB: "Berita Acara Pencarian Barang (DPB) (S-24.2)",
+  BERITA_ACARA_PENYERAHAN_BARANG_DPB: "Berita Acara Penyerahan Barang DPB (S-24.3)",
+  PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: "Pencabutan Daftar Pencarian Barang (DPB) (S-24.4)",
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPB_SATKER_LAIN: "Pemberitahuan Pencabutan DPB ke Satker Lain (S-24.5)",
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA: "BA Pemberitahuan & Pembacaan Hak Tersangka (S-38.3)",
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI: "BA Pemberitahuan & Pembacaan Hak Saksi (S-38.3)",
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN: "BA Pemberitahuan & Pembacaan Hak Korban (S-38.3)",
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS: "BA Pemberitahuan & Pembacaan Hak Penyandang Disabilitas (S-38.3)",
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN: "BA Pemberitahuan & Pembacaan Hak Perempuan (S-38.3)",
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA: "BA Pemberitahuan & Pembacaan Hak Orang Lanjut Usia (S-38.3)",
+  BA_PEMULIHAN_HAK: "Berita Acara Pemulihan Hak (Pasca Praperadilan) (S-38.3)"
 };
 
 export { normalizeCanonicalTemplateCode };
@@ -869,6 +1058,7 @@ export const MINDIK_CATEGORY_TABS = [
   { id: 'TERSANGKA', label: 'Tersangka' },
   { id: 'SITA_GELEDAH', label: 'Sita / Geledah' },
   { id: 'SAKSI_KORBAN', label: 'Saksi / Korban' },
+  { id: 'HAK', label: 'Pemenuhan & Pemulihan Hak' },
   { id: 'PENAHANAN', label: 'Penahanan' },
   { id: 'PENGHENTIAN', label: 'Penghentian / SP3 & RJ' },
   { id: 'BERKAS_PERKARA', label: 'Berkas Perkara' }
@@ -878,8 +1068,10 @@ export const MINDIK_CODE_TO_CATEGORY = {
   // LIDIK (2)
   SPRIN_LIDIK: 'LIDIK',
   SPGAS_LIDIK: 'LIDIK',
+  SURAT_UNDANGAN_KLARIFIKASI: 'LIDIK',
+  SP2HP_PENYELIDIKAN: 'LIDIK',
 
-  // SP SIDIK (8)
+  // SP SIDIK (9)
   SPRIN_SIDIK: 'SP_SIDIK',
   SPRIN_SIDIK_MORE_5: 'SP_SIDIK',
   SPGAS_SIDIK: 'SP_SIDIK',
@@ -888,6 +1080,7 @@ export const MINDIK_CODE_TO_CATEGORY = {
   SPGAS_SIDIK_TAMBAHAN: 'SP_SIDIK',
   SPRIN_SIDIK_LANJUTAN: 'SP_SIDIK',
   SPGAS_SIDIK_LANJUTAN: 'SP_SIDIK',
+  SP2HP_PENYIDIKAN: 'SP_SIDIK',
 
   // SPDP (5)
   SPDP_TSK: 'SPDP',
@@ -903,8 +1096,14 @@ export const MINDIK_CODE_TO_CATEGORY = {
   SPGL_TSK_1: 'TERSANGKA',
   SPGL_TSK_2: 'TERSANGKA',
   SPRIN_BAWA_TSK_DAN_BA: 'TERSANGKA',
+  DAFTAR_PENCARIAN_ORANG_DPO: 'TERSANGKA',
+  SURAT_BANTUAN_PENCARIAN_DPO_SATKER_LAIN: 'TERSANGKA',
+  BERITA_ACARA_PENCARIAN_ORANG_DPO: 'TERSANGKA',
+  BERITA_ACARA_PENYERAHAN_DIRI_DPO: 'TERSANGKA',
+  PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: 'TERSANGKA',
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN: 'TERSANGKA',
 
-  // SITA / GELEDAH (10)
+  // SITA / GELEDAH & DPB (16)
   SPRIN_SITA_UMUM: 'SITA_GELEDAH',
   SPRIN_BUNGKUS_SEGEL: 'SITA_GELEDAH',
   IZIN_SITA_PN: 'SITA_GELEDAH',
@@ -915,6 +1114,12 @@ export const MINDIK_CODE_TO_CATEGORY = {
   SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN: 'SITA_GELEDAH',
   SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN: 'SITA_GELEDAH',
   SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN: 'SITA_GELEDAH',
+  DAFTAR_PENCARIAN_BARANG_DPB: 'SITA_GELEDAH',
+  SURAT_BANTUAN_PENCARIAN_BARANG_DPB_SATKER_LAIN: 'SITA_GELEDAH',
+  BERITA_ACARA_PENCARIAN_BARANG_DPB: 'SITA_GELEDAH',
+  BERITA_ACARA_PENYERAHAN_BARANG_DPB: 'SITA_GELEDAH',
+  PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: 'SITA_GELEDAH',
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPB_SATKER_LAIN: 'SITA_GELEDAH',
 
   // SAKSI / KORBAN (9)
   SPGL_SAKSI_1: 'SAKSI_KORBAN',
@@ -926,6 +1131,15 @@ export const MINDIK_CODE_TO_CATEGORY = {
   HAK_PEREMPUAN: 'SAKSI_KORBAN',
   VER_LUKA: 'SAKSI_KORBAN',
   VER_PSIKIATRI: 'SAKSI_KORBAN',
+
+  // PEMENUHAN & PEMULIHAN HAK - S-38.3 (7)
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA: 'HAK',
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI: 'HAK',
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN: 'HAK',
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS: 'HAK',
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN: 'HAK',
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA: 'HAK',
+  BA_PEMULIHAN_HAK: 'HAK',
 
   // PENAHANAN (20)
   SPRIN_KAP_DAN_BA: 'PENAHANAN',
@@ -973,6 +1187,7 @@ export const MINDIK_CODE_TO_CATEGORY = {
   PENGANTAR_BP_KEMBALI_P19: 'BERKAS_PERKARA',
   TANDA_TERIMA_KEMBALI_P19: 'BERKAS_PERKARA',
   PENGANTAR_TAHAP2: 'BERKAS_PERKARA',
+  BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II: 'BERKAS_PERKARA',
 
   // PENGHENTIAN PENYIDIKAN (SP3) & KEADILAN RESTORATIF (RJ) (14)
   SP_HENTI_SIDIK: 'PENGHENTIAN',
