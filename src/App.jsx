@@ -1739,6 +1739,7 @@ export default function App() {
           {!isSpktUser && activeTab === 'cases' && (
             <CasesView
               cases={allMergedCases}
+              documents={documents}
               personnel={personnel}
               userRole={userRole}
               onSelectCase={(c) => setSelectedCaseForDetail(c)}

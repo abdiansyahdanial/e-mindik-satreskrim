@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   FolderLock, 
   Search, 
@@ -8,13 +8,17 @@ import {
   Trash2,
   AlertTriangle,
   X,
-  Edit3
+  Edit3,
+  Activity
 } from 'lucide-react';
 import { getPersonnelById } from '../data/mockPersonnel';
 import CaseEditModal from '../components/CaseEditModal';
+import CaseTimelineModal from '../components/cases/CaseTimelineModal';
+import { isDocumentLinkedToCase } from '../constants/mindikChainRegistry';
 
 export default function CasesView({ 
   cases = [], 
+  documents = [],
   onSelectCase, 
   onNewCase, 
   onGenerateDocForCase,
@@ -27,7 +31,19 @@ export default function CasesView({
   const [statusFilter, setStatusFilter] = useState('all');
   const [caseToDelete, setCaseToDelete] = useState(null);
   const [caseToEdit, setCaseToEdit] = useState(null);
+  const [caseForTimeline, setCaseForTimeline] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const docCountByCaseId = useMemo(() => {
+    const counts = new Map();
+    const safeDocs = Array.isArray(documents) ? documents : [];
+    for (const c of cases) {
+      if (!c) continue;
+      const count = safeDocs.filter((d) => isDocumentLinkedToCase(d, c)).length;
+      counts.set(c.id, count);
+    }
+    return counts;
+  }, [cases, documents]);
 
   const canDeleteCase = userRole === 'super_admin' || userRole === 'admin';
 
@@ -188,6 +204,7 @@ export default function CasesView({
               filteredCases.map((item) => {
                 const leadInvRef = item.investigators?.[0];
                 const leadInv = leadInvRef ? findPerson(leadInvRef.user_id || leadInvRef.nrp) || leadInvRef : null;
+                const linkedDocCount = docCountByCaseId.get(item.id) || 0;
 
                 return (
                   <tr key={item.id} className="hover:bg-[rgba(255,255,255,0.03)] border-b border-[rgba(148,163,184,0.08)] text-white transition-colors">
@@ -265,6 +282,20 @@ export default function CasesView({
                         >
                           <Edit3 size={12} />
                           <span>Edit</span>
+                        </button>
+
+                        <button
+                          onClick={() => setCaseForTimeline(item)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[rgba(255,42,42,0.12)] hover:bg-[#FF2A2A] text-[#FDA4AF] hover:text-white border border-[rgba(255,42,42,0.42)] hover:border-[#FF2A2A] transition-all cursor-pointer font-mono"
+                          title="Buka Timeline Penanganan Perkara"
+                        >
+                          <Activity size={12} />
+                          <span>Timeline</span>
+                          {linkedDocCount > 0 && (
+                            <span className="ml-0.5 px-1.5 py-0 rounded-full text-[10px] font-bold bg-[#0B0E14]/70 text-white border border-white/15">
+                              {linkedDocCount}
+                            </span>
+                          )}
                         </button>
 
                         <button
@@ -380,6 +411,16 @@ export default function CasesView({
             if (onUpdateCase) onUpdateCase(updated);
             setCaseToEdit(null);
           }}
+        />
+      )}
+
+      {/* Modal Timeline Penanganan Perkara */}
+      {caseForTimeline && (
+        <CaseTimelineModal
+          isOpen={Boolean(caseForTimeline)}
+          onClose={() => setCaseForTimeline(null)}
+          caseObj={caseForTimeline}
+          documents={documents}
         />
       )}
     </div>
