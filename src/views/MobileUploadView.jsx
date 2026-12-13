@@ -18,26 +18,29 @@ import {
 import { supabase } from '../supabaseClient';
 import { compressImageClient, convertImagesToSinglePdf } from '../utils/evidenceDocHelper.js';
 
-// Extract token & expiry from URL search params or hash robustly
+// Extract token, expiry & optional purpose from URL search params or hash robustly
 const getSessionParams = () => {
   if (typeof window === 'undefined') {
     const now = Date.now();
-    return { token: 'SESI-DEMO-KOLTIM', targetExp: now + 120000 };
+    return { token: 'SESI-DEMO-KOLTIM', targetExp: now + 120000, purpose: 'evidence' };
   }
 
   const searchParams = new URLSearchParams(window.location.search);
   let token = searchParams.get('token');
   let expParam = searchParams.get('expiresAt') || searchParams.get('exp');
   let createdParam = searchParams.get('createdAt') || searchParams.get('created_at');
+  let purposeParam = searchParams.get('purpose');
 
-  if (!token && window.location.hash) {
+  if ((!token || !purposeParam) && window.location.hash) {
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    token = hashParams.get('token');
+    if (!token) token = hashParams.get('token');
     if (!expParam) expParam = hashParams.get('expiresAt') || hashParams.get('exp');
     if (!createdParam) createdParam = hashParams.get('createdAt') || hashParams.get('created_at');
+    if (!purposeParam) purposeParam = hashParams.get('purpose');
   }
 
   token = token || 'SESI-DEMO-KOLTIM';
+  const purpose = String(purposeParam || 'evidence').trim().toLowerCase() === 'ocr' ? 'ocr' : 'evidence';
   const now = Date.now();
   let targetExp;
   if (expParam && !isNaN(Number(expParam))) {
@@ -48,7 +51,7 @@ const getSessionParams = () => {
     targetExp = now + 120 * 1000;
   }
 
-  return { token, targetExp };
+  return { token, targetExp, purpose };
 };
 
 export default function MobileUploadView() {
@@ -63,10 +66,12 @@ export default function MobileUploadView() {
   const [captureMode, setCaptureMode] = useState('single');
   const [docPages, setDocPages] = useState([]); // Array of File/Blob terkompresi
   const [isProcessingDoc, setIsProcessingDoc] = useState(false);
+  const [ocrSentCount, setOcrSentCount] = useState(0);
 
   const [sessionParams] = useState(getSessionParams);
   const token = sessionParams.token;
   const targetExp = sessionParams.targetExp;
+  const isOcrMode = sessionParams.purpose === 'ocr';
 
   const getInitialRemaining = () => {
     const diff = Math.floor((targetExp - Date.now()) / 1000);
@@ -178,7 +183,22 @@ export default function MobileUploadView() {
 
     try {
       setErrorMsg(null);
-      if (captureMode === 'single') {
+      if (isOcrMode) {
+        // Mode OCR: Wajib foto per lembar gambar JPEG tajam (tidak digabung menjadi PDF)
+        let processed = file;
+        if (file.type?.startsWith('image/') || !file.type?.includes('pdf')) {
+          processed = await compressImageClient(file, 1800, 0.80);
+        } else {
+          setErrorMsg('Mode Smart OCR memerlukan foto gambar (JPG/PNG/Kamera) per lembar, bukan file PDF.');
+          return;
+        }
+        if (previewUrl && previewUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(previewUrl);
+        }
+        setSelectedFile(processed);
+        setIsSuccess(false);
+        setPreviewUrl(URL.createObjectURL(processed));
+      } else if (captureMode === 'single') {
         // Mode Objek Fisik: Kompresi gambar tunggal
         let processed = file;
         if (file.type.startsWith('image/')) {
@@ -229,6 +249,9 @@ export default function MobileUploadView() {
   }, [docPages]);
 
   const handleResetCapture = () => {
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
     setSelectedFile(null);
     setPreviewUrl(null);
     setDocPages([]);
@@ -264,7 +287,7 @@ export default function MobileUploadView() {
         body: JSON.stringify({
           fileName: targetName,
           contentType: mimeType,
-          folder: 'mobile-upload',
+          folder: isOcrMode ? 'mobile-upload/ocr' : 'mobile-upload',
         }),
       });
 
@@ -317,8 +340,12 @@ export default function MobileUploadView() {
         size: selectedFile.size,
         fileSize: selectedFile.size,
         file_size_formatted: `${(selectedFile.size / 1024).toFixed(0)} KB`,
-        kategori_bukti: selectedFile.name?.toLowerCase().endsWith('.pdf') ? 'DOKUMEN_PDF' : 'OBJEK_FISIK_JPG',
-        keterangan: 'Foto barang bukti fisik diambil via pemindaian HP (Cloudflare R2)',
+        kategori_bukti: isOcrMode
+          ? 'SCAN_BERKAS_OCR'
+          : (selectedFile.name?.toLowerCase().endsWith('.pdf') ? 'DOKUMEN_PDF' : 'OBJEK_FISIK_JPG'),
+        keterangan: isOcrMode
+          ? 'Lembar pindai berkas fisik untuk Smart OCR (via HP Cloudflare R2)'
+          : 'Foto barang bukti fisik diambil via pemindaian HP (Cloudflare R2)',
         uploaded_at: new Date().toISOString(),
         timestamp: new Date().toISOString(),
         token: token,
@@ -329,6 +356,9 @@ export default function MobileUploadView() {
       // Kirim via referensi channel persisten Supabase Realtime
       await sendEvidenceBroadcast(evidenceData);
 
+      if (isOcrMode) {
+        setOcrSentCount((prev) => prev + 1);
+      }
       setIsSuccess(true);
     } catch (err) {
       console.error('[MOBILE UPLOAD] Gagal mengunggah foto bukti:', err);
@@ -395,8 +425,13 @@ export default function MobileUploadView() {
               SATRESKRIM POLRES KOLAKA TIMUR
             </span>
             <h1 className="heading-font" style={{ fontSize: '14px', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
-              Live Mobile Upload Bridge
+              {isOcrMode ? 'Live Mobile OCR Scanner' : 'Live Mobile Upload Bridge'}
             </h1>
+            {isOcrMode && (
+              <span style={{ fontSize: '11px', color: '#94A3B8', display: 'block', marginTop: '2px' }}>
+                Pindai Lembar Berkas Fisik
+              </span>
+            )}
           </div>
         </div>
 
@@ -557,10 +592,12 @@ export default function MobileUploadView() {
                 }}>
                   <CheckCircle2 size={36} color="#FF2A2A" />
                   <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
-                    Foto Bukti Berhasil Terkirim!
+                    {isOcrMode ? 'Lembar Berkas Terkirim!' : 'Foto Bukti Berhasil Terkirim!'}
                   </h3>
                   <p style={{ fontSize: '11px', color: '#CBD5E1', margin: 0, lineHeight: 1.5 }}>
-                    Berkas telah terkirim ke monitor penyidik. Anda dapat mengambil foto bukti lainnya jika diperlukan.
+                    {isOcrMode
+                      ? `Lembar berkas berhasil dikirim ke Smart OCR di monitor!${ocrSentCount > 0 ? ` (${ocrSentCount} lembar terkirim)` : ''}`
+                      : 'Berkas telah terkirim ke monitor penyidik. Anda dapat mengambil foto bukti lainnya jika diperlukan.'}
                   </p>
                   <button
                     type="button"
@@ -578,12 +615,13 @@ export default function MobileUploadView() {
                       cursor: 'pointer'
                     }}
                   >
-                    + Ambil Foto Lainnya
+                    {isOcrMode ? '+ Foto Halaman Berikutnya' : '+ Ambil Foto Lainnya'}
                   </button>
                 </div>
               ) : (
                 <>
-                  {/* Pilihan Mode Pengambilan */}
+                  {/* Pilihan Mode Pengambilan (Disembunyikan saat purpose=ocr agar tetap per lembar JPEG) */}
+                  {!isOcrMode && (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
                     <button
                       type="button"
@@ -629,9 +667,10 @@ export default function MobileUploadView() {
                       <FileText size={14} /> Dokumen (Multi-Lembar)
                     </button>
                   </div>
+                  )}
 
                   {/* Daftar Thumbnail Halaman jika dalam Mode Dokumen */}
-                  {captureMode === 'doc' && docPages.length > 0 && (
+                  {!isOcrMode && captureMode === 'doc' && docPages.length > 0 && (
                     <div style={{ marginBottom: '14px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                         <span style={{ fontSize: '11px', color: '#94A3B8', fontFamily: 'JetBrains Mono, monospace' }}>
@@ -726,7 +765,7 @@ export default function MobileUploadView() {
                       id="mobile-camera-input"
                       name="mobile-camera-input"
                       type="file"
-                      accept="image/*,application/pdf"
+                      accept={isOcrMode ? 'image/*' : 'image/*,application/pdf'}
                       capture="environment"
                       disabled={isExpired || isProcessingDoc}
                       style={{ display: 'none' }}
@@ -797,12 +836,16 @@ export default function MobileUploadView() {
                         </div>
                         <div>
                           <div style={{ fontSize: '13px', fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, color: '#FFFFFF' }}>
-                            {captureMode === 'doc' ? 'Buka Kamera HP (Lembar #1)' : 'Buka Kamera HP'}
+                            {isOcrMode
+                              ? `Buka Kamera HP (${ocrSentCount > 0 ? `Halaman #${ocrSentCount + 1}` : 'Halaman #1'})`
+                              : (captureMode === 'doc' ? 'Buka Kamera HP (Lembar #1)' : 'Buka Kamera HP')}
                           </div>
                           <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '4px' }}>
-                            {captureMode === 'doc'
-                              ? 'Ketuk di sini untuk mengambil foto lembar pertama dokumen'
-                              : 'Ketuk di sini untuk mengambil foto bukti fisik langsung'}
+                            {isOcrMode
+                              ? 'Ketuk di sini untuk memotret lembar berkas fisik surat pengaduan'
+                              : (captureMode === 'doc'
+                                ? 'Ketuk di sini untuk mengambil foto lembar pertama dokumen'
+                                : 'Ketuk di sini untuk mengambil foto bukti fisik langsung')}
                           </div>
                         </div>
                       </>
@@ -876,12 +919,12 @@ export default function MobileUploadView() {
                     {isUploading ? (
                       <>
                         <RefreshCw size={16} className="animate-spin" />
-                        <span>Mengunggah Foto Bukti...</span>
+                        <span>{isOcrMode ? 'Mengirim ke Smart OCR...' : 'Mengunggah Foto Bukti...'}</span>
                       </>
                     ) : (
                       <>
                         <UploadCloud size={16} />
-                        <span>Kirim Foto ke Monitor Penyidik</span>
+                        <span>{isOcrMode ? 'Kirim Lembar ke Smart OCR' : 'Kirim Foto ke Monitor Penyidik'}</span>
                       </>
                     )}
                   </button>

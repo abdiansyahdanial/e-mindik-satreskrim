@@ -14,6 +14,12 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../../supabaseClient';
 import { formatR2PublicUrl } from '../../lib/r2Client';
+import { HudCorners } from '../command/hud';
+
+function createSessionTokenForPurpose(purpose = 'evidence') {
+  const prefix = purpose === 'ocr' ? 'POLRES-KOLTIM-OCR' : 'POLRES-KOLTIM-BB';
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+}
 
 export default function EvidenceQrSyncModal({
   isOpen = false,
@@ -24,9 +30,17 @@ export default function EvidenceQrSyncModal({
   token: propToken,
   syncToken: propSyncToken,
   onTokenChange,
-  _dumasNo
+  _dumasNo,
+  purpose = 'evidence',
+  zIndex = 9999
 }) {
-  const [internalToken, setInternalToken] = useState(() => generateNewToken());
+  const isOcrMode = purpose === 'ocr';
+  const [trackedPurpose, setTrackedPurpose] = useState(purpose);
+  const [internalToken, setInternalToken] = useState(() => createSessionTokenForPurpose(purpose));
+  if (trackedPurpose !== purpose) {
+    setTrackedPurpose(purpose);
+    setInternalToken(createSessionTokenForPurpose(purpose));
+  }
   const syncToken = propActiveToken || propToken || propSyncToken || internalToken;
   
   // Timer Sesi: QR 30 Detik (Laptop), Batas Akses HP 2 Menit (120 Detik)
@@ -50,17 +64,15 @@ export default function EvidenceQrSyncModal({
     }
   }, [isOpen, syncToken]);
 
-  function generateNewToken() {
-    return `POLRES-KOLTIM-BB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-  }
-
   // Target URL: Arahkan ke domain publik Vercel jika dibuka dari localhost agar ponsel bisa memindai & mengakses langsung
   const baseUrl = typeof window !== 'undefined' && window.location.hostname === 'localhost'
     ? 'https://e-mindik-satreskrim.vercel.app'
     : (typeof window !== 'undefined' ? window.location.origin : 'https://e-mindik-satreskrim.vercel.app');
 
   // URL yang di-encode ke QR code menyertakan token, waktu pembuatan, dan batas kedaluwarsa 2 menit HP
-  const uploadUrl = `${baseUrl}/mobile-upload?token=${syncToken}&createdAt=${createdAt}&expiresAt=${expiresAt}`;
+  const uploadUrl = isOcrMode
+    ? `${baseUrl}/mobile-upload?token=${syncToken}&createdAt=${createdAt}&expiresAt=${expiresAt}&purpose=ocr`
+    : `${baseUrl}/mobile-upload?token=${syncToken}&createdAt=${createdAt}&expiresAt=${expiresAt}`;
 
   const handleCopyLink = async () => {
     try {
@@ -74,7 +86,7 @@ export default function EvidenceQrSyncModal({
 
   const handleResetSession = useCallback(() => {
     const now = Date.now();
-    const newToken = generateNewToken();
+    const newToken = createSessionTokenForPurpose(purpose);
     setInternalToken(newToken);
     if (onTokenChange) {
       onTokenChange(newToken);
@@ -84,7 +96,7 @@ export default function EvidenceQrSyncModal({
     setCountdown(30); // 30 detik QR display laptop
     setIsExpired(false);
     setCopied(false);
-  }, [onTokenChange]);
+  }, [onTokenChange, purpose]);
 
   // 1. Timer Hitung Mundur Sesi QR 30 Detik (Monitor Laptop)
   useEffect(() => {
@@ -240,14 +252,20 @@ export default function EvidenceQrSyncModal({
     };
   }, [isOpen, syncToken, onEvidenceReceived, setDaftarBukti]);
 
-  // Handle ESC Key to Close
+  // Handle ESC Key to Close (stopPropagation agar modal induk di bawahnya tidak ikut tertutup)
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') {
+          e.stopImmediatePropagation();
+        }
+        if (onClose) onClose();
+      }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -256,7 +274,9 @@ export default function EvidenceQrSyncModal({
   const handleSimulateMobileUpload = () => {
     if (isExpired) return;
 
-    const dummyFileName = `Foto_Bukti_HP_${Date.now().toString().slice(-4)}.jpg`;
+    const dummyFileName = isOcrMode
+      ? `Scan_Berkas_OCR_${Date.now().toString().slice(-4)}.jpg`
+      : `Foto_Bukti_HP_${Date.now().toString().slice(-4)}.jpg`;
     
     // Canvas dummy preview
     const canvas = document.createElement('canvas');
@@ -273,7 +293,13 @@ export default function EvidenceQrSyncModal({
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 16px monospace';
-      ctx.fillText('SATRESKRIM POLRES KOLAKA TIMUR - DOKUMENTASI BB', 20, 26);
+      ctx.fillText(
+        isOcrMode
+          ? 'SATRESKRIM POLRES KOLAKA TIMUR - SMART OCR SCAN'
+          : 'SATRESKRIM POLRES KOLAKA TIMUR - DOKUMENTASI BB',
+        20,
+        26
+      );
 
       ctx.fillStyle = '#94A3B8';
       ctx.font = '14px monospace';
@@ -288,7 +314,11 @@ export default function EvidenceQrSyncModal({
 
       ctx.fillStyle = '#F8FAFC';
       ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('FOTO BARANG BUKTI FISIK TERVERIFIKASI', 80, 270);
+      ctx.fillText(
+        isOcrMode ? 'LEMBAR SURAT PENGADUAN / DOKUMEN FISIK' : 'FOTO BARANG BUKTI FISIK TERVERIFIKASI',
+        isOcrMode ? 65 : 80,
+        270
+      );
       ctx.fillStyle = '#FF3B3B';
       ctx.font = '14px monospace';
       ctx.fillText('• Enkripsi SHA-256 Otomatis Berhasil •', 160, 310);
@@ -303,12 +333,14 @@ export default function EvidenceQrSyncModal({
         size: mockFile.size || 184500,
         type: 'image/jpeg',
         mime_type: 'image/jpeg',
-        kategori_bukti: 'OBJEK_FISIK_JPG',
+        kategori_bukti: isOcrMode ? 'SCAN_BERKAS_OCR' : 'OBJEK_FISIK_JPG',
         file_size_formatted: `${((mockFile.size || 184500) / 1024).toFixed(0)} KB`,
         previewUrl: URL.createObjectURL(mockFile),
         file: mockFile,
         rawFile: mockFile,
-        keterangan: 'Foto barang bukti fisik diambil via pemindaian kamera HP penyidik',
+        keterangan: isOcrMode
+          ? 'Lembar pindai berkas fisik untuk Smart OCR diambil via kamera HP penyidik'
+          : 'Foto barang bukti fisik diambil via pemindaian kamera HP penyidik',
         hash_sha256: Array.from(crypto.getRandomValues(new Uint8Array(16)))
           .map(b => b.toString(16).padStart(2, '0')).join('') + '...',
         created_at: new Date().toISOString()
@@ -357,13 +389,14 @@ export default function EvidenceQrSyncModal({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 9999,
+        zIndex,
         padding: '16px'
       }}
     >
       <div 
-        className="w-full max-w-md rounded-2xl bg-[#11161F] border border-[rgba(148,163,184,0.2)] shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-md rounded-2xl bg-[#11161F] border border-[rgba(148,163,184,0.2)] shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150 relative group/card"
         style={{
+          position: 'relative',
           width: '100%',
           maxWidth: '460px',
           backgroundColor: '#11161F',
@@ -375,6 +408,7 @@ export default function EvidenceQrSyncModal({
           flexDirection: 'column'
         }}
       >
+        <HudCorners size="md" />
         {/* Header Modal */}
         <div 
           className="p-4 px-5 bg-[#0B0E14] border-b border-[rgba(148,163,184,0.16)] flex items-center justify-between"
@@ -408,7 +442,7 @@ export default function EvidenceQrSyncModal({
                 LIVE MOBILE BRIDGE
               </span>
               <h3 className="heading-font" style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF', margin: 0 }}>
-                Pindai Bukti via HP (QR Code)
+                {isOcrMode ? 'Pindai Berkas Fisik via HP (QR Code)' : 'Pindai Bukti via HP (QR Code)'}
               </h3>
             </div>
           </div>
@@ -438,7 +472,9 @@ export default function EvidenceQrSyncModal({
           
           {/* Petunjuk Penggunaan Singkat */}
           <p style={{ margin: 0, fontSize: '12px', color: '#94A3B8', textAlign: 'center', lineHeight: 1.5, fontFamily: 'Inter, sans-serif' }}>
-            Arahkan kamera ponsel ke QR Code di bawah untuk mengambil foto barang bukti secara instan dan aman.
+            {isOcrMode
+              ? 'Arahkan kamera ponsel ke QR Code di bawah untuk memotret lembar surat pengaduan/berkas fisik langsung ke Smart OCR.'
+              : 'Arahkan kamera ponsel ke QR Code di bawah untuk mengambil foto barang bukti secara instan dan aman.'}
           </p>
 
           {/* Kartu Wadah QR Code Standar (High Contrast Hitam di Atas Putih) */}
@@ -669,7 +705,11 @@ export default function EvidenceQrSyncModal({
               }}
             >
               <CheckCircle2 size={16} color="#FF2A2A" />
-              <span>Bukti berhasil diterima &amp; disimpan! ({receivedCount} berkas). Anda dapat mengambil foto berikutnya dari HP</span>
+              <span>
+                {isOcrMode
+                  ? `Lembar berkas diterima! (${receivedCount} lembar). Anda dapat memotret halaman berikutnya dari HP`
+                  : `Bukti berhasil diterima & disimpan! (${receivedCount} berkas). Anda dapat mengambil foto berikutnya dari HP`}
+              </span>
             </div>
           )}
 
@@ -708,7 +748,11 @@ export default function EvidenceQrSyncModal({
               title="Kirim contoh foto simulasi dari ponsel ke daftar bukti"
             >
               <Camera size={14} color="#FF2A2A" />
-              <span>+ Simulasi Kamera HP Mengirim Foto Bukti</span>
+              <span>
+                {isOcrMode
+                  ? '+ Simulasi Kamera HP Mengirim Lembar Berkas'
+                  : '+ Simulasi Kamera HP Mengirim Foto Bukti'}
+              </span>
             </button>
             <span style={{ fontSize: '10px', color: 'rgba(203, 213, 225, 0.58)', textAlign: 'center', fontFamily: 'Inter, sans-serif' }}>
               Klik tombol simulasi di atas untuk langsung menguji penerimaan berkas foto dari ponsel tanpa koneksi eksternal.

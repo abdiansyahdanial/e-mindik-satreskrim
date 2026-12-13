@@ -217,10 +217,54 @@ export async function scanSuratPengaduan(files, options = {}) {
   }
 
   try {
-    // 2. Konversi seluruh file gambar menjadi array base64 data
+    // 2. Konversi seluruh file gambar menjadi array payload { mimeType, base64Data } atau { mimeType, url } (fallback anti-CORS R2)
     const images = await Promise.all(
       fileList.map(async (file, index) => {
         try {
+          // Dukungan string HTTP(S) URL langsung
+          if (typeof file === 'string' && /^https?:\/\//i.test(file.trim())) {
+            return {
+              mimeType: 'image/jpeg',
+              url: file.trim(),
+            };
+          }
+
+          // Dukungan objek fallback anti-CORS ({ url, mimeType }) atau objek pembungkus { file, remoteUrl }
+          const isBinaryObject =
+            (typeof Blob !== 'undefined' && file instanceof Blob) ||
+            file instanceof ArrayBuffer ||
+            (typeof Buffer !== 'undefined' && Buffer.isBuffer(file));
+
+          if (file && typeof file === 'object' && !isBinaryObject) {
+            if (file.file && typeof Blob !== 'undefined' && file.file instanceof Blob) {
+              const { base64, mimeType } = await convertImageToBase64(file.file);
+              return {
+                mimeType: mimeType || file.mimeType || 'image/jpeg',
+                base64Data: base64,
+              };
+            }
+            if (typeof file.base64Data === 'string' && file.base64Data) {
+              return {
+                mimeType: file.mimeType || file.type || 'image/jpeg',
+                base64Data: file.base64Data,
+              };
+            }
+            const candidateUrl = String(file.url || file.remoteUrl || file.fileUrl || file.previewUrl || '').trim();
+            if (/^data:/i.test(candidateUrl)) {
+              const { base64, mimeType } = await convertImageToBase64(candidateUrl);
+              return {
+                mimeType: mimeType || file.mimeType || 'image/jpeg',
+                base64Data: base64,
+              };
+            }
+            if (/^https?:\/\//i.test(candidateUrl)) {
+              return {
+                mimeType: file.mimeType || file.type || 'image/jpeg',
+                url: candidateUrl,
+              };
+            }
+          }
+
           const { base64, mimeType } = await convertImageToBase64(file);
           return {
             mimeType: mimeType || 'image/jpeg',
