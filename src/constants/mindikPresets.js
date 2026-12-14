@@ -303,6 +303,7 @@ export const MINDIK_PRESETS = {
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "KEPALA KEJAKSAAN NEGERI KOLAKA", required: true },
+    { tag: "TUJUAN_SURAT_TITLE", label: "Tujuan Surat (Title Case)", type: "text", default: "Kepala Kejaksaan Negeri Kolaka" },
     { tag: "ALAMAT_TUJUAN", label: "Alamat Surat", type: "text", default: "Kolaka", required: true },
     { tag: "NO_SPDP", label: "Nomor SPDP Sebelumnya", type: "text", default: "" },
     { tag: "TGL_SPDP", label: "Tanggal SPDP Sebelumnya", type: "date", default: "" },

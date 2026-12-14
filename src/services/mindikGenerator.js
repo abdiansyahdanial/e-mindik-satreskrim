@@ -259,6 +259,57 @@ export function isIndividualSuspectTemplate(templateCode = '', templateTitle = '
   return INDIVIDUAL_SUSPECT_TEMPLATES.has(rawUpper) || INDIVIDUAL_SUSPECT_TEMPLATES.has(canon);
 }
 
+const INSTANSI_UPPER_ACRONYMS = new Set([
+  'RI', 'TI', 'SPDP', 'KPK', 'PPATK', 'OJK', 'KPN', 'KSEI',
+  'NCB', 'PPNS', 'TNI', 'POLRI', 'DPR', 'DPRD', 'MPR', 'DPD',
+  'RSUD', 'BUMN', 'PT', 'CV'
+]);
+
+const INSTANSI_LOWER_CONNECTORS = new Set([
+  'di', 'ke', 'dari', 'dan', 'atau', 'pada', 'atas', 'tentang', 'untuk', 'yang', 'dengan'
+]);
+
+/**
+ * Mengubah teks tujuan instansi kapital penuh menjadi Title Case resmi
+ * (tetap mempertahankan akronim resmi & kata hubung di tengah kalimat).
+ */
+export function toTitleCaseInstansi(str = '') {
+  if (str === null || str === undefined) return '';
+  const trimmed = String(str).trim();
+  if (!trimmed) return '';
+
+  const formatSegment = (seg, isFirstWord) => {
+    if (!seg) return '';
+    const match = seg.match(/^([^A-Za-z0-9]*)([A-Za-z0-9.]+)([^A-Za-z0-9]*)$/);
+    if (!match) return seg;
+    const [, prefix, core, suffix] = match;
+    if (core === 'Polri') return `${prefix}Polri${suffix}`;
+    const cleanAlphaNum = core.replace(/\./g, '').toUpperCase();
+    if (INSTANSI_UPPER_ACRONYMS.has(cleanAlphaNum)) {
+      return `${prefix}${core.toUpperCase()}${suffix}`;
+    }
+    const lowerCore = core.toLowerCase();
+    if (!isFirstWord && INSTANSI_LOWER_CONNECTORS.has(lowerCore)) {
+      return `${prefix}${lowerCore}${suffix}`;
+    }
+    const titled = lowerCore.charAt(0).toUpperCase() + lowerCore.slice(1);
+    return `${prefix}${titled}${suffix}`;
+  };
+
+  return trimmed
+    .split(/\s+/)
+    .map((word, wordIdx) => {
+      if (word.includes('/') || word.includes('-')) {
+        return word
+          .split(/([/-])/)
+          .map((part, subIdx) => (part === '/' || part === '-' ? part : formatSegment(part, wordIdx === 0 && subIdx === 0)))
+          .join('');
+      }
+      return formatSegment(word, wordIdx === 0);
+    })
+    .join(' ');
+}
+
 /**
  * Memeriksa apakah tersangka tertentu sudah memiliki dokumen arsip sah untuk templateCode yang dipilih.
  * Jika dokumen arsip tersebut dihapus dari caseDocuments, fungsi ini otomatis mengembalikan null
@@ -7113,6 +7164,10 @@ const templateArrayBufferCache = new Map();
       }
     });
 
+    const tujuanSuratTitleVal = toTitleCaseInstansi(finalPayload.TUJUAN_SURAT || finalPayload.tujuan_surat || '');
+    finalPayload.TUJUAN_SURAT_TITLE = tujuanSuratTitleVal;
+    finalPayload.tujuan_surat_title = tujuanSuratTitleVal;
+
     return finalPayload;
   }
 
@@ -7497,6 +7552,7 @@ const templateArrayBufferCache = new Map();
       'DOC_NO', 'doc_no',
       'NOMOR_SURAT_HEADER', 'nomor_surat_header',
       'TUJUAN_SURAT', 'tujuan_surat',
+      'TUJUAN_SURAT_TITLE', 'tujuan_surat_title',
       'ALAMAT_TUJUAN', 'alamat_tujuan',
       'NO_SPRIN_KAP', 'no_sprin_kap',
       'TGL_SPRIN_KAP', 'tgl_sprin_kap',
@@ -7837,6 +7893,10 @@ const templateArrayBufferCache = new Map();
         dataMap[k] = baseDataMap[k];
       }
     });
+
+    const finalTujuanTitle = toTitleCaseInstansi(dataMap.TUJUAN_SURAT || dataMap.tujuan_surat || '');
+    dataMap.TUJUAN_SURAT_TITLE = finalTujuanTitle;
+    dataMap.tujuan_surat_title = finalTujuanTitle;
 
     // 3b. Hapus otomatis baris/paragraf/slot penyidik kosong (PENYIDIK_1..5) sebelum render
     cleanEmptyInvestigatorSlotsInDocxXml(zip, dataMap);
