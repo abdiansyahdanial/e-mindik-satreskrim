@@ -12,7 +12,7 @@ import {
   Building2, 
   Phone, 
   KeyRound, 
-  Clock,
+  Loader2,
   Eye,
   EyeOff,
   User,
@@ -70,7 +70,6 @@ export default function LoginPage({ onLoginSuccess }) {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
   const [logoError, setLogoError] = useState(false);
 
   // Register Form States (10 Standard Fields)
@@ -99,7 +98,6 @@ export default function LoginPage({ onLoginSuccess }) {
   const handleTogglePanel = (active) => {
     setIsRegisterActive(active);
     setErrorMessage('');
-    setStatusMessage('');
     setIsSweeping(true);
     setTimeout(() => {
       setIsSweeping(false);
@@ -138,7 +136,6 @@ export default function LoginPage({ onLoginSuccess }) {
   const handleSupabaseLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
-    setStatusMessage('');
 
     if (!loginEmail || !loginPassword) {
       setErrorMessage('Silakan masukkan email dinas dan kata sandi.');
@@ -146,7 +143,6 @@ export default function LoginPage({ onLoginSuccess }) {
     }
 
     setLoading(true);
-    setStatusMessage('Mengautentikasi kredensial dinas dengan server Supabase...');
 
     try {
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -157,9 +153,7 @@ export default function LoginPage({ onLoginSuccess }) {
       if (authError) throw authError;
 
       const user = authData?.user;
-      if (!user) throw new Error('Autentikasi gagal. Akun tidak ditemukan.');
-
-      setStatusMessage('Memverifikasi profil dan hak akses personel (RBAC)...');
+      if (!user) throw new Error('LOGIN_FAILED');
 
       // Fetch user profile from public.profiles
       const { data: profileData } = await supabase
@@ -186,7 +180,6 @@ export default function LoginPage({ onLoginSuccess }) {
         }
 
         setLoading(false);
-        setStatusMessage('');
 
         setAlertModal({
           isOpen: true,
@@ -260,21 +253,26 @@ export default function LoginPage({ onLoginSuccess }) {
       });
     } catch (err) {
       console.error('Login error:', err);
-      let msg = err.message || 'Gagal login.';
-      if (msg.includes('Invalid login credentials')) {
-        msg = 'Email atau kata sandi dinas tidak cocok. Pastikan akun telah terdaftar di Supabase Auth.';
-      }
-      setErrorMessage(msg);
+      const rawMsg = String(err?.message || '').toLowerCase();
+      const isNetworkErr =
+        rawMsg.includes('failed to fetch') ||
+        rawMsg.includes('networkerror') ||
+        rawMsg.includes('network request failed') ||
+        rawMsg.includes('timeout');
+      setErrorMessage(
+        isNetworkErr
+          ? 'Gangguan koneksi jaringan. Silakan periksa internet Anda dan coba kembali.'
+          : 'Email atau kata sandi dinas tidak cocok. Pastikan akun telah terdaftar'
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  // 2. Official Supabase Auth Registration Handler (Registrasi Mandiri)
+  // 2. Registrasi Mandiri Personel
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
-    setStatusMessage('');
 
     if (!isRegisterFormValid) {
       setErrorMessage('Silakan lengkapi seluruh field formulir dan pastikan syarat kata sandi terpenuhi.');
@@ -282,7 +280,6 @@ export default function LoginPage({ onLoginSuccess }) {
     }
 
     setLoading(true);
-    setStatusMessage('Mendaftarkan akun personel ke Supabase Auth & Keamanan...');
 
     try {
       const cleanNama = cleanOfficerName(regNama.trim());
@@ -373,7 +370,6 @@ export default function LoginPage({ onLoginSuccess }) {
         showConfirmButton: false,
         confirmText: 'Mengerti'
       });
-      setStatusMessage('');
 
       // Setelah 2 detik, modal otomatis hilang dan alihkan status tampilan form ke tab "Masuk / Login" (reset form register)
       setTimeout(() => {
@@ -390,9 +386,14 @@ export default function LoginPage({ onLoginSuccess }) {
       }, 2000);
     } catch (err) {
       console.error('Registration error:', err);
-      let msg = err.message || 'Gagal melakukan pendaftaran.';
-      if (msg.includes('already registered')) {
-        msg = 'Email ini sudah terdaftar dalam sistem e-Mindik. Silakan gunakan panel MASUK atau hubungi Super Admin.';
+      const rawMsg = String(err?.message || '').toLowerCase();
+      let msg = 'Gagal melakukan pendaftaran akun. Silakan periksa kembali data Anda.';
+      if (rawMsg.includes('already registered') || rawMsg.includes('already exists')) {
+        msg = 'Email ini sudah terdaftar dalam sistem E-Mindik. Silakan gunakan panel MASUK atau hubungi Admin.';
+      } else if (rawMsg.includes('password')) {
+        msg = 'Kata sandi belum memenuhi ketentuan keamanan minimal.';
+      } else if (rawMsg.includes('failed to fetch') || rawMsg.includes('network')) {
+        msg = 'Gangguan koneksi jaringan. Silakan periksa internet Anda dan coba kembali.';
       }
       setErrorMessage(msg);
     } finally {
@@ -481,18 +482,11 @@ export default function LoginPage({ onLoginSuccess }) {
               </p>
             </div>
 
-            {/* Error & Status Alerts */}
+            {/* Error Alert */}
             {errorMessage && (
               <div className="auth-alert-error">
                 <AlertCircle size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {statusMessage && (
-              <div className="auth-alert-status">
-                <Clock size={16} color="#ff5740" className="animate-spin" style={{ flexShrink: 0 }} />
-                <span>{statusMessage}</span>
               </div>
             )}
 
@@ -554,8 +548,8 @@ export default function LoginPage({ onLoginSuccess }) {
               >
                 {loading ? (
                   <>
-                    <Clock size={16} className="animate-spin" />
-                    <span>Mengautentikasi...</span>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Memproses...</span>
                   </>
                 ) : (
                   <>
@@ -626,18 +620,11 @@ export default function LoginPage({ onLoginSuccess }) {
               </p>
             </div>
 
-            {/* Error & Status Alerts */}
+            {/* Error Alert */}
             {errorMessage && (
               <div className="auth-alert-error">
                 <AlertCircle size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {statusMessage && (
-              <div className="auth-alert-status">
-                <Clock size={16} color="#ff5740" className="animate-spin" style={{ flexShrink: 0 }} />
-                <span>{statusMessage}</span>
               </div>
             )}
 
@@ -868,8 +855,8 @@ export default function LoginPage({ onLoginSuccess }) {
               >
                 {loading ? (
                   <>
-                    <Clock size={16} className="animate-spin" />
-                    <span>Mendaftarkan Akun...</span>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Memproses...</span>
                   </>
                 ) : (
                   <>
@@ -897,7 +884,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 Sudah Terdaftar di Sistem?
               </h2>
               <p className="overlay-desc">
-                Silakan masuk dengan kredensial kedinasan yang telah diverifikasi oleh Administrator Satreskrim.
+                Silakan masuk dengan akun kedinasan yang telah diverifikasi oleh Administrator Satreskrim.
               </p>
               <button 
                 type="button" 

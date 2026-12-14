@@ -456,13 +456,15 @@ export default function App() {
 
   // Handlers
   const handleLoginSuccess = ({ user: authUser, profile, role, status }) => {
+    const resolvedRole = role || 'anggota';
+    const isAllowed = status === 'active' || resolvedRole === 'super_admin';
+    const spktAccount = isSpktRole(resolvedRole);
     setUser(authUser);
     setCurrentUserProfile(profile);
-    setUserRole(role);
-    if (status === 'active' || role === 'super_admin') {
-      const spktAccount = isSpktRole(role);
+    setUserRole(resolvedRole);
+    if (isAllowed) {
       setActiveTab(spktAccount ? 'dumas' : 'dashboard');
-      showToast(`Selamat bertugas, ${profile.pangkat || ''} ${profile.nama || profile.full_name || ''} (${spktAccount ? 'PETUGAS SPKT' : role.toUpperCase()})`);
+      showToast(`Selamat bertugas, ${profile.pangkat || ''} ${profile.nama || profile.full_name || ''} (${spktAccount ? 'PETUGAS SPKT' : resolvedRole.toUpperCase()})`);
     }
   };
 
@@ -1549,19 +1551,12 @@ export default function App() {
         height: '100vh',
         width: '100vw',
         backgroundColor: '#0B0E14',
-        backgroundImage: 'radial-gradient(circle at 80% 12%, rgba(220, 38, 38, 0.22) 0%, rgba(255, 42, 42, 0.08) 35%, #0B0E14 75%)',
         display: 'flex',
-        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: '16px',
-        color: '#FF2A2A',
-        fontFamily: 'Orbitron, Inter, sans-serif',
+        color: '#FF2A2A'
       }}>
-        <RefreshCw size={32} className="animate-spin" />
-        <div style={{ fontSize: '14px', letterSpacing: '2px', textTransform: 'uppercase', fontWeight: 600, color: '#CBD5E1' }}>
-          Memeriksa Kredensial E-Mindik Polri...
-        </div>
+        <RefreshCw size={28} className="animate-spin" />
       </div>
     );
   }
