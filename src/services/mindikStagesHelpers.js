@@ -11,7 +11,9 @@ import {
   buildWaktuBATags,
   getDokumenRef,
   hitungLamaHariInklusif,
-  getNamaHariIndonesia
+  getNamaHariIndonesia,
+  calculateAgeFromDob,
+  terbilangTahun
 } from './mindikCoreUtils.js';
 
 /**
@@ -1605,8 +1607,19 @@ export function extractPelaporProfileFromCase(activeCase = {}) {
     firstPelaporList?.name,
     c.nama_pelapor,
     c.pelapor_name,
+    c.pelapor_nama,
+    refs.nama_pelapor,
     dumas.nama_pelapor,
-    dumas.pelapor_name
+    dumas.pelapor_name,
+    dumas.pelapor_nama
+  );
+  const nik = pickVal(
+    firstPelaporList?.nik,
+    firstPelaporList?.no_ktp,
+    firstPelaporList?.no_identitas,
+    c.pelapor_nik,
+    refs.pelapor_nik,
+    dumas.pelapor_nik
   );
   const jenis_kelamin = pickVal(
     firstPelaporList?.jenis_kelamin,
@@ -1630,38 +1643,100 @@ export function extractPelaporProfileFromCase(activeCase = {}) {
     c.pelapor_tanggal_lahir,
     c.pelapor_tgl_lahir,
     refs.pelapor_tanggal_lahir,
-    dumas.pelapor_tanggal_lahir
+    refs.pelapor_tgl_lahir,
+    dumas.pelapor_tanggal_lahir,
+    dumas.pelapor_tgl_lahir
   );
   const ttlCombined = (rawTempatLahir && rawTglLahir)
-    ? `${rawTempatLahir}, ${formatTanggalIndonesia(rawTglLahir)}`
+    ? `${rawTempatLahir}, ${formatTanggalIndonesia(rawTglLahir) || rawTglLahir}`
     : '';
   const ttl = pickVal(
     firstPelaporList?.ttl,
+    firstPelaporList?.tempat_tanggal_lahir,
     c.pelapor_ttl,
+    c.pelapor_tempat_tanggal_lahir,
     refs.pelapor_ttl,
     dumas.pelapor_ttl,
+    dumas.pelapor_tempat_tanggal_lahir,
     ttlCombined,
     rawTempatLahir
   );
+  const rawUmurInput = pickVal(
+    firstPelaporList?.umur,
+    firstPelaporList?.usia,
+    c.pelapor_umur,
+    c.pelapor_usia,
+    refs.pelapor_umur,
+    dumas.pelapor_umur,
+    calculateAgeFromDob(rawTglLahir || ttl)
+  );
+  const umurDigits = rawUmurInput.replace(/\s*tahun\s*/i, '').trim();
+  const umur = umurDigits
+    ? (/^\d+$/.test(umurDigits) ? `${umurDigits} Tahun` : rawUmurInput)
+    : '';
   const pekerjaan = pickVal(
     firstPelaporList?.pekerjaan,
     c.pelapor_pekerjaan,
     refs.pelapor_pekerjaan,
     dumas.pelapor_pekerjaan
   );
+  const rawWn = pickVal(
+    firstPelaporList?.kewarganegaraan,
+    firstPelaporList?.warga_negara,
+    c.pelapor_kewarganegaraan,
+    refs.pelapor_kewarganegaraan,
+    dumas.pelapor_kewarganegaraan
+  );
+  const kewarganegaraan = /^WNI$/i.test(rawWn) ? 'Indonesia' : (rawWn || '');
+  const pendidikan = pickVal(
+    firstPelaporList?.pendidikan,
+    firstPelaporList?.pendidikan_terakhir,
+    c.pelapor_pendidikan,
+    refs.pelapor_pendidikan,
+    dumas.pelapor_pendidikan
+  );
+  const agama = pickVal(
+    firstPelaporList?.agama,
+    c.pelapor_agama,
+    refs.pelapor_agama,
+    dumas.pelapor_agama
+  );
   const alamat = pickVal(
     firstPelaporList?.alamat,
+    firstPelaporList?.domisili,
     c.pelapor_alamat,
+    c.pelapor_domisili,
     refs.pelapor_alamat,
-    dumas.pelapor_alamat
+    dumas.pelapor_alamat,
+    dumas.pelapor_domisili
+  );
+  const no_hp = pickVal(
+    firstPelaporList?.no_hp,
+    firstPelaporList?.telepon,
+    firstPelaporList?.kontak,
+    c.pelapor_hp,
+    c.pelapor_telepon,
+    c.pelapor_kontak,
+    refs.pelapor_hp,
+    dumas.pelapor_hp,
+    dumas.pelapor_telepon,
+    dumas.pelapor_kontak
   );
 
   return {
     nama,
+    nik,
     jenis_kelamin,
     ttl,
+    tempat_lahir: rawTempatLahir,
+    tanggal_lahir: rawTglLahir,
+    umur,
     pekerjaan,
+    kewarganegaraan,
+    pendidikan,
+    agama,
     alamat,
+    no_hp,
     isIncomplete: !jenis_kelamin || !ttl || !pekerjaan || !alamat
   };
 }
@@ -4167,5 +4242,866 @@ export function resolveSpdpVarianTagValues({
 
   void cfg;
   void activeRawDate;
+  return resolved;
+}
+
+// ============================================================================
+// PAKET 12 DOKUMEN RJ & SP3 TERVERIFIKASI (HELPER 10-BUTIR PELAPOR & RESOLVER)
+// ============================================================================
+
+export const RJ_SP3_PELAPOR_10_KEYS = [
+  'NAMA_PELAPOR',
+  'NIK_PELAPOR',
+  'JENIS_KELAMIN_PELAPOR',
+  'TTL_PELAPOR',
+  'UMUR_PELAPOR',
+  'PEKERJAAN_PELAPOR',
+  'KEWARGANEGARAAN_PELAPOR',
+  'PENDIDIKAN_PELAPOR',
+  'AGAMA_PELAPOR',
+  'ALAMAT_PELAPOR'
+];
+
+export const RJ_SP3_PERSIST_ONLY_KEYS = [
+  ...RJ_SP3_PELAPOR_10_KEYS,
+  'NO_SPDP',
+  'TGL_SPDP',
+  'NO_SP_TAP_TSK',
+  'TGL_SP_TAP_TSK',
+  'NO_PEMBERITAHUAN_TAP_TSK',
+  'TGL_PEMBERITAHUAN_TAP_TSK',
+  'NO_TAP_HENTI_SIDIK',
+  'TGL_TAP_HENTI_SIDIK',
+  'NO_SP_HENTI_SIDIK',
+  'TGL_SP_HENTI_SIDIK',
+  'NO_ND_PERSETUJUAN_GELAR',
+  'TGL_ND_PERSETUJUAN_GELAR',
+  'NO_ND_UNDANGAN_GELAR',
+  'TGL_ND_UNDANGAN_GELAR',
+  'NO_LHGP_RJ',
+  'TGL_LHGP_RJ',
+  'TGL_KESEPAKATAN_DAMAI',
+  'TGL_KESEPAKATAN_RJ',
+  'TGL_PERMOHONAN_KORBAN',
+  'TGL_PERMOHONAN_TERSANGKA',
+  'TGL_DISPOSISI_KAPOLRES',
+  'ISI_DISPOSISI_KAPOLRES',
+  'HARI_GELAR_PERKARA',
+  'TANGGAL_GELAR_PERKARA',
+  'TGL_GELAR_PERKARA',
+  'JAM_GELAR_PERKARA',
+  'TEMPAT_GELAR_PERKARA',
+  'PIMPINAN_GELAR_PERKARA',
+  'HASIL_GELAR_RJ',
+  'TEMPAT_KEJADIAN',
+  'WAKTU_KEJADIAN',
+  'ALASAN_CABUT_LP_RJ',
+  'ALASAN_PERMOHONAN_TSK_RJ',
+  'POIN_PERDAMAIAN_1',
+  'POIN_PERDAMAIAN_2',
+  'POIN_PERDAMAIAN_3'
+];
+
+export const RJ_SP3_BATCH_TAG_KEYS = Array.from(new Set([
+  ...RJ_SP3_PERSIST_ONLY_KEYS,
+  'TGL_ANGKA_HENTI_SIDIK',
+  'TANGGAL_ANGKA_HENTI_SIDIK',
+  'HARI_HENTI_SIDIK',
+  'BULAN_HENTI_SIDIK',
+  'TAHUN_HENTI_SIDIK',
+  'TERBILANG_TAHUN_HENTI_SIDIK'
+]));
+
+const EMPTY_RJ_SP3_CFG = Object.freeze({
+  isRjSp3Doc: false,
+  subtype: '',
+  docNumberIndex: '',
+  group: '',
+  isKejaksaanSurat: false,
+  isNotaDinas: false,
+  needsHentiSidikRefs: false,
+  needsGelarSchedule: false,
+  needsGelarUndanganOnly: false,
+  needsDisposisi: false,
+  needsKesepakatanDates: false,
+  needsPelapor10: false,
+  needsPermohonanKorban: false,
+  needsPermohonanTsk: false,
+  needsPerdamaianPoin: false,
+  supportsMultiSuspect: false
+});
+
+/**
+ * Konfigurasi modular 12 dokumen RJ & SP3 (01 s.d. 12).
+ */
+export function getRjSp3BatchConfig(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  const map = {
+    PEMBERITAHUAN_SP3_KE_KN: {
+      subtype: '01_PEMBERITAHUAN_SP3_KN',
+      docNumberIndex: '01',
+      group: 'PENYELESAIAN_KN',
+      isKejaksaanSurat: true,
+      needsHentiSidikRefs: true,
+      needsKesepakatanDates: true,
+      supportsMultiSuspect: true
+    },
+    PERMOHONAN_TAP_HENTI_SIDIK_RJ: {
+      subtype: '02_MOHON_TAP_HENTI_RJ',
+      docNumberIndex: '02',
+      group: 'PENYELESAIAN_KN',
+      needsHentiSidikRefs: true,
+      needsKesepakatanDates: true,
+      needsGelarUndanganOnly: true,
+      supportsMultiSuspect: true
+    },
+    NOTA_DINAS_PERSETUJUAN_GELAR_RJ: {
+      subtype: '03_ND_PERSETUJUAN_GELAR_RJ',
+      docNumberIndex: '03',
+      group: 'GELAR_RJ',
+      isNotaDinas: true,
+      needsKesepakatanDates: true
+    },
+    NOTA_DINAS_UNDANGAN_GELAR_RJ: {
+      subtype: '04_ND_UNDANGAN_GELAR_RJ',
+      docNumberIndex: '04',
+      group: 'GELAR_RJ',
+      isNotaDinas: true,
+      needsGelarSchedule: true,
+      needsDisposisi: true,
+      needsKesepakatanDates: true
+    },
+    NOTA_DINAS_PENGIRIMAN_LHGP_RJ: {
+      subtype: '05_ND_KIRIM_LHGP_RJ',
+      docNumberIndex: '05',
+      group: 'GELAR_RJ',
+      isNotaDinas: true,
+      needsGelarSchedule: true,
+      needsGelarUndanganOnly: true,
+      needsDisposisi: true
+    },
+    LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ: {
+      subtype: '06_LHGP_KHUSUS_RJ',
+      docNumberIndex: '06',
+      group: 'GELAR_RJ',
+      needsGelarUndanganOnly: true
+    },
+    LEMBAR_DISPOSISI_KAPOLRES_RJ: {
+      subtype: '07_DISPOSISI_KAPOLRES_RJ',
+      docNumberIndex: '07',
+      group: 'GELAR_RJ',
+      needsDisposisi: true,
+      needsGelarSchedule: true
+    },
+    SARAN_PENDAPAT_ABSEN_GELAR_RJ: {
+      subtype: '08_SARAN_ABSEN_GELAR_RJ',
+      docNumberIndex: '08',
+      group: 'GELAR_RJ',
+      needsGelarSchedule: true,
+      needsGelarUndanganOnly: true
+    },
+    PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN: {
+      subtype: '09_CABUT_LP_KORBAN',
+      docNumberIndex: '09',
+      group: 'PARA_PIHAK_RJ',
+      needsPelapor10: true,
+      needsPermohonanKorban: true,
+      needsKesepakatanDates: true
+    },
+    PERMOHONAN_PENGHENTIAN_PERKARA_TSK: {
+      subtype: '10_MOHON_HENTI_TSK',
+      docNumberIndex: '10',
+      group: 'PARA_PIHAK_RJ',
+      needsPelapor10: true,
+      needsPermohonanTsk: true,
+      needsKesepakatanDates: true,
+      supportsMultiSuspect: true
+    },
+    SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK: {
+      subtype: '11_KESEPAKATAN_DAMAI',
+      docNumberIndex: '11',
+      group: 'PARA_PIHAK_RJ',
+      needsPelapor10: true,
+      needsKesepakatanDates: true,
+      needsPerdamaianPoin: true,
+      supportsMultiSuspect: true
+    },
+    SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ: {
+      subtype: '12_KESEPAKATAN_RJ',
+      docNumberIndex: '12',
+      group: 'PARA_PIHAK_RJ',
+      needsPelapor10: true,
+      needsKesepakatanDates: true,
+      needsPerdamaianPoin: true,
+      supportsMultiSuspect: true
+    }
+  };
+
+  if (map[canon]) {
+    return {
+      ...EMPTY_RJ_SP3_CFG,
+      isRjSp3Doc: true,
+      ...map[canon]
+    };
+  }
+  return EMPTY_RJ_SP3_CFG;
+}
+
+/**
+ * Helper Identitas 10-Butir Pelapor/Korban:
+ * NAMA_PELAPOR, NIK_PELAPOR, JENIS_KELAMIN_PELAPOR, TTL_PELAPOR, UMUR_PELAPOR,
+ * PEKERJAAN_PELAPOR, KEWARGANEGARAAN_PELAPOR, PENDIDIKAN_PELAPOR, AGAMA_PELAPOR, ALAMAT_PELAPOR.
+ */
+export function buildPelapor10Tags(
+  pelaporObj = {},
+  cleanInput = {},
+  activeCase = {},
+  savedState = {},
+  options = {}
+) {
+  const isClean = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !/^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(v).trim());
+  const pickClean = (...vals) => {
+    for (const v of vals) {
+      if (isClean(v)) return String(v).trim();
+    }
+    return '';
+  };
+
+  const baseProfile = extractPelaporProfileFromCase(activeCase);
+  const rawPelObj = (pelaporObj && typeof pelaporObj === 'object') ? pelaporObj : {};
+
+  const nama = pickClean(
+    cleanInput.NAMA_PELAPOR,
+    cleanInput.nama_pelapor,
+    cleanInput.PELAPOR_NAMA,
+    cleanInput.pelapor_nama,
+    savedState?.NAMA_PELAPOR,
+    rawPelObj.nama,
+    rawPelObj.nama_lengkap,
+    baseProfile.nama
+  );
+  const nik = pickClean(
+    cleanInput.NIK_PELAPOR,
+    cleanInput.nik_pelapor,
+    cleanInput.PELAPOR_NIK,
+    cleanInput.pelapor_nik,
+    savedState?.NIK_PELAPOR,
+    rawPelObj.nik,
+    rawPelObj.no_ktp,
+    baseProfile.nik
+  );
+
+  const rawJk = pickClean(
+    cleanInput.JENIS_KELAMIN_PELAPOR,
+    cleanInput.jenis_kelamin_pelapor,
+    cleanInput.PELAPOR_JENIS_KELAMIN,
+    cleanInput.pelapor_jenis_kelamin,
+    cleanInput.PELAPOR_JK,
+    cleanInput.pelapor_jk,
+    savedState?.JENIS_KELAMIN_PELAPOR,
+    rawPelObj.jenis_kelamin,
+    rawPelObj.jk,
+    baseProfile.jenis_kelamin
+  );
+  let normalizedJk = '';
+  if (rawJk) {
+    if (/^(p|perempuan|wanita|female)$/i.test(rawJk)) {
+      normalizedJk = 'Perempuan';
+    } else if (/^(l|laki[-\s]?laki|pria|male)$/i.test(rawJk)) {
+      normalizedJk = 'Laki-laki';
+    } else {
+      normalizedJk = rawJk;
+    }
+  } else {
+    normalizedJk = options.defaultJenisKelamin || 'Perempuan';
+  }
+
+  const rawTempatLahir = pickClean(
+    rawPelObj.tempat_lahir,
+    cleanInput.TEMPAT_LAHIR_PELAPOR,
+    baseProfile.tempat_lahir
+  );
+  const rawTglLahir = pickClean(
+    rawPelObj.tanggal_lahir,
+    rawPelObj.tgl_lahir,
+    cleanInput.TGL_LAHIR_PELAPOR,
+    baseProfile.tanggal_lahir
+  );
+  const ttlCombined = (rawTempatLahir && rawTglLahir)
+    ? `${rawTempatLahir}, ${formatTanggalIndonesia(rawTglLahir) || rawTglLahir}`
+    : '';
+  const ttl = pickClean(
+    cleanInput.TTL_PELAPOR,
+    cleanInput.ttl_pelapor,
+    cleanInput.PELAPOR_TTL,
+    cleanInput.pelapor_ttl,
+    savedState?.TTL_PELAPOR,
+    rawPelObj.ttl,
+    rawPelObj.tempat_tanggal_lahir,
+    baseProfile.ttl,
+    ttlCombined
+  );
+
+  const rawUmur = pickClean(
+    cleanInput.UMUR_PELAPOR,
+    cleanInput.umur_pelapor,
+    cleanInput.PELAPOR_UMUR,
+    cleanInput.pelapor_umur,
+    cleanInput.USIA_PELAPOR,
+    savedState?.UMUR_PELAPOR,
+    rawPelObj.umur,
+    rawPelObj.usia,
+    baseProfile.umur,
+    calculateAgeFromDob(rawTglLahir || ttl)
+  );
+  const umurDigits = rawUmur.replace(/\s*tahun\s*/i, '').trim();
+  const umur = umurDigits
+    ? (/^\d+$/.test(umurDigits) ? `${umurDigits} Tahun` : rawUmur)
+    : '';
+
+  const pekerjaan = pickClean(
+    cleanInput.PEKERJAAN_PELAPOR,
+    cleanInput.pekerjaan_pelapor,
+    cleanInput.PELAPOR_PEKERJAAN,
+    cleanInput.pelapor_pekerjaan,
+    savedState?.PEKERJAAN_PELAPOR,
+    rawPelObj.pekerjaan,
+    baseProfile.pekerjaan
+  );
+
+  const rawWn = pickClean(
+    cleanInput.KEWARGANEGARAAN_PELAPOR,
+    cleanInput.kewarganegaraan_pelapor,
+    cleanInput.PELAPOR_KEWARGANEGARAAN,
+    cleanInput.pelapor_kewarganegaraan,
+    savedState?.KEWARGANEGARAAN_PELAPOR,
+    rawPelObj.kewarganegaraan,
+    rawPelObj.warga_negara,
+    baseProfile.kewarganegaraan
+  );
+  const kewarganegaraan = /^WNI$/i.test(rawWn) ? 'Indonesia' : (rawWn || 'Indonesia');
+
+  const pendidikan = pickClean(
+    cleanInput.PENDIDIKAN_PELAPOR,
+    cleanInput.pendidikan_pelapor,
+    cleanInput.PELAPOR_PENDIDIKAN,
+    cleanInput.pelapor_pendidikan,
+    savedState?.PENDIDIKAN_PELAPOR,
+    rawPelObj.pendidikan,
+    rawPelObj.pendidikan_terakhir,
+    baseProfile.pendidikan
+  );
+
+  const agama = pickClean(
+    cleanInput.AGAMA_PELAPOR,
+    cleanInput.agama_pelapor,
+    cleanInput.PELAPOR_AGAMA,
+    cleanInput.pelapor_agama,
+    savedState?.AGAMA_PELAPOR,
+    rawPelObj.agama,
+    baseProfile.agama,
+    'Islam'
+  );
+
+  const alamat = pickClean(
+    cleanInput.ALAMAT_PELAPOR,
+    cleanInput.alamat_pelapor,
+    cleanInput.PELAPOR_ALAMAT,
+    cleanInput.pelapor_alamat,
+    savedState?.ALAMAT_PELAPOR,
+    rawPelObj.alamat,
+    rawPelObj.domisili,
+    baseProfile.alamat
+  );
+
+  return {
+    NAMA_PELAPOR: nama,
+    NIK_PELAPOR: nik,
+    JENIS_KELAMIN_PELAPOR: normalizedJk,
+    TTL_PELAPOR: ttl,
+    UMUR_PELAPOR: umur,
+    PEKERJAAN_PELAPOR: pekerjaan,
+    KEWARGANEGARAAN_PELAPOR: kewarganegaraan,
+    PENDIDIKAN_PELAPOR: pendidikan,
+    AGAMA_PELAPOR: agama,
+    ALAMAT_PELAPOR: alamat
+  };
+}
+
+/**
+ * Mengekstrak state tersimpan Paket 12 Dokumen RJ & SP3 dari references & riwayat arsip.
+ */
+export function extractCaseRjSp3BatchRefs(archivedDocs = [], activeCase = {}) {
+  const isClean = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !/^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(v).trim());
+  const refBatch = (activeCase?.references?.rjSp3Batch && typeof activeCase.references.rjSp3Batch === 'object')
+    ? activeCase.references.rjSp3Batch
+    : {};
+  const refPenghentian = (activeCase?.references?.penghentianRj && typeof activeCase.references.penghentianRj === 'object')
+    ? activeCase.references.penghentianRj
+    : {};
+  const merged = {};
+
+  (Array.isArray(archivedDocs) ? archivedDocs : [])
+    .slice()
+    .sort((a, b) => new Date(a?.created_at || 0).getTime() - new Date(b?.created_at || 0).getTime())
+    .forEach((doc) => {
+      const parsedArch = extractArchivedDocNumberAndDate(doc);
+      const mv = (parsedArch?.metaObj && typeof parsedArch.metaObj === 'object')
+        ? parsedArch.metaObj
+        : ((doc?.meta_values && typeof doc.meta_values === 'object') ? doc.meta_values : {});
+      RJ_SP3_PERSIST_ONLY_KEYS.forEach((k) => {
+        const cand = mv[k] ?? mv[k.toLowerCase()];
+        if (isClean(cand)) {
+          merged[k] = String(cand).trim();
+        }
+      });
+    });
+
+  RJ_SP3_PERSIST_ONLY_KEYS.forEach((k) => {
+    if (isClean(refBatch[k])) {
+      merged[k] = String(refBatch[k]).trim();
+    } else if (!merged[k] && isClean(refPenghentian[k])) {
+      merged[k] = String(refPenghentian[k]).trim();
+    }
+  });
+
+  return merged;
+}
+
+/**
+ * Resolver terpadu untuk seluruh tag Paket 12 Dokumen RJ & SP3:
+ * - Identitas 10-Butir Pelapor/Korban (buildPelapor10Tags)
+ * - Rujukan otomatis arsip (SPDP, SP Tap Tsk, Pemberitahuan Tap Tsk, SP3, S.Tap Henti Sidik, ND Gelar, LHGP)
+ * - Pemecahan komponen tanggal Henti Sidik (TGL_ANGKA_HENTI_SIDIK, BULAN_HENTI_SIDIK, TAHUN_HENTI_SIDIK)
+ * - Jadwal & kelengkapan Gelar Perkara Khusus RJ
+ */
+export function resolveRjSp3BatchTagValues(
+  firstArg = {},
+  posCaseObj,
+  posFormValues,
+  posArchivedDocs,
+  posSuspects
+) {
+  let templateCode = '';
+  let templateTitle = '';
+  let activeCase = {};
+  let cleanInput = {};
+  let archivedDocs = [];
+  let activeRawDate = '';
+  let effectiveNomorSurat = '';
+  let effectiveTanggalSurat = '';
+  let forFormUi = false;
+
+  if (typeof firstArg === 'string') {
+    templateCode = firstArg;
+    activeCase = posCaseObj && typeof posCaseObj === 'object' ? posCaseObj : {};
+    cleanInput = posFormValues && typeof posFormValues === 'object' ? posFormValues : {};
+    archivedDocs = Array.isArray(posArchivedDocs) ? posArchivedDocs : [];
+    void posSuspects;
+  } else if (firstArg && typeof firstArg === 'object') {
+    templateCode = firstArg.templateCode || '';
+    templateTitle = firstArg.templateTitle || '';
+    activeCase = firstArg.activeCase || firstArg.caseObj || {};
+    cleanInput = firstArg.cleanInput || firstArg.formValues || {};
+    archivedDocs = Array.isArray(firstArg.archivedDocs) ? firstArg.archivedDocs : [];
+    activeRawDate = firstArg.activeRawDate || '';
+    effectiveNomorSurat = firstArg.effectiveNomorSurat || '';
+    effectiveTanggalSurat = firstArg.effectiveTanggalSurat || '';
+    forFormUi = Boolean(firstArg.forFormUi);
+  }
+  const isClean = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !/^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(v).trim());
+  const pickFirstClean = (...vals) => {
+    for (const v of vals) {
+      if (isClean(v)) return String(v).trim();
+    }
+    return '';
+  };
+  const fmtDate = (val) => {
+    if (!isClean(val)) return '';
+    const s = String(val).trim();
+    if (forFormUi) return toIsoDateString(s) || '';
+    return formatTanggalIndonesia(s) || s;
+  };
+
+  const cfg = getRjSp3BatchConfig(templateCode, templateTitle);
+  const savedState = extractCaseRjSp3BatchRefs(archivedDocs, activeCase);
+
+  const pelaporObj =
+    (Array.isArray(activeCase?.pelapor_list) && activeCase.pelapor_list[0]) ||
+    (Array.isArray(activeCase?.victims) && activeCase.victims[0]) ||
+    (activeCase?.dumas && typeof activeCase.dumas === 'object' ? {
+      nama: activeCase.dumas.pelapor_nama || activeCase.dumas.nama_pelapor,
+      nik: activeCase.dumas.pelapor_nik,
+      jenis_kelamin: activeCase.dumas.pelapor_jenis_kelamin || activeCase.dumas.pelapor_jk,
+      ttl: activeCase.dumas.pelapor_ttl,
+      tempat_lahir: activeCase.dumas.pelapor_tempat_lahir,
+      tanggal_lahir: activeCase.dumas.pelapor_tanggal_lahir,
+      umur: activeCase.dumas.pelapor_umur,
+      pekerjaan: activeCase.dumas.pelapor_pekerjaan,
+      kewarganegaraan: activeCase.dumas.pelapor_kewarganegaraan,
+      pendidikan: activeCase.dumas.pelapor_pendidikan,
+      agama: activeCase.dumas.pelapor_agama,
+      alamat: activeCase.dumas.pelapor_alamat || activeCase.dumas.pelapor_domisili
+    } : {});
+
+  const pelapor10 = buildPelapor10Tags(pelaporObj, cleanInput, activeCase, savedState);
+
+  // Auto-lookup arsip perkara
+  const spdpRef = getDokumenRef(archivedDocs, [
+    'SPDP_TSK', 'SPDP_TERLAPOR', 'SPDP_KORPORASI', 'SPDP_TANPA_TERSANGKA', 'SPDP_LIDIK_ANON', 'SPDP'
+  ]);
+  const tapTskRef = getDokumenRef(archivedDocs, [
+    'TAP_TSK', 'SP_TAP_TSK', 'SURAT_KETETAPAN_TERSANGKA', 'PENETAPAN_TERSANGKA'
+  ]);
+  const noticeTapTskRef = getDokumenRef(archivedDocs, [
+    'PEMBERITAHUAN_TAP_TSK_JPU',
+    'PEMBERITAHUAN_TAP_TSK',
+    '09_SURAT_PEMBERITAHUAN_PENETAPAN_TERSANGKA_KE_PU',
+    '08_SURAT_PEMBERITAHUAN_PENETAPAN_TERSANGKA_KE_TERSANGKA'
+  ]);
+  const spHentiRef = getDokumenRef(archivedDocs, [
+    'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+    '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+    'SPRIN_PENGHENTIAN_PENYIDIKAN',
+    '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
+    'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    'SP_HENTI_SIDIK',
+    'SP3'
+  ]);
+  const tapHentiRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+    '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+    '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    '29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    'TAP_HENTI_SIDIK'
+  ]);
+  const ndPersetujuanRef = getDokumenRef(archivedDocs, [
+    'NOTA_DINAS_PERSETUJUAN_GELAR_RJ',
+    '03_NOTA_DINAS_PERSETUJUAN_GELAR_PERKARA_KHUSUS'
+  ]);
+  const ndUndanganRef = getDokumenRef(archivedDocs, [
+    'NOTA_DINAS_UNDANGAN_GELAR_RJ',
+    '04_NOTA_DINAS_UNDANGAN_GELAR_PERKARA_RJ'
+  ]);
+  const lhgpRef = getDokumenRef(archivedDocs, [
+    'LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ',
+    '06_LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ',
+    'GELAR_PERKARA',
+    'LAPORAN_HASIL_GELAR_PERKARA'
+  ]);
+  const kesepakatanDamaiRef = getDokumenRef(archivedDocs, [
+    'SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK',
+    '11_SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK'
+  ]);
+  const kesepakatanRjRef = getDokumenRef(archivedDocs, [
+    'SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ',
+    '12_SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ'
+  ]);
+  const mohonKorbanRef = getDokumenRef(archivedDocs, [
+    'PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN',
+    '09_PERMOHONAN_PENGHENTIAN_CABUT_LP_PELAPOR'
+  ]);
+  const mohonTskRef = getDokumenRef(archivedDocs, [
+    'PERMOHONAN_PENGHENTIAN_PERKARA_TSK',
+    '10_PERMOHONAN_PENGHENTIAN_PERKARA_TERSANGKA'
+  ]);
+  const disposisiRef = getDokumenRef(archivedDocs, [
+    'LEMBAR_DISPOSISI_KAPOLRES_RJ',
+    '07_LEMBAR_DISPOSISI_KAPOLRES'
+  ]);
+
+  const resolved = { ...pelapor10 };
+
+  resolved.NO_SPDP = pickFirstClean(
+    cleanInput.NO_SPDP,
+    cleanInput.no_spdp,
+    savedState.NO_SPDP,
+    spdpRef.docNo,
+    activeCase?.no_spdp,
+    activeCase?.references?.no_spdp
+  );
+  resolved.TGL_SPDP = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPDP,
+    cleanInput.tgl_spdp,
+    savedState.TGL_SPDP,
+    spdpRef.rawDate || spdpRef.formattedDate,
+    activeCase?.tgl_spdp,
+    activeCase?.references?.tgl_spdp
+  ));
+
+  resolved.NO_SP_TAP_TSK = pickFirstClean(
+    cleanInput.NO_SP_TAP_TSK,
+    cleanInput.no_sp_tap_tsk,
+    cleanInput.NO_TAP_TSK,
+    savedState.NO_SP_TAP_TSK,
+    tapTskRef.docNo,
+    activeCase?.no_tap_tsk,
+    activeCase?.references?.no_tap_tsk
+  );
+  resolved.TGL_SP_TAP_TSK = fmtDate(pickFirstClean(
+    cleanInput.TGL_SP_TAP_TSK,
+    cleanInput.tgl_sp_tap_tsk,
+    cleanInput.TGL_TAP_TSK,
+    savedState.TGL_SP_TAP_TSK,
+    tapTskRef.rawDate || tapTskRef.formattedDate,
+    activeCase?.tgl_tap_tsk,
+    activeCase?.references?.tgl_tap_tsk
+  ));
+
+  resolved.NO_PEMBERITAHUAN_TAP_TSK = pickFirstClean(
+    cleanInput.NO_PEMBERITAHUAN_TAP_TSK,
+    cleanInput.no_pemberitahuan_tap_tsk,
+    savedState.NO_PEMBERITAHUAN_TAP_TSK,
+    noticeTapTskRef.docNo,
+    activeCase?.no_pemberitahuan_tap_tsk
+  );
+  resolved.TGL_PEMBERITAHUAN_TAP_TSK = fmtDate(pickFirstClean(
+    cleanInput.TGL_PEMBERITAHUAN_TAP_TSK,
+    cleanInput.tgl_pemberitahuan_tap_tsk,
+    savedState.TGL_PEMBERITAHUAN_TAP_TSK,
+    noticeTapTskRef.rawDate || noticeTapTskRef.formattedDate,
+    activeCase?.tgl_pemberitahuan_tap_tsk
+  ));
+
+  const rawTglTapHenti = pickFirstClean(
+    cleanInput.TGL_TAP_HENTI_SIDIK,
+    cleanInput.tgl_tap_henti_sidik,
+    cleanInput.TANGGAL_TAP_HENTI_SIDIK,
+    tapHentiRef.rawDate || tapHentiRef.formattedDate,
+    savedState.TGL_TAP_HENTI_SIDIK,
+    activeCase?.tgl_tap_henti_sidik,
+    activeCase?.references?.penghentianRj?.TGL_TAP_HENTI_SIDIK
+  );
+  resolved.NO_TAP_HENTI_SIDIK = pickFirstClean(
+    cleanInput.NO_TAP_HENTI_SIDIK,
+    cleanInput.no_tap_henti_sidik,
+    cleanInput.NOMOR_TAP_HENTI_SIDIK,
+    tapHentiRef.docNo,
+    savedState.NO_TAP_HENTI_SIDIK,
+    activeCase?.no_tap_henti_sidik,
+    activeCase?.references?.penghentianRj?.NO_TAP_HENTI_SIDIK
+  );
+  resolved.TGL_TAP_HENTI_SIDIK = fmtDate(rawTglTapHenti);
+
+  const rawTglSpHenti = pickFirstClean(
+    cleanInput.TGL_SP_HENTI_SIDIK,
+    cleanInput.tgl_sp_henti_sidik,
+    cleanInput.TANGGAL_SP_HENTI_SIDIK,
+    spHentiRef.rawDate || spHentiRef.formattedDate,
+    savedState.TGL_SP_HENTI_SIDIK,
+    activeCase?.tgl_sp_henti_sidik,
+    activeCase?.references?.penghentianRj?.TGL_SP_HENTI_SIDIK
+  );
+  resolved.NO_SP_HENTI_SIDIK = pickFirstClean(
+    cleanInput.NO_SP_HENTI_SIDIK,
+    cleanInput.no_sp_henti_sidik,
+    cleanInput.NOMOR_SP_HENTI_SIDIK,
+    spHentiRef.docNo,
+    savedState.NO_SP_HENTI_SIDIK,
+    activeCase?.no_sp_henti_sidik,
+    activeCase?.references?.penghentianRj?.NO_SP_HENTI_SIDIK
+  );
+  resolved.TGL_SP_HENTI_SIDIK = fmtDate(rawTglSpHenti);
+
+  // Pecah komponen tanggal mulai henti sidik -> TGL_ANGKA_HENTI_SIDIK, BULAN_HENTI_SIDIK, TAHUN_HENTI_SIDIK
+  const sourceHentiDate = pickFirstClean(rawTglSpHenti, rawTglTapHenti, activeRawDate, effectiveTanggalSurat);
+  const hentiIso = toIsoDateString(sourceHentiDate) || sourceHentiDate;
+  const hentiParts = parseDateParts(hentiIso);
+  const tglAngkaHenti = hentiParts?.tanggal ? String(parseInt(hentiParts.tanggal, 10) || hentiParts.tanggal) : '';
+  resolved.TGL_ANGKA_HENTI_SIDIK = pickFirstClean(cleanInput.TGL_ANGKA_HENTI_SIDIK, tglAngkaHenti);
+  resolved.TANGGAL_ANGKA_HENTI_SIDIK = resolved.TGL_ANGKA_HENTI_SIDIK;
+  resolved.HARI_HENTI_SIDIK = pickFirstClean(cleanInput.HARI_HENTI_SIDIK, hentiParts?.hari);
+  resolved.BULAN_HENTI_SIDIK = pickFirstClean(cleanInput.BULAN_HENTI_SIDIK, hentiParts?.bulan);
+  resolved.TAHUN_HENTI_SIDIK = pickFirstClean(cleanInput.TAHUN_HENTI_SIDIK, hentiParts?.tahun);
+  resolved.TERBILANG_TAHUN_HENTI_SIDIK = pickFirstClean(
+    cleanInput.TERBILANG_TAHUN_HENTI_SIDIK,
+    hentiParts?.terbilangTahun || (hentiParts?.tahun ? terbilangTahun(hentiParts.tahun) : '')
+  );
+
+  // Nota Dinas, LHGP, Disposisi, Permohonan, & Kesepakatan RJ
+  resolved.NO_ND_PERSETUJUAN_GELAR = pickFirstClean(
+    cleanInput.NO_ND_PERSETUJUAN_GELAR,
+    cleanInput.no_nd_persetujuan_gelar,
+    cfg.subtype === '03_ND_PERSETUJUAN_GELAR_RJ' ? effectiveNomorSurat : '',
+    ndPersetujuanRef.docNo,
+    savedState.NO_ND_PERSETUJUAN_GELAR
+  );
+  resolved.TGL_ND_PERSETUJUAN_GELAR = fmtDate(pickFirstClean(
+    cleanInput.TGL_ND_PERSETUJUAN_GELAR,
+    cleanInput.tgl_nd_persetujuan_gelar,
+    cfg.subtype === '03_ND_PERSETUJUAN_GELAR_RJ' ? effectiveTanggalSurat : '',
+    ndPersetujuanRef.rawDate || ndPersetujuanRef.formattedDate,
+    savedState.TGL_ND_PERSETUJUAN_GELAR
+  ));
+
+  resolved.NO_ND_UNDANGAN_GELAR = pickFirstClean(
+    cleanInput.NO_ND_UNDANGAN_GELAR,
+    cleanInput.no_nd_undangan_gelar,
+    cfg.subtype === '04_ND_UNDANGAN_GELAR_RJ' ? effectiveNomorSurat : '',
+    ndUndanganRef.docNo,
+    savedState.NO_ND_UNDANGAN_GELAR
+  );
+  resolved.TGL_ND_UNDANGAN_GELAR = fmtDate(pickFirstClean(
+    cleanInput.TGL_ND_UNDANGAN_GELAR,
+    cleanInput.tgl_nd_undangan_gelar,
+    cfg.subtype === '04_ND_UNDANGAN_GELAR_RJ' ? effectiveTanggalSurat : '',
+    ndUndanganRef.rawDate || ndUndanganRef.formattedDate,
+    savedState.TGL_ND_UNDANGAN_GELAR
+  ));
+
+  resolved.NO_LHGP_RJ = pickFirstClean(
+    cleanInput.NO_LHGP_RJ,
+    cleanInput.no_lhgp_rj,
+    cfg.subtype === '06_LHGP_KHUSUS_RJ' ? effectiveNomorSurat : '',
+    lhgpRef.docNo,
+    savedState.NO_LHGP_RJ
+  );
+  resolved.TGL_LHGP_RJ = fmtDate(pickFirstClean(
+    cleanInput.TGL_LHGP_RJ,
+    cleanInput.tgl_lhgp_rj,
+    cfg.subtype === '06_LHGP_KHUSUS_RJ' ? effectiveTanggalSurat : '',
+    lhgpRef.rawDate || lhgpRef.formattedDate,
+    savedState.TGL_LHGP_RJ
+  ));
+
+  const rawTglDamai = pickFirstClean(
+    cleanInput.TGL_KESEPAKATAN_DAMAI,
+    cleanInput.tgl_kesepakatan_damai,
+    cfg.subtype === '11_KESEPAKATAN_DAMAI' ? (activeRawDate || effectiveTanggalSurat) : '',
+    kesepakatanDamaiRef.rawDate || kesepakatanDamaiRef.formattedDate,
+    savedState.TGL_KESEPAKATAN_DAMAI
+  );
+  resolved.TGL_KESEPAKATAN_DAMAI = fmtDate(rawTglDamai);
+
+  const rawTglKesepakatanRj = pickFirstClean(
+    cleanInput.TGL_KESEPAKATAN_RJ,
+    cleanInput.tgl_kesepakatan_rj,
+    cfg.subtype === '12_KESEPAKATAN_RJ' ? (activeRawDate || effectiveTanggalSurat) : '',
+    kesepakatanRjRef.rawDate || kesepakatanRjRef.formattedDate,
+    savedState.TGL_KESEPAKATAN_RJ,
+    rawTglDamai
+  );
+  resolved.TGL_KESEPAKATAN_RJ = fmtDate(rawTglKesepakatanRj);
+
+  resolved.TGL_PERMOHONAN_KORBAN = fmtDate(pickFirstClean(
+    cleanInput.TGL_PERMOHONAN_KORBAN,
+    cleanInput.tgl_permohonan_korban,
+    cfg.subtype === '09_CABUT_LP_KORBAN' ? (activeRawDate || effectiveTanggalSurat) : '',
+    mohonKorbanRef.rawDate || mohonKorbanRef.formattedDate,
+    savedState.TGL_PERMOHONAN_KORBAN
+  ));
+
+  resolved.TGL_PERMOHONAN_TERSANGKA = fmtDate(pickFirstClean(
+    cleanInput.TGL_PERMOHONAN_TERSANGKA,
+    cleanInput.tgl_permohonan_tersangka,
+    cfg.subtype === '10_MOHON_HENTI_TSK' ? (activeRawDate || effectiveTanggalSurat) : '',
+    mohonTskRef.rawDate || mohonTskRef.formattedDate,
+    savedState.TGL_PERMOHONAN_TERSANGKA
+  ));
+
+  resolved.TGL_DISPOSISI_KAPOLRES = fmtDate(pickFirstClean(
+    cleanInput.TGL_DISPOSISI_KAPOLRES,
+    cleanInput.tgl_disposisi_kapolres,
+    cfg.subtype === '07_DISPOSISI_KAPOLRES_RJ' ? (activeRawDate || effectiveTanggalSurat) : '',
+    disposisiRef.rawDate || disposisiRef.formattedDate,
+    savedState.TGL_DISPOSISI_KAPOLRES
+  ));
+
+  resolved.ISI_DISPOSISI_KAPOLRES = pickFirstClean(
+    cleanInput.ISI_DISPOSISI_KAPOLRES,
+    cleanInput.isi_disposisi_kapolres,
+    savedState.ISI_DISPOSISI_KAPOLRES,
+    'ACC / Laksanakan gelar perkara khusus sesuai ketentuan Perpol No. 8 Tahun 2021.'
+  );
+
+  // Jadwal Gelar Perkara Khusus (RJ)
+  const rawTglGelar = pickFirstClean(
+    cleanInput.TANGGAL_GELAR_PERKARA,
+    cleanInput.tanggal_gelar_perkara,
+    cleanInput.TGL_GELAR_PERKARA,
+    cleanInput.tgl_gelar_perkara,
+    savedState.TANGGAL_GELAR_PERKARA,
+    savedState.TGL_GELAR_PERKARA,
+    lhgpRef.rawDate || lhgpRef.formattedDate,
+    activeCase?.tgl_gelar_perkara,
+    activeCase?.references?.tgl_gelar_perkara,
+    activeRawDate
+  );
+  const formattedTglGelar = fmtDate(rawTglGelar);
+  resolved.TANGGAL_GELAR_PERKARA = formattedTglGelar;
+  resolved.TGL_GELAR_PERKARA = formattedTglGelar;
+
+  const computedHariGelar = rawTglGelar
+    ? getNamaHariIndonesia(toIsoDateString(rawTglGelar) || rawTglGelar)
+    : '';
+  resolved.HARI_GELAR_PERKARA = pickFirstClean(
+    cleanInput.HARI_GELAR_PERKARA,
+    cleanInput.hari_gelar_perkara,
+    computedHariGelar,
+    savedState.HARI_GELAR_PERKARA
+  );
+  resolved.JAM_GELAR_PERKARA = pickFirstClean(
+    cleanInput.JAM_GELAR_PERKARA,
+    cleanInput.jam_gelar_perkara,
+    savedState.JAM_GELAR_PERKARA,
+    '11.00 WITA'
+  );
+  resolved.TEMPAT_GELAR_PERKARA = pickFirstClean(
+    cleanInput.TEMPAT_GELAR_PERKARA,
+    cleanInput.tempat_gelar_perkara,
+    savedState.TEMPAT_GELAR_PERKARA,
+    'Ruangan Satreskrim Polres Kolaka Timur'
+  );
+  resolved.PIMPINAN_GELAR_PERKARA = pickFirstClean(
+    cleanInput.PIMPINAN_GELAR_PERKARA,
+    cleanInput.pimpinan_gelar_perkara,
+    savedState.PIMPINAN_GELAR_PERKARA,
+    'Kasat Reskrim Polres Kolaka Timur'
+  );
+  resolved.HASIL_GELAR_RJ = pickFirstClean(
+    cleanInput.HASIL_GELAR_RJ,
+    cleanInput.hasil_gelar_rj,
+    savedState.HASIL_GELAR_RJ,
+    'Rekomendasi Penghentian Penyidikan melalui mekanisme Keadilan Restoratif (Restorative Justice).'
+  );
+
+  // Locus, Tempus & Teks Kesepakatan Para Pihak
+  resolved.TEMPAT_KEJADIAN = pickFirstClean(
+    cleanInput.TEMPAT_KEJADIAN,
+    cleanInput.tempat_kejadian,
+    savedState.TEMPAT_KEJADIAN,
+    activeCase?.locus,
+    activeCase?.lokasi,
+    activeCase?.tempat_kejadian
+  );
+  resolved.WAKTU_KEJADIAN = pickFirstClean(
+    cleanInput.WAKTU_KEJADIAN,
+    cleanInput.waktu_kejadian,
+    savedState.WAKTU_KEJADIAN,
+    activeCase?.tempus,
+    activeCase?.waktu_kejadian,
+    formatTanggalIndonesia(activeCase?.tgl_kejadian || '')
+  );
+  resolved.ALASAN_CABUT_LP_RJ = pickFirstClean(
+    cleanInput.ALASAN_CABUT_LP_RJ,
+    cleanInput.alasan_cabut_lp_rj,
+    savedState.ALASAN_CABUT_LP_RJ,
+    'Telah tercapai kesepakatan damai dan penyelesaian perkara secara kekeluargaan melalui Keadilan Restoratif.'
+  );
+  resolved.ALASAN_PERMOHONAN_TSK_RJ = pickFirstClean(
+    cleanInput.ALASAN_PERMOHONAN_TSK_RJ,
+    cleanInput.alasan_permohonan_tsk_rj,
+    savedState.ALASAN_PERMOHONAN_TSK_RJ,
+    'Telah terjadi perdamaian dengan pihak Pelapor/Korban serta pemulihan kerugian.'
+  );
+  resolved.POIN_PERDAMAIAN_1 = pickFirstClean(cleanInput.POIN_PERDAMAIAN_1, savedState.POIN_PERDAMAIAN_1);
+  resolved.POIN_PERDAMAIAN_2 = pickFirstClean(cleanInput.POIN_PERDAMAIAN_2, savedState.POIN_PERDAMAIAN_2);
+  resolved.POIN_PERDAMAIAN_3 = pickFirstClean(cleanInput.POIN_PERDAMAIAN_3, savedState.POIN_PERDAMAIAN_3);
+
   return resolved;
 }

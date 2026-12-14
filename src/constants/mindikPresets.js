@@ -759,6 +759,105 @@ export const MINDIK_PRESETS = {
     { tag: "TANGGAL_SURAT", label: "Tanggal Ketetapan", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true }
   ],
+  PEMBERITAHUAN_SP3_KE_KN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "KEPALA KEJAKSAAN NEGERI KOLAKA", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Kolaka", required: true },
+    { tag: "TGL_KESEPAKATAN_RJ", label: "Tanggal Kesepakatan RJ", type: "date", default: "", required: false },
+    { tag: "TGL_SP_HENTI_SIDIK", label: "Tanggal SP3", type: "date", default: "", required: false },
+    { tag: "TGL_TAP_HENTI_SIDIK", label: "Tanggal S.Tap SP3", type: "date", default: "", required: false }
+  ],
+  PERMOHONAN_TAP_HENTI_SIDIK_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "KAPOLRES KOLAKA TIMUR", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_KESEPAKATAN_RJ", label: "Tanggal Kesepakatan RJ", type: "date", default: "", required: false },
+    { tag: "TGL_SP_HENTI_SIDIK", label: "Tanggal Mulai Henti Sidik", type: "date", default: "", required: false }
+  ],
+  NOTA_DINAS_PERSETUJUAN_GELAR_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Nota Dinas", type: "text", default: "B/ND-..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Nota Dinas", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Kepada", type: "text", default: "KAPOLRES KOLAKA TIMUR", required: true },
+    { tag: "TGL_KESEPAKATAN_DAMAI", label: "Tanggal Kesepakatan Damai", type: "date", default: "", required: false },
+    { tag: "TGL_KESEPAKATAN_RJ", label: "Tanggal Kesepakatan RJ", type: "date", default: "", required: false },
+    { tag: "TGL_PERMOHONAN_KORBAN", label: "Tanggal Permohonan Pelapor/Korban", type: "date", default: "", required: false },
+    { tag: "TGL_PERMOHONAN_TERSANGKA", label: "Tanggal Permohonan Tersangka", type: "date", default: "", required: false }
+  ],
+  NOTA_DINAS_UNDANGAN_GELAR_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Nota Dinas", type: "text", default: "B/ND-..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Nota Dinas", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_DISPOSISI_KAPOLRES", label: "Tanggal Disposisi Kapolres", type: "date", default: "", required: false },
+    { tag: "TANGGAL_GELAR_PERKARA", label: "Tanggal Gelar Perkara", type: "date", default: "", required: true },
+    { tag: "HARI_GELAR_PERKARA", label: "Hari Gelar Perkara", type: "text", default: "", required: false },
+    { tag: "JAM_GELAR_PERKARA", label: "Jam Gelar Perkara", type: "text", default: "11.00 WITA", required: false },
+    { tag: "TEMPAT_GELAR_PERKARA", label: "Tempat Gelar Perkara", type: "text", default: "Ruangan Satreskrim Polres Kolaka Timur", required: false },
+    { tag: "PIMPINAN_GELAR_PERKARA", label: "Pimpinan Gelar Perkara", type: "text", default: "Kasat Reskrim Polres Kolaka Timur", required: false }
+  ],
+  NOTA_DINAS_PENGIRIMAN_LHGP_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Nota Dinas", type: "text", default: "B/ND-..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Nota Dinas", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Kepada", type: "text", default: "KAPOLRES KOLAKA TIMUR", required: true },
+    { tag: "NO_ND_UNDANGAN_GELAR", label: "No. ND Undangan Gelar", type: "text", default: "", required: false },
+    { tag: "TGL_ND_UNDANGAN_GELAR", label: "Tgl. ND Undangan Gelar", type: "date", default: "", required: false },
+    { tag: "NO_LHGP_RJ", label: "Nomor LHGP Khusus RJ", type: "text", default: "", required: false },
+    { tag: "TGL_LHGP_RJ", label: "Tanggal LHGP Khusus RJ", type: "date", default: "", required: false }
+  ],
+  LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor LHGP", type: "text", default: "LHGP/..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal LHGP", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "NO_ND_UNDANGAN_GELAR", label: "Nomor ND Undangan Gelar", type: "text", default: "", required: false },
+    { tag: "TGL_ND_UNDANGAN_GELAR", label: "Tanggal ND Undangan Gelar", type: "date", default: "", required: false }
+  ],
+  LEMBAR_DISPOSISI_KAPOLRES_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Agenda / Disposisi", type: "text", default: "B/..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Disposisi", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_DISPOSISI_KAPOLRES", label: "Tanggal Disposisi Kapolres", type: "date", default: "", required: false },
+    { tag: "ISI_DISPOSISI_KAPOLRES", label: "Isi Disposisi Kapolres", type: "textarea", default: "ACC / Laksanakan gelar perkara khusus sesuai ketentuan Perpol No. 8 Tahun 2021.", required: false }
+  ],
+  SARAN_PENDAPAT_ABSEN_GELAR_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Dokumen", type: "text", default: "B/..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Gelar", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat", type: "text", default: "Tirawuta", required: true },
+    { tag: "TANGGAL_GELAR_PERKARA", label: "Tanggal Gelar Perkara", type: "date", default: "", required: false },
+    { tag: "JAM_GELAR_PERKARA", label: "Jam Gelar Perkara", type: "text", default: "11.00 WITA", required: false },
+    { tag: "TEMPAT_GELAR_PERKARA", label: "Tempat Gelar Perkara", type: "text", default: "Ruangan Satreskrim Polres Kolaka Timur", required: false },
+    { tag: "PIMPINAN_GELAR_PERKARA", label: "Pimpinan Gelar Perkara", type: "text", default: "Kasat Reskrim Polres Kolaka Timur", required: false }
+  ],
+  PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN: [
+    { tag: "NOMOR_SURAT", label: "Nomor Agenda Surat", type: "text", default: "09/CABUT-LP/I/RES.0.0./2026/Satreskrim", required: false },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Permohonan", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Surat", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_PERMOHONAN_KORBAN", label: "Tanggal Permohonan Pelapor/Korban", type: "date", default: "", required: false },
+    { tag: "ALASAN_CABUT_LP_RJ", label: "Alasan Pencabutan Laporan", type: "textarea", default: "Telah tercapai kesepakatan damai dan penyelesaian perkara secara kekeluargaan melalui Keadilan Restoratif.", required: false }
+  ],
+  PERMOHONAN_PENGHENTIAN_PERKARA_TSK: [
+    { tag: "NOMOR_SURAT", label: "Nomor Agenda Surat", type: "text", default: "10/MOHON-HENTI/I/RES.0.0./2026/Satreskrim", required: false },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Permohonan", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Surat", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_PERMOHONAN_TERSANGKA", label: "Tanggal Permohonan Tersangka", type: "date", default: "", required: false },
+    { tag: "ALASAN_PERMOHONAN_TSK_RJ", label: "Alasan Permohonan Tersangka", type: "textarea", default: "Telah terjadi perdamaian dengan pihak Pelapor/Korban serta pemulihan kerugian.", required: false }
+  ],
+  SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat Kesepakatan", type: "text", default: "11/DAMAI/I/RES.0.0./2026/Satreskrim", required: false },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Kesepakatan Damai", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Kesepakatan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_KESEPAKATAN_DAMAI", label: "Tanggal Kesepakatan Damai", type: "date", default: "", required: false }
+  ],
+  SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat Kesepakatan RJ", type: "text", default: "12/RJ/I/RES.0.0./2026/Satreskrim", required: false },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Kesepakatan RJ", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Kesepakatan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TGL_KESEPAKATAN_RJ", label: "Tanggal Kesepakatan RJ", type: "date", default: "", required: false }
+  ],
   SAMPUL_BERKAS_PERKARA: [
     { tag: "NOMOR_SURAT", label: "Nomor Berkas Perkara", type: "text", default: "BP/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Pembuatan", type: "date", default: "... Januari 2026", required: true },
@@ -1059,6 +1158,18 @@ export const MINDIK_PRESET_TITLES = {
   SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ: "S.Tap Penghentian Penyelidikan / RJ (A.15.1)",
   SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF: "Sprin Penghentian Penyidikan / RJ (A.16)",
   SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ: "S.Tap Penghentian Penyidikan / RJ (A.16.1)",
+  PEMBERITAHUAN_SP3_KE_KN: "Surat Pemberitahuan Penghentian Penyidikan kepada Kejaksaan Negeri (RJ) (S-1.7)",
+  PERMOHONAN_TAP_HENTI_SIDIK_RJ: "Surat Permohonan Penetapan Penghentian Penyidikan (RJ)",
+  NOTA_DINAS_PERSETUJUAN_GELAR_RJ: "Nota Dinas Persetujuan Gelar Perkara Khusus (RJ)",
+  NOTA_DINAS_UNDANGAN_GELAR_RJ: "Nota Dinas Undangan Gelar Perkara Khusus (RJ)",
+  NOTA_DINAS_PENGIRIMAN_LHGP_RJ: "Nota Dinas Pengiriman LHGP Khusus (RJ)",
+  LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ: "Laporan Hasil Gelar Perkara Khusus (RJ)",
+  LEMBAR_DISPOSISI_KAPOLRES_RJ: "Lembar Disposisi Kapolres (Gelar Perkara Khusus RJ)",
+  SARAN_PENDAPAT_ABSEN_GELAR_RJ: "Saran Pendapat & Absen Gelar Perkara Khusus",
+  PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN: "Surat Permohonan Penghentian Proses Hukum / Pencabutan Laporan (Pelapor/Korban)",
+  PERMOHONAN_PENGHENTIAN_PERKARA_TSK: "Surat Permohonan Penghentian Proses Hukum (Tersangka)",
+  SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK: "Surat Kesepakatan Damai Para Pihak",
+  SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ: "Surat Kesepakatan Penyelesaian Perkara (Keadilan Restoratif)",
   SAMPUL_BERKAS_PERKARA: "Sampul Berkas Perkara (BP)",
   PENGANTAR_BP_TAHAP1: "Surat Pengantar Pengiriman Berkas Perkara (Tahap I)",
   TANDA_TERIMA_TAHAP1: "Tanda Terima Berkas Perkara Tahap I",
@@ -1287,6 +1398,18 @@ export const MINDIK_CODE_TO_CATEGORY = {
   SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF: 'PENGHENTIAN',
   SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ: 'PENGHENTIAN',
   SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF: 'PENGHENTIAN',
-  SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ: 'PENGHENTIAN'
+  SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ: 'PENGHENTIAN',
+  PEMBERITAHUAN_SP3_KE_KN: 'PENGHENTIAN',
+  PERMOHONAN_TAP_HENTI_SIDIK_RJ: 'PENGHENTIAN',
+  NOTA_DINAS_PERSETUJUAN_GELAR_RJ: 'PENGHENTIAN',
+  NOTA_DINAS_UNDANGAN_GELAR_RJ: 'PENGHENTIAN',
+  NOTA_DINAS_PENGIRIMAN_LHGP_RJ: 'PENGHENTIAN',
+  LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ: 'PENGHENTIAN',
+  LEMBAR_DISPOSISI_KAPOLRES_RJ: 'PENGHENTIAN',
+  SARAN_PENDAPAT_ABSEN_GELAR_RJ: 'PENGHENTIAN',
+  PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN: 'PENGHENTIAN',
+  PERMOHONAN_PENGHENTIAN_PERKARA_TSK: 'PENGHENTIAN',
+  SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK: 'PENGHENTIAN',
+  SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ: 'PENGHENTIAN'
 };
 

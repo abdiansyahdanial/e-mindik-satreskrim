@@ -81,7 +81,13 @@ import {
   resolveTahap8TagValues,
   SPDP_VARIAN_TAG_KEYS,
   getSpdpVarianConfig,
-  resolveSpdpVarianTagValues
+  resolveSpdpVarianTagValues,
+  extractPelaporProfileFromCase,
+  RJ_SP3_BATCH_TAG_KEYS,
+  RJ_SP3_PELAPOR_10_KEYS,
+  getRjSp3BatchConfig,
+  resolveRjSp3BatchTagValues,
+  buildPelapor10Tags
 } from './mindikStagesHelpers.js';
 
 export { normalizeCanonicalTemplateCode };
@@ -430,7 +436,12 @@ export const COLLECTIVE_MULTI_SUSPECT_TEMPLATES = new Set([
   'PENGANTAR_BP_KEMBALI_P19',
   'PENGANTAR_TAHAP2',
   'IZIN_SITA_PN',
-  'IZIN_SITA_PN_LEBIH_1'
+  'IZIN_SITA_PN_LEBIH_1',
+  'PEMBERITAHUAN_SP3_KE_KN',
+  'PERMOHONAN_TAP_HENTI_SIDIK_RJ',
+  'PERMOHONAN_PENGHENTIAN_PERKARA_TSK',
+  'SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK',
+  'SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ'
 ]);
 
 /**
@@ -1191,6 +1202,22 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     if (rawCode.includes('GELAR_PERKARA') || rawCode === 'LHP_GELAR') {
       assignDocumentAliases([rawCode, 'GELAR_PERKARA', 'LAPORAN_HASIL_GELAR_PERKARA'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
     }
+    if (
+      rawCode === 'NOTA_DINAS_UNDANGAN_GELAR_RJ' ||
+      rawCode === 'NOTA_DINAS_PERSETUJUAN_GELAR_RJ' ||
+      rawCode === 'NOTA_DINAS_PENGIRIMAN_LHGP_RJ' ||
+      rawCode === 'LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ' ||
+      rawCode === 'LEMBAR_DISPOSISI_KAPOLRES_RJ' ||
+      rawCode === 'SARAN_PENDAPAT_ABSEN_GELAR_RJ' ||
+      rawCode === 'PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN' ||
+      rawCode === 'PERMOHONAN_PENGHENTIAN_PERKARA_TSK' ||
+      rawCode === 'SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK' ||
+      rawCode === 'SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ' ||
+      rawCode === 'PEMBERITAHUAN_SP3_KE_KN' ||
+      rawCode === 'PERMOHONAN_TAP_HENTI_SIDIK_RJ'
+    ) {
+      assignDocumentAliases([rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+    }
   });
 
   // Fallback Nomor & Tanggal LI dari properti perkara / dumas asal bila ada
@@ -1923,6 +1950,26 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
   if (spdpVarianCtxCfg.isLanjutan && spdpVarianCtxMap.TGL_SPRIN_SIDIK_LANJUTAN) {
     assignDecomposedDateTags(context, spdpVarianCtxMap.TGL_SPRIN_SIDIK_LANJUTAN, ['SPRIN_SIDIK', 'SP_SIDIK', 'SIDIK']);
   }
+
+  // Paket 12 Dokumen RJ & SP3 Terverifikasi + Identitas 10-Butir Pelapor/Korban
+  const rjSp3CtxCfg = getRjSp3BatchConfig(options?.templateCode || '', options?.templateTitle || '');
+  const rjSp3CtxMap = resolveRjSp3BatchTagValues({
+    templateCode: options?.templateCode || '',
+    templateTitle: options?.templateTitle || '',
+    activeCase,
+    cleanInput: activeFormValues || {},
+    archivedDocs: arsipDocs,
+    activeRawDate: fallbackSuratDateCtx,
+    forFormUi: Boolean(options?.forFormUi)
+  });
+  Object.entries(rjSp3CtxMap).forEach(([pk, pv]) => {
+    if (pk === 'JENIS_KELAMIN_PELAPOR' && !rjSp3CtxCfg.isRjSp3Doc && !extractPelaporProfileFromCase(activeCase).jenis_kelamin && context.JENIS_KELAMIN_PELAPOR) {
+      return;
+    }
+    if (pv !== undefined && (rjSp3CtxCfg.isRjSp3Doc || pv !== '' || !(pk in context))) {
+      setBothCase(pk, pv);
+    }
+  });
 
   // NAMA_TERSANGKA_DKK universal & penanda boolean tunggal vs jamak (IS_SINGLE_TSK, IS_MULTI_TSK, IS_SINGLE_TERLAPOR, IS_MULTI_TERLAPOR)
   const activeSuspectListForDkkCtx = enrichedTersangkaClean.length > 0 ? enrichedTersangkaClean : (targetSubjects.length > 0 ? targetSubjects : terlaporClean);
@@ -3765,6 +3812,36 @@ const templateArrayBufferCache = new Map();
       return acc;
     }, {});
 
+    // C.2i. PAKET 12 DOKUMEN RJ & SP3 TERVERIFIKASI + 10-BUTIR PELAPOR
+    const rjSp3CfgPayload = getRjSp3BatchConfig(tplCode || canonicalTplCode, tplName);
+    const rjSp3PayloadTags = resolveRjSp3BatchTagValues({
+      templateCode: tplCode || canonicalTplCode,
+      templateTitle: tplName,
+      activeCase,
+      cleanInput,
+      archivedDocs,
+      activeRawDate,
+      effectiveNomorSurat,
+      effectiveTanggalSurat,
+      forFormUi: false
+    });
+    const hasExplicitOrCasePelaporJk = Boolean(
+      cleanInput.JENIS_KELAMIN_PELAPOR ||
+      cleanInput.jenis_kelamin_pelapor ||
+      cleanInput.PELAPOR_JK ||
+      extractPelaporProfileFromCase(activeCase).jenis_kelamin
+    );
+    const rjSp3Entries = Object.entries(rjSp3PayloadTags).reduce((acc, [pk, pv]) => {
+      if (pk === 'JENIS_KELAMIN_PELAPOR' && !rjSp3CfgPayload.isRjSp3Doc && !hasExplicitOrCasePelaporJk) {
+        return acc;
+      }
+      if (rjSp3CfgPayload.isRjSp3Doc || pv !== '') {
+        acc[pk] = pv;
+        acc[pk.toLowerCase()] = pv;
+      }
+      return acc;
+    }, {});
+
     // Blok C: Waktu Pelaksanaan Penahanan -> {WAKTU_HAN} / {WAKTU_PENAHANAN}
     const rawTglPelaksanaanHan = pickNonEmpty(
       cleanInput.TANGGAL_PELAKSANAAN_HAN,
@@ -4485,6 +4562,7 @@ const templateArrayBufferCache = new Map();
       ...tahap7Entries,
       ...tahap8Entries,
       ...spdpVarianEntries,
+      ...rjSp3Entries,
       HARI_HAN_PU: waktuHanPuTags.HARI_HAN_PU,
       hari_han_pu: waktuHanPuTags.HARI_HAN_PU,
       TANGGAL_HAN_PU: waktuHanPuTags.TANGGAL_HAN_PU,
@@ -5779,9 +5857,9 @@ const templateArrayBufferCache = new Map();
     finalPayload.TANGGAL_SPRIN_GAS_SIDIK = tglSprinGasSidik;
     finalPayload.tanggal_sprin_gas_sidik = tglSprinGasSidik;
 
-    finalPayload.NO_SPDP = spdpVarianPayloadTags.NO_SPDP || finalPayload.NO_SPDP || '';
+    finalPayload.NO_SPDP = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.NO_SPDP : '') || spdpVarianPayloadTags.NO_SPDP || finalPayload.NO_SPDP || '';
     finalPayload.no_spdp = finalPayload.NO_SPDP;
-    finalPayload.TGL_SPDP = spdpVarianPayloadTags.TGL_SPDP || tglSpdp;
+    finalPayload.TGL_SPDP = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_SPDP : '') || spdpVarianPayloadTags.TGL_SPDP || tglSpdp;
     finalPayload.tgl_spdp = finalPayload.TGL_SPDP;
     finalPayload.TANGGAL_SPDP = finalPayload.TGL_SPDP;
     finalPayload.tanggal_spdp = finalPayload.TGL_SPDP;
@@ -5789,9 +5867,9 @@ const templateArrayBufferCache = new Map();
     finalPayload.TGL_P21_KN = tglP21Kn;
     finalPayload.tgl_p21_kn = tglP21Kn;
 
-    finalPayload.NO_SP_TAP_TSK = spdpVarianPayloadTags.NO_SP_TAP_TSK || finalPayload.NO_SP_TAP_TSK || '';
+    finalPayload.NO_SP_TAP_TSK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.NO_SP_TAP_TSK : '') || spdpVarianPayloadTags.NO_SP_TAP_TSK || finalPayload.NO_SP_TAP_TSK || '';
     finalPayload.no_sp_tap_tsk = finalPayload.NO_SP_TAP_TSK;
-    finalPayload.TGL_SP_TAP_TSK = spdpVarianPayloadTags.TGL_SP_TAP_TSK || tglSpTapTsk;
+    finalPayload.TGL_SP_TAP_TSK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_SP_TAP_TSK : '') || spdpVarianPayloadTags.TGL_SP_TAP_TSK || tglSpTapTsk;
     finalPayload.tgl_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
     finalPayload.TANGGAL_SP_TAP_TSK = finalPayload.TGL_SP_TAP_TSK;
     finalPayload.tanggal_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
@@ -6265,16 +6343,16 @@ const templateArrayBufferCache = new Map();
     finalPayload.no_sprin_gas_sidik_lanjutan = finalPayload.NO_SPRIN_GAS_LANJUTAN;
     finalPayload.TGL_SPRIN_GAS_SIDIK_LANJUTAN = finalPayload.TGL_SPRIN_GAS_LANJUTAN;
     finalPayload.tgl_sprin_gas_sidik_lanjutan = finalPayload.TGL_SPRIN_GAS_LANJUTAN;
-    finalPayload.NO_SP_HENTI_SIDIK = spdpVarianPayloadTags.NO_SP_HENTI_SIDIK || noSpHentiSidik || penghentianRjPayloadTags.NO_SP_HENTI_SIDIK || '';
+    finalPayload.NO_SP_HENTI_SIDIK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.NO_SP_HENTI_SIDIK : '') || spdpVarianPayloadTags.NO_SP_HENTI_SIDIK || noSpHentiSidik || penghentianRjPayloadTags.NO_SP_HENTI_SIDIK || '';
     finalPayload.no_sp_henti_sidik = finalPayload.NO_SP_HENTI_SIDIK;
     finalPayload.NOMOR_SP_HENTI_SIDIK = finalPayload.NO_SP_HENTI_SIDIK;
-    finalPayload.TGL_SP_HENTI_SIDIK = spdpVarianPayloadTags.TGL_SP_HENTI_SIDIK || tglSpHentiSidik || penghentianRjPayloadTags.TGL_SP_HENTI_SIDIK || '';
+    finalPayload.TGL_SP_HENTI_SIDIK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_SP_HENTI_SIDIK : '') || spdpVarianPayloadTags.TGL_SP_HENTI_SIDIK || tglSpHentiSidik || penghentianRjPayloadTags.TGL_SP_HENTI_SIDIK || '';
     finalPayload.tgl_sp_henti_sidik = finalPayload.TGL_SP_HENTI_SIDIK;
     finalPayload.TANGGAL_SP_HENTI_SIDIK = finalPayload.TGL_SP_HENTI_SIDIK;
-    finalPayload.NO_TAP_HENTI_SIDIK = spdpVarianPayloadTags.NO_TAP_HENTI_SIDIK || noTapHentiSidik || penghentianRjPayloadTags.NO_TAP_HENTI_SIDIK || '';
+    finalPayload.NO_TAP_HENTI_SIDIK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.NO_TAP_HENTI_SIDIK : '') || spdpVarianPayloadTags.NO_TAP_HENTI_SIDIK || noTapHentiSidik || penghentianRjPayloadTags.NO_TAP_HENTI_SIDIK || '';
     finalPayload.no_tap_henti_sidik = finalPayload.NO_TAP_HENTI_SIDIK;
     finalPayload.NOMOR_TAP_HENTI_SIDIK = finalPayload.NO_TAP_HENTI_SIDIK;
-    finalPayload.TGL_TAP_HENTI_SIDIK = spdpVarianPayloadTags.TGL_TAP_HENTI_SIDIK || tglTapHentiSidik || penghentianRjPayloadTags.TGL_TAP_HENTI_SIDIK || '';
+    finalPayload.TGL_TAP_HENTI_SIDIK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_TAP_HENTI_SIDIK : '') || spdpVarianPayloadTags.TGL_TAP_HENTI_SIDIK || tglTapHentiSidik || penghentianRjPayloadTags.TGL_TAP_HENTI_SIDIK || '';
     finalPayload.tgl_tap_henti_sidik = finalPayload.TGL_TAP_HENTI_SIDIK;
     finalPayload.TANGGAL_TAP_HENTI_SIDIK = finalPayload.TGL_TAP_HENTI_SIDIK;
     finalPayload.NO_TAP_CABUT_HENTI_SIDIK = spdpVarianPayloadTags.NO_TAP_CABUT_HENTI_SIDIK || penghentianRjPayloadTags.NO_TAP_CABUT_HENTI_SIDIK || '';
@@ -6292,10 +6370,10 @@ const templateArrayBufferCache = new Map();
     finalPayload.tanggal_resume = tanggalResume;
     finalPayload.TGL_RESUME = tanggalResume;
     finalPayload.tgl_resume = tanggalResume;
-    finalPayload.TANGGAL_GELAR_PERKARA = tanggalGelarPerkara;
-    finalPayload.tanggal_gelar_perkara = tanggalGelarPerkara;
-    finalPayload.TGL_GELAR_PERKARA = tanggalGelarPerkara;
-    finalPayload.tgl_gelar_perkara = tanggalGelarPerkara;
+    finalPayload.TANGGAL_GELAR_PERKARA = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TANGGAL_GELAR_PERKARA : '') || tanggalGelarPerkara;
+    finalPayload.tanggal_gelar_perkara = finalPayload.TANGGAL_GELAR_PERKARA;
+    finalPayload.TGL_GELAR_PERKARA = finalPayload.TANGGAL_GELAR_PERKARA;
+    finalPayload.tgl_gelar_perkara = finalPayload.TANGGAL_GELAR_PERKARA;
 
     finalPayload.LAMA_HARI_HAN = lamaHariHan;
     finalPayload.lama_hari_han = lamaHariHan;
@@ -6747,6 +6825,19 @@ const templateArrayBufferCache = new Map();
           finalPayload.ALAMAT_TUJUAN = 'Kolaka';
           finalPayload.alamat_tujuan = 'Kolaka';
         }
+      }
+    }
+
+    if (rjSp3CfgPayload.isRjSp3Doc && rjSp3CfgPayload.isKejaksaanSurat) {
+      const curTujuanRjKn = String(finalPayload.TUJUAN_SURAT || '').trim();
+      if (!curTujuanRjKn || isPlaceholderVal(curTujuanRjKn)) {
+        finalPayload.TUJUAN_SURAT = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+        finalPayload.tujuan_surat = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+      }
+      const curAlamatRjKn = String(finalPayload.ALAMAT_TUJUAN || '').trim();
+      if (!curAlamatRjKn || isPlaceholderVal(curAlamatRjKn) || /^tempat$/i.test(curAlamatRjKn)) {
+        finalPayload.ALAMAT_TUJUAN = 'Kolaka';
+        finalPayload.alamat_tujuan = 'Kolaka';
       }
     }
 
@@ -7886,7 +7977,8 @@ const templateArrayBufferCache = new Map();
       'BULAN_SPRIN_SIDIK', 'bulan_sprin_sidik',
       'TAHUN_SPRIN_SIDIK', 'tahun_sprin_sidik',
       'TERBILANG_TAHUN_SPRIN_SIDIK', 'terbilang_tahun_sprin_sidik',
-      ...SPDP_VARIAN_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()])
+      ...SPDP_VARIAN_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()]),
+      ...RJ_SP3_BATCH_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()])
     ];
     ACTIVE_DATE_KEYS_FROM_BASE.forEach((k) => {
       if (baseDataMap[k] !== undefined && baseDataMap[k] !== '') {

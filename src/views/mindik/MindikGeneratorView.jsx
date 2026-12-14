@@ -91,13 +91,18 @@ import {
   getSpdpVarianConfig,
   resolveSpdpVarianTagValues,
   SPDP_VARIAN_TAG_KEYS,
-  SPDP_VARIAN_PERSIST_KEYS
+  SPDP_VARIAN_PERSIST_KEYS,
+  getRjSp3BatchConfig,
+  resolveRjSp3BatchTagValues,
+  RJ_SP3_BATCH_TAG_KEYS,
+  RJ_SP3_PERSIST_ONLY_KEYS
 } from '../../services/mindikGenerator';
 import { TwoWitnessBaCards } from '../../components/mindik/PersonIdentity11Form';
 import Tahap6FormPanel from '../../components/mindik/Tahap6FormPanel';
 import Tahap7FormPanel from '../../components/mindik/Tahap7FormPanel';
 import Tahap8FormPanel from '../../components/mindik/Tahap8FormPanel';
 import SpdpVarianFormPanel from '../../components/mindik/SpdpVarianFormPanel';
+import RjSp3FormPanel from '../../components/mindik/RjSp3FormPanel';
 import {
   MINDIK_PRESETS
 } from '../../constants/mindikPresets';
@@ -628,6 +633,46 @@ const writeSpdpVarianDraft = (targetCase, valuesObj) => {
   targetCase.references = {
     ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
     spdpVarian: merged
+  };
+  return merged;
+};
+
+const RJ_SP3_BATCH_DRAFT_STORAGE_PREFIX = 'emindik_rj_sp3_batch_draft_';
+const readRjSp3BatchDraft = (caseId) => {
+  if (!caseId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${RJ_SP3_BATCH_DRAFT_STORAGE_PREFIX}${caseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeRjSp3BatchDraft = (targetCase, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const existingRef =
+    targetCase.references?.rjSp3Batch && typeof targetCase.references.rjSp3Batch === 'object'
+      ? targetCase.references.rjSp3Batch
+      : {};
+  const merged = {
+    ...existingRef,
+    ...readRjSp3BatchDraft(targetCase.id)
+  };
+  RJ_SP3_PERSIST_ONLY_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${RJ_SP3_BATCH_DRAFT_STORAGE_PREFIX}${targetCase.id}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    rjSp3Batch: merged
   };
   return merged;
 };
@@ -2569,6 +2614,50 @@ export default function MindikGeneratorView({
           });
         }
 
+        const rjSp3TplCfg = getRjSp3BatchConfig(
+          rawUpperCode || canonicalCode,
+          currentTemplate.title || currentTemplate.name || ''
+        );
+        if (rjSp3TplCfg.isRjSp3Doc) {
+          const savedRjSp3State = {
+            ...(currentCase?.references?.rjSp3Batch && typeof currentCase.references.rjSp3Batch === 'object'
+              ? currentCase.references.rjSp3Batch
+              : {}),
+            ...readRjSp3BatchDraft(currentCase?.id)
+          };
+          const resolvedRjSp3Init = resolveRjSp3BatchTagValues({
+            templateCode: rawUpperCode || canonicalCode,
+            templateTitle: currentTemplate.title || currentTemplate.name || '',
+            activeCase: currentCase,
+            cleanInput: { ...savedRjSp3State, ...nextValues },
+            archivedDocs: activeCaseDocs,
+            activeRawDate: finalIsoDate,
+            effectiveNomorSurat: nextValues.NOMOR_SURAT || '',
+            effectiveTanggalSurat: finalIsoDate,
+            forFormUi: true
+          });
+          RJ_SP3_PERSIST_ONLY_KEYS.forEach((rk) => {
+            const curVal = String(nextValues[rk] || '').trim();
+            const isDotPh = /^(\.{2,}|\u2026+|-)$/.test(curVal);
+            const cand = resolvedRjSp3Init[rk] ?? savedRjSp3State[rk];
+            if ((!curVal || isDotPh) && cand !== undefined && String(cand).trim() !== '') {
+              nextValues[rk] = String(cand);
+            }
+          });
+          if (rjSp3TplCfg.isKejaksaanSurat) {
+            const curTjRj = String(nextValues.TUJUAN_SURAT || '').trim();
+            if (!curTjRj || /^(\.{2,}|\u2026+|-)$/.test(curTjRj)) {
+              nextValues.TUJUAN_SURAT = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+              nextValues.tujuan_surat = 'KEPALA KEJAKSAAN NEGERI KOLAKA';
+            }
+            const curAlRj = String(nextValues.ALAMAT_TUJUAN || '').trim();
+            if (!curAlRj || /^(\.{2,}|\u2026+|-|tempat)$/i.test(curAlRj)) {
+              nextValues.ALAMAT_TUJUAN = 'Kolaka';
+              nextValues.alamat_tujuan = 'Kolaka';
+            }
+          }
+        }
+
         const detStageTpl = getDetentionStageConfig(
           rawUpperCode || canonicalCode,
           currentTemplate.title || currentTemplate.name || ''
@@ -3541,6 +3630,13 @@ export default function MindikGeneratorView({
       if (spdpVarianDraftCfg.isSpdpVarianDoc && currentCase?.id && SPDP_VARIAN_PERSIST_KEYS.includes(key)) {
         writeSpdpVarianDraft(currentCase, next);
       }
+      const rjSp3DraftCfg = getRjSp3BatchConfig(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (rjSp3DraftCfg.isRjSp3Doc && currentCase?.id && (RJ_SP3_PERSIST_ONLY_KEYS.includes(key) || key === 'TANGGAL_SURAT')) {
+        writeRjSp3BatchDraft(currentCase, next);
+      }
       return next;
     });
     if (key === 'NOMOR_SURAT' && !opts?.skipNoUrutSync) {
@@ -3592,6 +3688,13 @@ export default function MindikGeneratorView({
       );
       if (spdpVarianBatchCfg.isSpdpVarianDoc && currentCase?.id) {
         writeSpdpVarianDraft(currentCase, next);
+      }
+      const rjSp3BatchUiCfg = getRjSp3BatchConfig(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (rjSp3BatchUiCfg.isRjSp3Doc && currentCase?.id) {
+        writeRjSp3BatchDraft(currentCase, next);
       }
       return next;
     });
@@ -4219,6 +4322,42 @@ export default function MindikGeneratorView({
           ...existingSpdpVarianRoot,
           ...formValues
         });
+      }
+
+      const rjSp3SaveCfg = getRjSp3BatchConfig(
+        (currentTemplate?.code || currentTemplate?.template_code || canonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (rjSp3SaveCfg.isRjSp3Doc && currentCase?.id) {
+        const existingRjSp3Root =
+          existingRefs.rjSp3Batch && typeof existingRefs.rjSp3Batch === 'object'
+            ? existingRefs.rjSp3Batch
+            : {};
+        const rjSavePayload = {
+          ...existingRjSp3Root,
+          ...formValues
+        };
+        if (rjSp3SaveCfg.subtype === '03_ND_PERSETUJUAN_GELAR_RJ') {
+          rjSavePayload.NO_ND_PERSETUJUAN_GELAR = docNo;
+          rjSavePayload.TGL_ND_PERSETUJUAN_GELAR = docDate;
+        } else if (rjSp3SaveCfg.subtype === '04_ND_UNDANGAN_GELAR_RJ') {
+          rjSavePayload.NO_ND_UNDANGAN_GELAR = docNo;
+          rjSavePayload.TGL_ND_UNDANGAN_GELAR = docDate;
+        } else if (rjSp3SaveCfg.subtype === '06_LHGP_KHUSUS_RJ') {
+          rjSavePayload.NO_LHGP_RJ = docNo;
+          rjSavePayload.TGL_LHGP_RJ = docDate;
+        } else if (rjSp3SaveCfg.subtype === '07_DISPOSISI_KAPOLRES_RJ') {
+          rjSavePayload.TGL_DISPOSISI_KAPOLRES = docDate;
+        } else if (rjSp3SaveCfg.subtype === '09_CABUT_LP_KORBAN') {
+          rjSavePayload.TGL_PERMOHONAN_KORBAN = docDate;
+        } else if (rjSp3SaveCfg.subtype === '10_MOHON_HENTI_TSK') {
+          rjSavePayload.TGL_PERMOHONAN_TERSANGKA = docDate;
+        } else if (rjSp3SaveCfg.subtype === '11_KESEPAKATAN_DAMAI') {
+          rjSavePayload.TGL_KESEPAKATAN_DAMAI = docDate;
+        } else if (rjSp3SaveCfg.subtype === '12_KESEPAKATAN_RJ') {
+          rjSavePayload.TGL_KESEPAKATAN_RJ = docDate;
+        }
+        updatedRefs.rjSp3Batch = writeRjSp3BatchDraft(currentCase, rjSavePayload);
       }
 
       // Kirim HANYA kolom asli sesuai DDL tabel public.cases
@@ -5470,6 +5609,7 @@ export default function MindikGeneratorView({
                   const tahap7UiCfg = getTahap7Config(rawCodeNow || activeCanonicalCode, titleNow);
                   const tahap8UiCfg = getTahap8Config(rawCodeNow || activeCanonicalCode, titleNow);
                   const spdpVarianUiCfg = getSpdpVarianConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const rjSp3UiCfg = getRjSp3BatchConfig(rawCodeNow || activeCanonicalCode, titleNow);
                   const activeSuspectForShortcut =
                     selectedTargetSubjects.find(s => s && (s._category === 'TERSANGKA' || s._category === 'TERLAPOR')) ||
                     activeSuspect ||
@@ -5649,6 +5789,9 @@ export default function MindikGeneratorView({
                       return true;
                     }
                     if (spdpVarianUiCfg.isSpdpVarianDoc && (SPDP_VARIAN_TAG_KEYS.includes(k) || SPDP_VARIAN_PERSIST_KEYS.includes(k))) {
+                      return true;
+                    }
+                    if (rjSp3UiCfg.isRjSp3Doc && (RJ_SP3_BATCH_TAG_KEYS.includes(k) || RJ_SP3_PERSIST_ONLY_KEYS.includes(k))) {
                       return true;
                     }
                     if (
@@ -6037,6 +6180,7 @@ export default function MindikGeneratorView({
                     !tahap7UiCfg.isTahap7Doc &&
                     !tahap8UiCfg.isTahap8Doc &&
                     !spdpVarianUiCfg.isSpdpVarianDoc &&
+                    !rjSp3UiCfg.isRjSp3Doc &&
                     operatorDynamicFields.length === 0
                   ) return null;
 
@@ -8194,6 +8338,13 @@ export default function MindikGeneratorView({
   {/* PANEL KONDISIONAL 5 VARIAN SPDP (KORPORASI, TANPA TSK, P-20, LANJUTAN TSK & KORP) */}
   <SpdpVarianFormPanel
     spdpVarianUiCfg={spdpVarianUiCfg}
+    formValues={formValues}
+    handleInputChange={handleInputChange}
+    currentCase={currentCase}
+  />
+  {/* PANEL KONDISIONAL PAKET 12 DOKUMEN RJ & SP3 TERVERIFIKASI */}
+  <RjSp3FormPanel
+    rjSp3UiCfg={rjSp3UiCfg}
     formValues={formValues}
     handleInputChange={handleInputChange}
     currentCase={currentCase}

@@ -1118,6 +1118,76 @@ export const MINDIK_TREE_STAGES = [
             requiresDocs: ['SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ']
           }
         ]
+      },
+      {
+        id: 'BRANCH_6_PAKET_RJ_SP3_LENGKAP',
+        title: 'Paket Berkas Kelengkapan RJ & Pemberitahuan SP3',
+        subtitle: 'Permohonan Para Pihak (09–10), Kesepakatan Damai/RJ (11–12), Nota Dinas & LHGP Khusus (03–08), Penetapan & SP3 KN (01–02)',
+        isPrimaryDescendant: false,
+        progressiveChain: false,
+        requiresParentDocs: ['SPRIN_SIDIK'],
+        docs: [
+          {
+            code: 'PERMOHONAN_PENGHENTIAN_CABUT_LP_KORBAN',
+            badge: 'RJ 09',
+            shortTitle: 'Permohonan Penghentian / Cabut LP (Pelapor/Korban)'
+          },
+          {
+            code: 'PERMOHONAN_PENGHENTIAN_PERKARA_TSK',
+            badge: 'RJ 10',
+            shortTitle: 'Permohonan Penghentian Proses Hukum (Tersangka)'
+          },
+          {
+            code: 'SURAT_KESEPAKATAN_DAMAI_PARA_PIHAK',
+            badge: 'RJ 11',
+            shortTitle: 'Surat Kesepakatan Damai Para Pihak'
+          },
+          {
+            code: 'SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ',
+            badge: 'RJ 12',
+            shortTitle: 'Surat Kesepakatan Penyelesaian Perkara (RJ)'
+          },
+          {
+            code: 'NOTA_DINAS_PERSETUJUAN_GELAR_RJ',
+            badge: 'RJ 03',
+            shortTitle: 'Nota Dinas Persetujuan Gelar Perkara Khusus (RJ)'
+          },
+          {
+            code: 'LEMBAR_DISPOSISI_KAPOLRES_RJ',
+            badge: 'RJ 07',
+            shortTitle: 'Lembar Disposisi Kapolres (Gelar Khusus RJ)'
+          },
+          {
+            code: 'NOTA_DINAS_UNDANGAN_GELAR_RJ',
+            badge: 'RJ 04',
+            shortTitle: 'Nota Dinas Undangan Gelar Perkara Khusus (RJ)'
+          },
+          {
+            code: 'SARAN_PENDAPAT_ABSEN_GELAR_RJ',
+            badge: 'RJ 08',
+            shortTitle: 'Saran Pendapat & Absen Gelar Perkara Khusus'
+          },
+          {
+            code: 'LAPORAN_HASIL_GELAR_PERKARA_KHUSUS_RJ',
+            badge: 'RJ 06',
+            shortTitle: 'Laporan Hasil Gelar Perkara Khusus (RJ)'
+          },
+          {
+            code: 'NOTA_DINAS_PENGIRIMAN_LHGP_RJ',
+            badge: 'RJ 05',
+            shortTitle: 'Nota Dinas Pengiriman LHGP Khusus (RJ)'
+          },
+          {
+            code: 'PERMOHONAN_TAP_HENTI_SIDIK_RJ',
+            badge: 'RJ 02',
+            shortTitle: 'Surat Permohonan Penetapan Penghentian Penyidikan (RJ)'
+          },
+          {
+            code: 'PEMBERITAHUAN_SP3_KE_KN',
+            badge: 'S-1.7 (RJ 01)',
+            shortTitle: 'Pemberitahuan Penghentian Penyidikan ke Kejari (RJ)'
+          }
+        ]
       }
     ]
   }
