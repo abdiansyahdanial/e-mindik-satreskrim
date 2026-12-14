@@ -10,7 +10,8 @@ import {
   parseDateParts,
   buildWaktuBATags,
   getDokumenRef,
-  hitungLamaHariInklusif
+  hitungLamaHariInklusif,
+  getNamaHariIndonesia
 } from './mindikCoreUtils.js';
 
 /**
@@ -2276,13 +2277,8 @@ export function getTahap6Config(templateCode = '', templateTitle = '') {
     };
   }
   if (canon === 'PENGIRIMAN_KEMBALI_SPDP_P20' || rc === '10_SURAT_PENGIRIMAN_KEMBALI_SPDP_SETELAH_P20' || rc === 'S-2.2') {
-    return {
-      ...EMPTY_TAHAP_6_CFG,
-      isTahap6Doc: true,
-      subtype: '10_SPDP_P20',
-      needsSpdpP20: true,
-      isKejaksaanSurat: true
-    };
+    // Dikonsolidasikan ke SpdpVarianFormPanel & resolveSpdpVarianTagValues agar tidak ada form P-20 ganda
+    return EMPTY_TAHAP_6_CFG;
   }
   if (canon === 'SPRIN_BUNGKUS_SEGEL' || rc === '11_SPRIN_DAN_BA_BUNGKUS_DAN_SEGEL_BB' || rc === 'S-17.7' || rc === 'S-17.8') {
     return {
@@ -3643,5 +3639,533 @@ export function resolveTahap8TagValues({
     }
   }
 
+  return resolved;
+}
+
+
+// ============================================================================
+// VARIAN SPDP (KORPORASI, TANPA TERSANGKA, KEMBALI P-20, LANJUTAN TSK & KORP)
+// ============================================================================
+
+export const SPDP_KORPORASI_7_KEYS = [
+  'NAMA_KORPORASI',
+  'TEMPAT_TGL_AKTA_KORPORASI',
+  'TEMPAT_KEDUDUKAN_KORPORASI',
+  'KEBANGSAAN_KORPORASI',
+  'JENIS_KORPORASI',
+  'BENTUK_USAHA_KORPORASI',
+  'PENANGGUNG_JAWAB_KORPORASI'
+];
+
+export const SPDP_P20_KEYS = [
+  'NO_SPDP',
+  'TGL_SPDP',
+  'HARI_SPDP_LAMA',
+  'NO_SURAT_P20',
+  'TGL_SURAT_P20',
+  'TEMPAT_KEJADIAN',
+  'WAKTU_KEJADIAN',
+  'PERKEMBANGAN_SPDP_1',
+  'PERKEMBANGAN_SPDP_2',
+  'PERKEMBANGAN_SPDP_3',
+  'RTL_SPDP_1',
+  'RTL_SPDP_2',
+  'RTL_SPDP_3'
+];
+
+export const SPDP_LANJUTAN_17_KEYS = [
+  'NO_SPDP',
+  'TGL_SPDP',
+  'NO_TAP_HENTI_SIDIK',
+  'TGL_TAP_HENTI_SIDIK',
+  'NO_SP_HENTI_SIDIK',
+  'TGL_SP_HENTI_SIDIK',
+  'NAMA_PN',
+  'NO_PUTUSAN_PRAPID',
+  'TGL_PUTUSAN_PRAPID',
+  'NO_TAP_CABUT_HENTI_SIDIK',
+  'TGL_TAP_CABUT_HENTI_SIDIK',
+  'NO_SP_CABUT_HENTI_SIDIK',
+  'TGL_SP_CABUT_HENTI_SIDIK',
+  'NO_SPRIN_SIDIK_LANJUTAN',
+  'TGL_SPRIN_SIDIK_LANJUTAN',
+  'NO_SPRIN_GAS_LANJUTAN',
+  'TGL_SPRIN_GAS_LANJUTAN'
+];
+
+export const SPDP_VARIAN_PERSIST_KEYS = Array.from(new Set([
+  ...SPDP_KORPORASI_7_KEYS,
+  ...SPDP_P20_KEYS,
+  ...SPDP_LANJUTAN_17_KEYS,
+  'NO_SP_TAP_TSK',
+  'TGL_SP_TAP_TSK'
+]));
+
+export const SPDP_VARIAN_TAG_KEYS = Array.from(new Set([
+  ...SPDP_VARIAN_PERSIST_KEYS,
+  'NOMOR_KORPORASI_SP_TAP_TSK',
+  'NO_KORPORASI',
+  'TGL_SURAT_P_20',
+  'NO_SURAT_P_20'
+]));
+
+const EMPTY_SPDP_VARIAN_CFG = {
+  isSpdpVarianDoc: false,
+  subtype: '',
+  needsKorporasi: false,
+  needsSpTapTsk: false,
+  isTanpaTersangka: false,
+  needsP20: false,
+  isP20: false,
+  needsLanjutan: false,
+  isLanjutan: false
+};
+
+/**
+ * Menentukan konfigurasi 5 varian dokumen SPDP agar panel form & resolver terisolasi rapi.
+ */
+export function getSpdpVarianConfig(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const titleUpper = String(templateTitle || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  if (canon === 'SPDP_KORPORASI') {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_KORPORASI',
+      needsKorporasi: true,
+      needsSpTapTsk: true
+    };
+  }
+  if (
+    canon === 'SPDP_TANPA_TERSANGKA' ||
+    canon === 'SPDP_LIDIK_ANON' ||
+    rawUpper === 'SPDP_ANONIM' ||
+    rawUpper === 'SPDP_DALAM_LIDIK' ||
+    titleUpper.includes('TANPA TERSANGKA')
+  ) {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_TANPA_TERSANGKA',
+      isTanpaTersangka: true
+    };
+  }
+  if (
+    canon === 'PENGIRIMAN_KEMBALI_SPDP_P20' ||
+    rawUpper === '10_SURAT_PENGIRIMAN_KEMBALI_SPDP_SETELAH_P20' ||
+    rawUpper === 'S-2.2'
+  ) {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'PENGIRIMAN_KEMBALI_SPDP_P20',
+      needsP20: true,
+      isP20: true
+    };
+  }
+  if (canon === 'SPDP_LANJUTAN_TSK') {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_LANJUTAN_TSK',
+      needsLanjutan: true,
+      isLanjutan: true
+    };
+  }
+  if (canon === 'SPDP_LANJUTAN_KORPORASI') {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_LANJUTAN_KORPORASI',
+      needsKorporasi: true,
+      needsLanjutan: true,
+      isLanjutan: true
+    };
+  }
+
+  return EMPTY_SPDP_VARIAN_CFG;
+}
+
+/**
+ * Mengambil state tersimpan varian SPDP (termasuk data korporasi) dari perkara & riwayat arsip.
+ */
+export function extractCaseSpdpVarianRefs(archivedDocs = [], activeCase = {}) {
+  const isClean = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !/^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(v).trim());
+  const refVarian = (activeCase?.references?.spdpVarian && typeof activeCase.references.spdpVarian === 'object')
+    ? activeCase.references.spdpVarian
+    : {};
+  const refPenghentian = (activeCase?.references?.penghentian && typeof activeCase.references.penghentian === 'object')
+    ? activeCase.references.penghentian
+    : {};
+  const merged = {};
+
+  (Array.isArray(archivedDocs) ? archivedDocs : []).forEach((doc) => {
+    const parsedArch = extractArchivedDocNumberAndDate(doc);
+    const meta = (parsedArch?.metaObj && typeof parsedArch.metaObj === 'object') ? parsedArch.metaObj : ((doc?.meta_values && typeof doc.meta_values === 'object') ? doc.meta_values : {});
+    SPDP_VARIAN_PERSIST_KEYS.forEach((k) => {
+      const cand = meta[k] ?? meta[k.toLowerCase()];
+      if (!merged[k] && isClean(cand)) {
+        merged[k] = String(cand).trim();
+      }
+    });
+  });
+
+  SPDP_VARIAN_PERSIST_KEYS.forEach((k) => {
+    if (isClean(refVarian[k])) {
+      merged[k] = String(refVarian[k]).trim();
+    } else if (!merged[k] && isClean(refPenghentian[k])) {
+      merged[k] = String(refPenghentian[k]).trim();
+    }
+  });
+
+  return merged;
+}
+
+/**
+ * Meresolusi seluruh tag 5 varian SPDP (Korporasi 7 butir + SP Tap Tsk, Tanpa Tersangka,
+ * Pengiriman Kembali SPDP P-20, SPDP Lanjutan Tersangka, SPDP Lanjutan Korporasi).
+ */
+export function resolveSpdpVarianTagValues({
+  templateCode = '',
+  templateTitle = '',
+  activeCase = {},
+  cleanInput = {},
+  archivedDocs = [],
+  activeRawDate = '',
+  forFormUi = false
+} = {}) {
+  const isClean = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !/^(\.{2,}|\u2026+|-|null|undefined)$/i.test(String(v).trim());
+  const pickFirstClean = (...vals) => {
+    for (const v of vals) {
+      if (isClean(v)) return String(v).trim();
+    }
+    return '';
+  };
+  const cfg = getSpdpVarianConfig(templateCode, templateTitle);
+  const savedState = extractCaseSpdpVarianRefs(archivedDocs, activeCase);
+
+  const fmtDate = (val) => {
+    if (!isClean(val)) return '';
+    const s = String(val).trim();
+    if (forFormUi) return toIsoDateString(s) || '';
+    return formatTanggalIndonesia(s) || s;
+  };
+
+  const resolveInputOrSaved = (key, fallbackVal = '') => {
+    return pickFirstClean(
+      cleanInput[key],
+      cleanInput[key.toLowerCase()],
+      savedState[key],
+      fallbackVal
+    );
+  };
+
+  // Auto-lookup dokumen rujukan dari arsip perkara
+  const spdpAwalRef = getDokumenRef(archivedDocs, [
+    'SPDP_TSK',
+    'SPDP_TERLAPOR',
+    'SPDP_TANPA_TERSANGKA',
+    'SPDP_LIDIK_ANON',
+    'SPDP_ANONIM',
+    'SPDP_KORPORASI',
+    'SPDP',
+    'SURAT_PEMBERITAHUAN_DIMULAINYA_PENYIDIKAN'
+  ]);
+  const spTapTskRef = getDokumenRef(archivedDocs, [
+    'TAP_TSK',
+    'SP_TAP_TSK',
+    'SURAT_KETETAPAN_TERSANGKA',
+    'KETETAPAN_TERSANGKA',
+    'S-6.4'
+  ]);
+  const p20Ref = getDokumenRef(archivedDocs, ['P20', 'P_20', 'SURAT_P20', 'P-20']);
+  const spHentiRef = getDokumenRef(archivedDocs, [
+    'SPRIN_PENGHENTIAN_PENYIDIKAN',
+    '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
+    'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    '28_SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    'SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+    '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
+    'SP_HENTI_SIDIK',
+    'SPRIN_HENTI_SIDIK'
+  ]);
+  const tapHentiRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+    '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    '29_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+    'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+    '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
+    'TAP_HENTI_SIDIK',
+    'KETETAPAN_HENTI_SIDIK'
+  ]);
+  const spCabutHentiRef = getDokumenRef(archivedDocs, [
+    'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+    '26_SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+    'SPRIN_CABUT_HENTI_SIDIK',
+    'SP_CABUT_HENTI_SIDIK',
+    'S-1.8'
+  ]);
+  const tapCabutHentiRef = getDokumenRef(archivedDocs, [
+    'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+    '27_SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+    'TAP_CABUT_HENTI_SIDIK',
+    'S-1.9'
+  ]);
+  const sprinSidikLanjutanRef = getDokumenRef(archivedDocs, [
+    'SPRIN_SIDIK_LANJUTAN',
+    'SPRIN_PENYIDIKAN_LANJUTAN',
+    'SP_SIDIK_LANJUTAN'
+  ]);
+  const sprinGasLanjutanRef = getDokumenRef(archivedDocs, [
+    'SPRIN_GAS_SIDIK_LANJUTAN',
+    'SPRIN_TUGAS_SIDIK_LANJUTAN',
+    'SP_GAS_SIDIK_LANJUTAN'
+  ]);
+
+  const resolved = {};
+
+  // 1. 7 Tag Identitas Korporasi + SP Tap Tersangka Korporasi
+  SPDP_KORPORASI_7_KEYS.forEach((k) => {
+    const defaultVal = k === 'KEBANGSAAN_KORPORASI' ? 'Indonesia' : '';
+    resolved[k] = resolveInputOrSaved(
+      k,
+      pickFirstClean(
+        activeCase?.[k.toLowerCase()],
+        defaultVal
+      )
+    );
+  });
+
+  resolved.NO_SP_TAP_TSK = pickFirstClean(
+    cleanInput.NO_SP_TAP_TSK,
+    cleanInput.no_sp_tap_tsk,
+    cleanInput.NOMOR_SP_TAP_TSK,
+    cleanInput.NO_TAP_TSK,
+    savedState.NO_SP_TAP_TSK,
+    spTapTskRef.docNo,
+    activeCase?.no_tap_tsk,
+    activeCase?.references?.no_tap_tsk
+  );
+  resolved.TGL_SP_TAP_TSK = fmtDate(pickFirstClean(
+    cleanInput.TGL_SP_TAP_TSK,
+    cleanInput.tgl_sp_tap_tsk,
+    cleanInput.TANGGAL_SP_TAP_TSK,
+    cleanInput.TGL_TAP_TSK,
+    savedState.TGL_SP_TAP_TSK,
+    spTapTskRef.rawDate || spTapTskRef.formattedDate,
+    activeCase?.tgl_tap_tsk,
+    activeCase?.references?.tgl_tap_tsk
+  ));
+
+  // 2. Rujukan SPDP Awal (untuk P-20 & Lanjutan Pasca Praperadilan)
+  const rawSpdpAwalDate = pickFirstClean(
+    cleanInput.TGL_SPDP,
+    cleanInput.tgl_spdp,
+    cleanInput.TANGGAL_SPDP_LAMA,
+    savedState.TGL_SPDP,
+    spdpAwalRef.rawDate || spdpAwalRef.formattedDate,
+    activeCase?.tgl_spdp,
+    activeCase?.references?.tgl_spdp
+  );
+  resolved.NO_SPDP = pickFirstClean(
+    cleanInput.NO_SPDP,
+    cleanInput.no_spdp,
+    cleanInput.NO_SPDP_LAMA,
+    savedState.NO_SPDP,
+    spdpAwalRef.docNo,
+    activeCase?.no_spdp,
+    activeCase?.references?.no_spdp
+  );
+  resolved.TGL_SPDP = fmtDate(rawSpdpAwalDate);
+
+  const computedHariSpdpLama = rawSpdpAwalDate
+    ? getNamaHariIndonesia(toIsoDateString(rawSpdpAwalDate) || rawSpdpAwalDate)
+    : '';
+  resolved.HARI_SPDP_LAMA = pickFirstClean(
+    cleanInput.HARI_SPDP_LAMA,
+    cleanInput.hari_spdp_lama,
+    computedHariSpdpLama,
+    savedState.HARI_SPDP_LAMA
+  );
+
+  // 3. Tag Pengiriman Kembali SPDP Setelah P-20 (S-2.2)
+  resolved.NO_SURAT_P20 = pickFirstClean(
+    cleanInput.NO_SURAT_P20,
+    cleanInput.no_surat_p20,
+    cleanInput.NO_P20,
+    savedState.NO_SURAT_P20,
+    p20Ref.docNo,
+    activeCase?.no_p20,
+    activeCase?.references?.no_p20
+  );
+  resolved.TGL_SURAT_P20 = fmtDate(pickFirstClean(
+    cleanInput.TGL_SURAT_P20,
+    cleanInput.tgl_surat_p20,
+    cleanInput.TANGGAL_SURAT_P20,
+    cleanInput.TGL_P20,
+    savedState.TGL_SURAT_P20,
+    p20Ref.rawDate || p20Ref.formattedDate,
+    activeCase?.tgl_p20,
+    activeCase?.references?.tgl_p20
+  ));
+
+  resolved.TEMPAT_KEJADIAN = pickFirstClean(
+    cleanInput.TEMPAT_KEJADIAN,
+    cleanInput.tempat_kejadian,
+    savedState.TEMPAT_KEJADIAN,
+    activeCase?.locus,
+    activeCase?.lokasi,
+    activeCase?.tempat_kejadian
+  );
+  resolved.WAKTU_KEJADIAN = pickFirstClean(
+    cleanInput.WAKTU_KEJADIAN,
+    cleanInput.waktu_kejadian,
+    savedState.WAKTU_KEJADIAN,
+    activeCase?.tempus,
+    activeCase?.waktu_kejadian,
+    formatTanggalIndonesia(activeCase?.tgl_kejadian || '')
+  );
+
+  ['PERKEMBANGAN_SPDP_1', 'PERKEMBANGAN_SPDP_2', 'PERKEMBANGAN_SPDP_3', 'RTL_SPDP_1', 'RTL_SPDP_2', 'RTL_SPDP_3'].forEach((k) => {
+    resolved[k] = resolveInputOrSaved(k);
+  });
+
+  // 4. Tag SPDP Lanjutan Pasca Praperadilan (S-2.3 Tersangka & Korporasi)
+  resolved.NO_TAP_HENTI_SIDIK = pickFirstClean(
+    cleanInput.NO_TAP_HENTI_SIDIK,
+    cleanInput.no_tap_henti_sidik,
+    savedState.NO_TAP_HENTI_SIDIK,
+    tapHentiRef.docNo,
+    activeCase?.no_tap_henti_sidik,
+    activeCase?.references?.penghentian?.NO_TAP_HENTI_SIDIK
+  );
+  resolved.TGL_TAP_HENTI_SIDIK = fmtDate(pickFirstClean(
+    cleanInput.TGL_TAP_HENTI_SIDIK,
+    cleanInput.tgl_tap_henti_sidik,
+    savedState.TGL_TAP_HENTI_SIDIK,
+    tapHentiRef.rawDate || tapHentiRef.formattedDate,
+    activeCase?.tgl_tap_henti_sidik,
+    activeCase?.references?.penghentian?.TGL_TAP_HENTI_SIDIK
+  ));
+
+  resolved.NO_SP_HENTI_SIDIK = pickFirstClean(
+    cleanInput.NO_SP_HENTI_SIDIK,
+    cleanInput.no_sp_henti_sidik,
+    savedState.NO_SP_HENTI_SIDIK,
+    spHentiRef.docNo,
+    activeCase?.no_sp_henti_sidik,
+    activeCase?.references?.penghentian?.NO_SP_HENTI_SIDIK
+  );
+  resolved.TGL_SP_HENTI_SIDIK = fmtDate(pickFirstClean(
+    cleanInput.TGL_SP_HENTI_SIDIK,
+    cleanInput.tgl_sp_henti_sidik,
+    savedState.TGL_SP_HENTI_SIDIK,
+    spHentiRef.rawDate || spHentiRef.formattedDate,
+    activeCase?.tgl_sp_henti_sidik,
+    activeCase?.references?.penghentian?.TGL_SP_HENTI_SIDIK
+  ));
+
+  resolved.NAMA_PN = pickFirstClean(
+    cleanInput.NAMA_PN,
+    cleanInput.nama_pn,
+    savedState.NAMA_PN,
+    activeCase?.nama_pn,
+    'Kolaka'
+  );
+
+  resolved.NO_PUTUSAN_PRAPID = pickFirstClean(
+    cleanInput.NO_PUTUSAN_PRAPID,
+    cleanInput.no_putusan_prapid,
+    savedState.NO_PUTUSAN_PRAPID,
+    activeCase?.no_putusan_prapid,
+    activeCase?.references?.penghentian?.NO_PUTUSAN_PRAPID
+  );
+  resolved.TGL_PUTUSAN_PRAPID = fmtDate(pickFirstClean(
+    cleanInput.TGL_PUTUSAN_PRAPID,
+    cleanInput.tgl_putusan_prapid,
+    savedState.TGL_PUTUSAN_PRAPID,
+    activeCase?.tgl_putusan_prapid,
+    activeCase?.references?.penghentian?.TGL_PUTUSAN_PRAPID
+  ));
+
+  resolved.NO_TAP_CABUT_HENTI_SIDIK = pickFirstClean(
+    cleanInput.NO_TAP_CABUT_HENTI_SIDIK,
+    cleanInput.no_tap_cabut_henti_sidik,
+    savedState.NO_TAP_CABUT_HENTI_SIDIK,
+    tapCabutHentiRef.docNo,
+    activeCase?.no_tap_cabut_henti_sidik,
+    activeCase?.references?.penghentian?.NO_TAP_CABUT_HENTI_SIDIK
+  );
+  resolved.TGL_TAP_CABUT_HENTI_SIDIK = fmtDate(pickFirstClean(
+    cleanInput.TGL_TAP_CABUT_HENTI_SIDIK,
+    cleanInput.tgl_tap_cabut_henti_sidik,
+    savedState.TGL_TAP_CABUT_HENTI_SIDIK,
+    tapCabutHentiRef.rawDate || tapCabutHentiRef.formattedDate,
+    activeCase?.tgl_tap_cabut_henti_sidik,
+    activeCase?.references?.penghentian?.TGL_TAP_CABUT_HENTI_SIDIK
+  ));
+
+  resolved.NO_SP_CABUT_HENTI_SIDIK = pickFirstClean(
+    cleanInput.NO_SP_CABUT_HENTI_SIDIK,
+    cleanInput.no_sp_cabut_henti_sidik,
+    savedState.NO_SP_CABUT_HENTI_SIDIK,
+    spCabutHentiRef.docNo,
+    activeCase?.no_sp_cabut_henti_sidik,
+    activeCase?.references?.no_sp_cabut_henti_sidik
+  );
+  resolved.TGL_SP_CABUT_HENTI_SIDIK = fmtDate(pickFirstClean(
+    cleanInput.TGL_SP_CABUT_HENTI_SIDIK,
+    cleanInput.tgl_sp_cabut_henti_sidik,
+    savedState.TGL_SP_CABUT_HENTI_SIDIK,
+    spCabutHentiRef.rawDate || spCabutHentiRef.formattedDate,
+    activeCase?.tgl_sp_cabut_henti_sidik,
+    activeCase?.references?.tgl_sp_cabut_henti_sidik
+  ));
+
+  resolved.NO_SPRIN_SIDIK_LANJUTAN = pickFirstClean(
+    cleanInput.NO_SPRIN_SIDIK_LANJUTAN,
+    cleanInput.no_sprin_sidik_lanjutan,
+    savedState.NO_SPRIN_SIDIK_LANJUTAN,
+    sprinSidikLanjutanRef.docNo,
+    activeCase?.no_sprin_sidik_lanjutan,
+    activeCase?.references?.no_sprin_sidik_lanjutan
+  );
+  resolved.TGL_SPRIN_SIDIK_LANJUTAN = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_SIDIK_LANJUTAN,
+    cleanInput.tgl_sprin_sidik_lanjutan,
+    savedState.TGL_SPRIN_SIDIK_LANJUTAN,
+    sprinSidikLanjutanRef.rawDate || sprinSidikLanjutanRef.formattedDate,
+    activeCase?.tgl_sprin_sidik_lanjutan,
+    activeCase?.references?.tgl_sprin_sidik_lanjutan
+  ));
+
+  resolved.NO_SPRIN_GAS_LANJUTAN = pickFirstClean(
+    cleanInput.NO_SPRIN_GAS_LANJUTAN,
+    cleanInput.no_sprin_gas_lanjutan,
+    savedState.NO_SPRIN_GAS_LANJUTAN,
+    sprinGasLanjutanRef.docNo,
+    activeCase?.no_sprin_gas_lanjutan,
+    activeCase?.references?.no_sprin_gas_lanjutan
+  );
+  resolved.TGL_SPRIN_GAS_LANJUTAN = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPRIN_GAS_LANJUTAN,
+    cleanInput.tgl_sprin_gas_lanjutan,
+    savedState.TGL_SPRIN_GAS_LANJUTAN,
+    sprinGasLanjutanRef.rawDate || sprinGasLanjutanRef.formattedDate,
+    activeCase?.tgl_sprin_gas_lanjutan,
+    activeCase?.references?.tgl_sprin_gas_lanjutan
+  ));
+
+  // Alias tambahan yang mungkin dipakai template variasi penulisan
+  resolved.NO_SURAT_P_20 = resolved.NO_SURAT_P20;
+  resolved.TGL_SURAT_P_20 = resolved.TGL_SURAT_P20;
+  resolved.NOMOR_KORPORASI_SP_TAP_TSK = resolved.NO_SP_TAP_TSK;
+  resolved.NO_KORPORASI = resolved.NO_SP_TAP_TSK;
+
+  void cfg;
+  void activeRawDate;
   return resolved;
 }

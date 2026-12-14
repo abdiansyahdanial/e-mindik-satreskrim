@@ -78,7 +78,10 @@ import {
   resolveTahap7TagValues,
   TAHAP_8_TAG_KEYS,
   getTahap8Config,
-  resolveTahap8TagValues
+  resolveTahap8TagValues,
+  SPDP_VARIAN_TAG_KEYS,
+  getSpdpVarianConfig,
+  resolveSpdpVarianTagValues
 } from './mindikStagesHelpers.js';
 
 export { normalizeCanonicalTemplateCode };
@@ -364,6 +367,8 @@ export function getIssuedDocumentForSuspect(caseDocuments = [], templateCode = '
 export const COLLECTIVE_MULTI_SUSPECT_TEMPLATES = new Set([
   'SPDP_TSK',
   'SPDP_MORE_1_TSK',
+  'PENGIRIMAN_KEMBALI_SPDP_P20',
+  'SPDP_LANJUTAN_TSK',
   'SPRIN_SIDIK_LANJUTAN',
   'SPGAS_SIDIK_LANJUTAN',
   'MINTA_PANJANG_HAN_40_KN',
@@ -961,7 +966,20 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     }
 
     // - Tahap SPDP & Penetapan Tersangka
-    if (rawCode.startsWith('SPDP') || rawCode === 'PENGIRIMAN_KEMBALI_SPDP_P20') {
+    const isInitialSpdpArch =
+      rawCode === 'SPDP_TSK' ||
+      rawCode === 'SPDP_TERLAPOR' ||
+      rawCode === 'SPDP_TANPA_TERSANGKA' ||
+      rawCode === 'SPDP_LIDIK_ANON' ||
+      rawCode === 'SPDP_ANONIM' ||
+      rawCode === 'SPDP_KORPORASI' ||
+      rawCode === 'SPDP' ||
+      rawCode === 'SURAT_PEMBERITAHUAN_DIMULAINYA_PENYIDIKAN';
+    const isFollowUpSpdpArch =
+      rawCode === 'PENGIRIMAN_KEMBALI_SPDP_P20' ||
+      rawCode === 'SPDP_LANJUTAN_TSK' ||
+      rawCode === 'SPDP_LANJUTAN_KORPORASI';
+    if (isInitialSpdpArch) {
       assignDocumentAliases(
         [rawCode, 'SPDP', 'SPDP_TSK', 'SPDP_TERLAPOR', 'SURAT_PEMBERITAHUAN_DIMULAINYA_PENYIDIKAN'],
         docNo,
@@ -971,6 +989,10 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
       );
       if (docNo && entry.hasValidNo) activeCase.no_spdp = docNo;
       if (rawDocDate) activeCase.tgl_spdp = rawDocDate;
+    } else if (isFollowUpSpdpArch) {
+      assignDocumentAliases([rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+      if (!activeCase.no_spdp && docNo && entry.hasValidNo) activeCase.no_spdp = docNo;
+      if (!activeCase.tgl_spdp && rawDocDate) activeCase.tgl_spdp = rawDocDate;
     }
     if (rawCode === 'TAP_TSK') {
       assignDocumentAliases(
@@ -1827,6 +1849,29 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
       setBothCase(pk, pv);
     }
   });
+
+  // 5 Varian SPDP Baru (Korporasi, Tanpa Tersangka, P-20, Lanjutan Tsk & Korporasi)
+  const spdpVarianCtxCfg = getSpdpVarianConfig(options?.templateCode || '', options?.templateTitle || '');
+  const spdpVarianCtxMap = resolveSpdpVarianTagValues({
+    templateCode: options?.templateCode || '',
+    templateTitle: options?.templateTitle || '',
+    activeCase,
+    cleanInput: activeFormValues || {},
+    archivedDocs: arsipDocs,
+    activeRawDate: fallbackSuratDateCtx,
+    forFormUi: Boolean(options?.forFormUi)
+  });
+  Object.entries(spdpVarianCtxMap).forEach(([pk, pv]) => {
+    const forceFollowUpSpdpKey =
+      (spdpVarianCtxCfg.isP20 || spdpVarianCtxCfg.isLanjutan) &&
+      (pk === 'NO_SPDP' || pk === 'TGL_SPDP' || pk === 'HARI_SPDP_LAMA');
+    if (pv !== undefined && (forceFollowUpSpdpKey || pv !== '' || !(pk in context))) {
+      setBothCase(pk, pv);
+    }
+  });
+  if (spdpVarianCtxCfg.isLanjutan && spdpVarianCtxMap.TGL_SPRIN_SIDIK_LANJUTAN) {
+    assignDecomposedDateTags(context, spdpVarianCtxMap.TGL_SPRIN_SIDIK_LANJUTAN, ['SPRIN_SIDIK', 'SP_SIDIK', 'SIDIK']);
+  }
 
   // NAMA_TERSANGKA_DKK universal & penanda boolean tunggal vs jamak (IS_SINGLE_TSK, IS_MULTI_TSK, IS_SINGLE_TERLAPOR, IS_MULTI_TERLAPOR)
   const activeSuspectListForDkkCtx = enrichedTersangkaClean.length > 0 ? enrichedTersangkaClean : (targetSubjects.length > 0 ? targetSubjects : terlaporClean);
@@ -3652,6 +3697,23 @@ const templateArrayBufferCache = new Map();
       return acc;
     }, {});
 
+    // C.2h. 5 VARIAN SPDP BARU (KORPORASI, TANPA TSK, KEMBALI P-20, LANJUTAN TSK & KORP)
+    const spdpVarianCfgPayload = getSpdpVarianConfig(tplCode || canonicalTplCode, tplName);
+    const spdpVarianPayloadTags = resolveSpdpVarianTagValues({
+      templateCode: tplCode || canonicalTplCode,
+      templateTitle: tplName,
+      activeCase,
+      cleanInput,
+      archivedDocs,
+      activeRawDate,
+      forFormUi: false
+    });
+    const spdpVarianEntries = Object.entries(spdpVarianPayloadTags).reduce((acc, [pk, pv]) => {
+      acc[pk] = pv;
+      acc[pk.toLowerCase()] = pv;
+      return acc;
+    }, {});
+
     // Blok C: Waktu Pelaksanaan Penahanan -> {WAKTU_HAN} / {WAKTU_PENAHANAN}
     const rawTglPelaksanaanHan = pickNonEmpty(
       cleanInput.TANGGAL_PELAKSANAAN_HAN,
@@ -4371,6 +4433,7 @@ const templateArrayBufferCache = new Map();
       ...tahap6Entries,
       ...tahap7Entries,
       ...tahap8Entries,
+      ...spdpVarianEntries,
       HARI_HAN_PU: waktuHanPuTags.HARI_HAN_PU,
       hari_han_pu: waktuHanPuTags.HARI_HAN_PU,
       TANGGAL_HAN_PU: waktuHanPuTags.TANGGAL_HAN_PU,
@@ -5665,18 +5728,22 @@ const templateArrayBufferCache = new Map();
     finalPayload.TANGGAL_SPRIN_GAS_SIDIK = tglSprinGasSidik;
     finalPayload.tanggal_sprin_gas_sidik = tglSprinGasSidik;
 
-    finalPayload.TGL_SPDP = tglSpdp;
-    finalPayload.tgl_spdp = tglSpdp;
-    finalPayload.TANGGAL_SPDP = tglSpdp;
-    finalPayload.tanggal_spdp = tglSpdp;
+    finalPayload.NO_SPDP = spdpVarianPayloadTags.NO_SPDP || finalPayload.NO_SPDP || '';
+    finalPayload.no_spdp = finalPayload.NO_SPDP;
+    finalPayload.TGL_SPDP = spdpVarianPayloadTags.TGL_SPDP || tglSpdp;
+    finalPayload.tgl_spdp = finalPayload.TGL_SPDP;
+    finalPayload.TANGGAL_SPDP = finalPayload.TGL_SPDP;
+    finalPayload.tanggal_spdp = finalPayload.TGL_SPDP;
 
     finalPayload.TGL_P21_KN = tglP21Kn;
     finalPayload.tgl_p21_kn = tglP21Kn;
 
-    finalPayload.TGL_SP_TAP_TSK = tglSpTapTsk;
-    finalPayload.tgl_sp_tap_tsk = tglSpTapTsk;
-    finalPayload.TANGGAL_SP_TAP_TSK = tglSpTapTsk;
-    finalPayload.tanggal_sp_tap_tsk = tglSpTapTsk;
+    finalPayload.NO_SP_TAP_TSK = spdpVarianPayloadTags.NO_SP_TAP_TSK || finalPayload.NO_SP_TAP_TSK || '';
+    finalPayload.no_sp_tap_tsk = finalPayload.NO_SP_TAP_TSK;
+    finalPayload.TGL_SP_TAP_TSK = spdpVarianPayloadTags.TGL_SP_TAP_TSK || tglSpTapTsk;
+    finalPayload.tgl_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
+    finalPayload.TANGGAL_SP_TAP_TSK = finalPayload.TGL_SP_TAP_TSK;
+    finalPayload.tanggal_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
 
     finalPayload.TGL_SPRIN_KAP = tglSprinKap;
     finalPayload.tgl_sprin_kap = tglSprinKap;
@@ -6134,35 +6201,39 @@ const templateArrayBufferCache = new Map();
     finalPayload.TGL_LI = tanggalLi;
     finalPayload.tgl_li = tanggalLi;
 
-    finalPayload.NO_SPRIN_SIDIK_LANJUTAN = noSprinSidikLanjutan;
-    finalPayload.no_sprin_sidik_lanjutan = noSprinSidikLanjutan;
-    finalPayload.TGL_SPRIN_SIDIK_LANJUTAN = tglSprinSidikLanjutan;
-    finalPayload.tgl_sprin_sidik_lanjutan = tglSprinSidikLanjutan;
-    finalPayload.TANGGAL_SPRIN_SIDIK_LANJUTAN = tglSprinSidikLanjutan;
-    finalPayload.NO_SPRIN_GAS_SIDIK_LANJUTAN = noSprinGasSidikLanjutan;
-    finalPayload.no_sprin_gas_sidik_lanjutan = noSprinGasSidikLanjutan;
-    finalPayload.TGL_SPRIN_GAS_SIDIK_LANJUTAN = tglSprinGasSidikLanjutan;
-    finalPayload.tgl_sprin_gas_sidik_lanjutan = tglSprinGasSidikLanjutan;
-    finalPayload.NO_SP_HENTI_SIDIK = noSpHentiSidik || penghentianRjPayloadTags.NO_SP_HENTI_SIDIK || '';
+    finalPayload.NO_SPRIN_SIDIK_LANJUTAN = spdpVarianPayloadTags.NO_SPRIN_SIDIK_LANJUTAN || noSprinSidikLanjutan;
+    finalPayload.no_sprin_sidik_lanjutan = finalPayload.NO_SPRIN_SIDIK_LANJUTAN;
+    finalPayload.TGL_SPRIN_SIDIK_LANJUTAN = spdpVarianPayloadTags.TGL_SPRIN_SIDIK_LANJUTAN || tglSprinSidikLanjutan;
+    finalPayload.tgl_sprin_sidik_lanjutan = finalPayload.TGL_SPRIN_SIDIK_LANJUTAN;
+    finalPayload.TANGGAL_SPRIN_SIDIK_LANJUTAN = finalPayload.TGL_SPRIN_SIDIK_LANJUTAN;
+    finalPayload.NO_SPRIN_GAS_LANJUTAN = spdpVarianPayloadTags.NO_SPRIN_GAS_LANJUTAN || noSprinGasSidikLanjutan;
+    finalPayload.no_sprin_gas_lanjutan = finalPayload.NO_SPRIN_GAS_LANJUTAN;
+    finalPayload.TGL_SPRIN_GAS_LANJUTAN = spdpVarianPayloadTags.TGL_SPRIN_GAS_LANJUTAN || tglSprinGasSidikLanjutan;
+    finalPayload.tgl_sprin_gas_lanjutan = finalPayload.TGL_SPRIN_GAS_LANJUTAN;
+    finalPayload.NO_SPRIN_GAS_SIDIK_LANJUTAN = finalPayload.NO_SPRIN_GAS_LANJUTAN;
+    finalPayload.no_sprin_gas_sidik_lanjutan = finalPayload.NO_SPRIN_GAS_LANJUTAN;
+    finalPayload.TGL_SPRIN_GAS_SIDIK_LANJUTAN = finalPayload.TGL_SPRIN_GAS_LANJUTAN;
+    finalPayload.tgl_sprin_gas_sidik_lanjutan = finalPayload.TGL_SPRIN_GAS_LANJUTAN;
+    finalPayload.NO_SP_HENTI_SIDIK = spdpVarianPayloadTags.NO_SP_HENTI_SIDIK || noSpHentiSidik || penghentianRjPayloadTags.NO_SP_HENTI_SIDIK || '';
     finalPayload.no_sp_henti_sidik = finalPayload.NO_SP_HENTI_SIDIK;
     finalPayload.NOMOR_SP_HENTI_SIDIK = finalPayload.NO_SP_HENTI_SIDIK;
-    finalPayload.TGL_SP_HENTI_SIDIK = tglSpHentiSidik || penghentianRjPayloadTags.TGL_SP_HENTI_SIDIK || '';
+    finalPayload.TGL_SP_HENTI_SIDIK = spdpVarianPayloadTags.TGL_SP_HENTI_SIDIK || tglSpHentiSidik || penghentianRjPayloadTags.TGL_SP_HENTI_SIDIK || '';
     finalPayload.tgl_sp_henti_sidik = finalPayload.TGL_SP_HENTI_SIDIK;
     finalPayload.TANGGAL_SP_HENTI_SIDIK = finalPayload.TGL_SP_HENTI_SIDIK;
-    finalPayload.NO_TAP_HENTI_SIDIK = noTapHentiSidik || penghentianRjPayloadTags.NO_TAP_HENTI_SIDIK || '';
+    finalPayload.NO_TAP_HENTI_SIDIK = spdpVarianPayloadTags.NO_TAP_HENTI_SIDIK || noTapHentiSidik || penghentianRjPayloadTags.NO_TAP_HENTI_SIDIK || '';
     finalPayload.no_tap_henti_sidik = finalPayload.NO_TAP_HENTI_SIDIK;
     finalPayload.NOMOR_TAP_HENTI_SIDIK = finalPayload.NO_TAP_HENTI_SIDIK;
-    finalPayload.TGL_TAP_HENTI_SIDIK = tglTapHentiSidik || penghentianRjPayloadTags.TGL_TAP_HENTI_SIDIK || '';
+    finalPayload.TGL_TAP_HENTI_SIDIK = spdpVarianPayloadTags.TGL_TAP_HENTI_SIDIK || tglTapHentiSidik || penghentianRjPayloadTags.TGL_TAP_HENTI_SIDIK || '';
     finalPayload.tgl_tap_henti_sidik = finalPayload.TGL_TAP_HENTI_SIDIK;
     finalPayload.TANGGAL_TAP_HENTI_SIDIK = finalPayload.TGL_TAP_HENTI_SIDIK;
-    finalPayload.NO_TAP_CABUT_HENTI_SIDIK = penghentianRjPayloadTags.NO_TAP_CABUT_HENTI_SIDIK || '';
+    finalPayload.NO_TAP_CABUT_HENTI_SIDIK = spdpVarianPayloadTags.NO_TAP_CABUT_HENTI_SIDIK || penghentianRjPayloadTags.NO_TAP_CABUT_HENTI_SIDIK || '';
     finalPayload.no_tap_cabut_henti_sidik = finalPayload.NO_TAP_CABUT_HENTI_SIDIK;
-    finalPayload.TGL_TAP_CABUT_HENTI_SIDIK = penghentianRjPayloadTags.TGL_TAP_CABUT_HENTI_SIDIK || '';
+    finalPayload.TGL_TAP_CABUT_HENTI_SIDIK = spdpVarianPayloadTags.TGL_TAP_CABUT_HENTI_SIDIK || penghentianRjPayloadTags.TGL_TAP_CABUT_HENTI_SIDIK || '';
     finalPayload.tgl_tap_cabut_henti_sidik = finalPayload.TGL_TAP_CABUT_HENTI_SIDIK;
     finalPayload.TANGGAL_TAP_CABUT_HENTI_SIDIK = finalPayload.TGL_TAP_CABUT_HENTI_SIDIK;
-    finalPayload.NO_PUTUSAN_PRAPID = penghentianRjPayloadTags.NO_PUTUSAN_PRAPID || '';
+    finalPayload.NO_PUTUSAN_PRAPID = spdpVarianPayloadTags.NO_PUTUSAN_PRAPID || penghentianRjPayloadTags.NO_PUTUSAN_PRAPID || '';
     finalPayload.no_putusan_prapid = finalPayload.NO_PUTUSAN_PRAPID;
-    finalPayload.TGL_PUTUSAN_PRAPID = penghentianRjPayloadTags.TGL_PUTUSAN_PRAPID || '';
+    finalPayload.TGL_PUTUSAN_PRAPID = spdpVarianPayloadTags.TGL_PUTUSAN_PRAPID || penghentianRjPayloadTags.TGL_PUTUSAN_PRAPID || '';
     finalPayload.tgl_putusan_prapid = finalPayload.TGL_PUTUSAN_PRAPID;
     finalPayload.TANGGAL_PUTUSAN_PRAPID = finalPayload.TGL_PUTUSAN_PRAPID;
 
@@ -6315,8 +6386,17 @@ const templateArrayBufferCache = new Map();
     assignDecomposedDateTags(finalPayload, rawTglSprinLidik || tglSprinLidik, ['SPRIN_LIDIK', 'SP_LIDIK']);
     assignDecomposedDateTags(finalPayload, rawTglSprinGasLidik || tglSprinGasLidik, ['SPGAS_LIDIK', 'SPRIN_GAS_LIDIK', 'SP_GAS_LIDIK']);
     assignDecomposedDateTags(finalPayload, rawTanggalLi || tanggalLi, ['LI']);
-    assignDecomposedDateTags(finalPayload, rawTglSprinSidik || tglSprinSidik, ['SPRIN_SIDIK', 'SP_SIDIK', 'SIDIK']);
-    assignDecomposedDateTags(finalPayload, rawTglSprinSidikLanjutan || tglSprinSidikLanjutan, ['SPRIN_SIDIK_LANJUTAN', 'SP_SIDIK_LANJUTAN']);
+    const effectiveSidikDateForSprin = spdpVarianCfgPayload.isLanjutan
+      ? pickNonEmpty(
+          cleanInput.TGL_SPRIN_SIDIK_LANJUTAN,
+          cleanInput.tgl_sprin_sidik_lanjutan,
+          spdpVarianPayloadTags.TGL_SPRIN_SIDIK_LANJUTAN,
+          rawTglSprinSidik,
+          tglSprinSidik
+        )
+      : (rawTglSprinSidik || tglSprinSidik);
+    assignDecomposedDateTags(finalPayload, effectiveSidikDateForSprin, ['SPRIN_SIDIK', 'SP_SIDIK', 'SIDIK']);
+    assignDecomposedDateTags(finalPayload, spdpVarianPayloadTags.TGL_SPRIN_SIDIK_LANJUTAN || rawTglSprinSidikLanjutan || tglSprinSidikLanjutan, ['SPRIN_SIDIK_LANJUTAN', 'SP_SIDIK_LANJUTAN']);
     assignDecomposedDateTags(finalPayload, rawTglSpHentiSidik || tglSpHentiSidik, ['SP_HENTI_SIDIK']);
     assignDecomposedDateTags(finalPayload, rawTglTapHentiSidik || tglTapHentiSidik, ['TAP_HENTI_SIDIK']);
     assignDecomposedDateTags(finalPayload, rawTglSprinGasSidik || tglSprinGasSidik, ['SPGAS_SIDIK', 'SPRIN_GAS_SIDIK', 'SP_GAS_SIDIK', 'GAS_SIDIK']);
@@ -6752,7 +6832,15 @@ const templateArrayBufferCache = new Map();
       finalPayload[`${kLower}_tgl`] = tanggalSurat;
       assignDecomposedDateTags(finalPayload, effectiveTanggalSurat || tanggalSurat, [canonicalTplCode]);
     }
-    if (canonicalTplCode.startsWith('SPDP') || canonicalTplCode === 'PENGIRIMAN_KEMBALI_SPDP_P20') {
+    const isInitialSpdpTpl =
+      canonicalTplCode === 'SPDP_TSK' ||
+      canonicalTplCode === 'SPDP_TERLAPOR' ||
+      canonicalTplCode === 'SPDP_TANPA_TERSANGKA' ||
+      canonicalTplCode === 'SPDP_LIDIK_ANON' ||
+      canonicalTplCode === 'SPDP_ANONIM' ||
+      canonicalTplCode === 'SPDP_KORPORASI' ||
+      canonicalTplCode === 'SPDP';
+    if (isInitialSpdpTpl) {
       [
         'TANGGAL_SPDP', 'tanggal_spdp',
         'TGL_SPDP', 'tgl_spdp',
@@ -7735,7 +7823,14 @@ const templateArrayBufferCache = new Map();
       'PENYIDIK_2_PANGKAT_LENGKAP', 'penyidik_2_pangkat_lengkap',
       'PENYIDIK_3_PANGKAT_LENGKAP', 'penyidik_3_pangkat_lengkap',
       'PENYIDIK_4_PANGKAT_LENGKAP', 'penyidik_4_pangkat_lengkap',
-      'PENYIDIK_5_PANGKAT_LENGKAP', 'penyidik_5_pangkat_lengkap'
+      'PENYIDIK_5_PANGKAT_LENGKAP', 'penyidik_5_pangkat_lengkap',
+      'HARI_SPRIN_SIDIK', 'hari_sprin_sidik',
+      'TGL_ANGKA_SPRIN_SIDIK', 'tgl_angka_sprin_sidik',
+      'TANGGAL_ANGKA_SPRIN_SIDIK', 'tanggal_angka_sprin_sidik',
+      'BULAN_SPRIN_SIDIK', 'bulan_sprin_sidik',
+      'TAHUN_SPRIN_SIDIK', 'tahun_sprin_sidik',
+      'TERBILANG_TAHUN_SPRIN_SIDIK', 'terbilang_tahun_sprin_sidik',
+      ...SPDP_VARIAN_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()])
     ];
     ACTIVE_DATE_KEYS_FROM_BASE.forEach((k) => {
       if (baseDataMap[k] !== undefined && baseDataMap[k] !== '') {

@@ -87,12 +87,17 @@ import {
   TAHAP_8_TAG_KEYS,
   TAHAP_8_PERSIST_KEYS,
   TAHAP_8_SUSPECT_PERSIST_KEYS,
-  TAHAP_8_CASE_PERSIST_KEYS
+  TAHAP_8_CASE_PERSIST_KEYS,
+  getSpdpVarianConfig,
+  resolveSpdpVarianTagValues,
+  SPDP_VARIAN_TAG_KEYS,
+  SPDP_VARIAN_PERSIST_KEYS
 } from '../../services/mindikGenerator';
 import { TwoWitnessBaCards } from '../../components/mindik/PersonIdentity11Form';
 import Tahap6FormPanel from '../../components/mindik/Tahap6FormPanel';
 import Tahap7FormPanel from '../../components/mindik/Tahap7FormPanel';
 import Tahap8FormPanel from '../../components/mindik/Tahap8FormPanel';
+import SpdpVarianFormPanel from '../../components/mindik/SpdpVarianFormPanel';
 import {
   MINDIK_PRESETS
 } from '../../constants/mindikPresets';
@@ -583,6 +588,46 @@ const writeTahap8CaseDraft = (targetCase, valuesObj) => {
   targetCase.references = {
     ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
     tahap8Case: merged
+  };
+  return merged;
+};
+
+const SPDP_VARIAN_DRAFT_STORAGE_PREFIX = 'emindik_spdp_varian_draft_';
+const readSpdpVarianDraft = (caseId) => {
+  if (!caseId) return {};
+  try {
+    const raw = window.localStorage.getItem(`${SPDP_VARIAN_DRAFT_STORAGE_PREFIX}${caseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeSpdpVarianDraft = (targetCase, valuesObj) => {
+  if (!targetCase?.id || !valuesObj || typeof valuesObj !== 'object') return {};
+  const existingRef =
+    targetCase.references?.spdpVarian && typeof targetCase.references.spdpVarian === 'object'
+      ? targetCase.references.spdpVarian
+      : {};
+  const merged = {
+    ...existingRef,
+    ...readSpdpVarianDraft(targetCase.id)
+  };
+  SPDP_VARIAN_PERSIST_KEYS.forEach((k) => {
+    if (valuesObj[k] !== undefined) {
+      merged[k] = String(valuesObj[k] ?? '');
+    }
+  });
+  try {
+    window.localStorage.setItem(`${SPDP_VARIAN_DRAFT_STORAGE_PREFIX}${targetCase.id}`, JSON.stringify(merged));
+  } catch {
+    // Abaikan jika storage quota penuh
+  }
+  targetCase.references = {
+    ...(targetCase.references && typeof targetCase.references === 'object' ? targetCase.references : {}),
+    spdpVarian: merged
   };
   return merged;
 };
@@ -1384,8 +1429,8 @@ export default function MindikGeneratorView({
       || resolveLatestArchiveDoc(activeCaseDocs, ['SPRIN_SIDIK', 'SPRIN_SIDIK_MORE_5'], true);
     const spgasSidikDoc = resolveLatestArchiveDoc(activeCaseDocs, ['SPGAS_SIDIK', 'SPGAS_SIDIK_MORE_5'], false)
       || resolveLatestArchiveDoc(activeCaseDocs, ['SPGAS_SIDIK', 'SPGAS_SIDIK_MORE_5'], true);
-    const spdpDoc = resolveLatestArchiveDoc(activeCaseDocs, ['SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20'], false)
-      || resolveLatestArchiveDoc(activeCaseDocs, ['SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20'], true);
+    const spdpDoc = resolveLatestArchiveDoc(activeCaseDocs, ['SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_TANPA_TERSANGKA', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20', 'SPDP_LANJUTAN_TSK', 'SPDP_LANJUTAN_KORPORASI'], false)
+      || resolveLatestArchiveDoc(activeCaseDocs, ['SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_TANPA_TERSANGKA', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20', 'SPDP_LANJUTAN_TSK', 'SPDP_LANJUTAN_KORPORASI'], true);
     const tapTskDoc = resolveLatestArchiveDoc(activeCaseDocs, ['TAP_TSK'], false)
       || resolveLatestArchiveDoc(activeCaseDocs, ['TAP_TSK'], true);
 
@@ -1417,7 +1462,7 @@ export default function MindikGeneratorView({
       'SPRIN_LIDIK', 'SPGAS_LIDIK',
       'SPRIN_SIDIK', 'SPRIN_SIDIK_MORE_5',
       'SPGAS_SIDIK', 'SPGAS_SIDIK_MORE_5',
-      'SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20',
+      'SPDP_TSK', 'SPDP_MORE_1_TSK', 'SPDP_TERLAPOR', 'SPDP_TANPA_TERSANGKA', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'PENGIRIMAN_KEMBALI_SPDP_P20', 'SPDP_LANJUTAN_TSK', 'SPDP_LANJUTAN_KORPORASI',
       'TAP_TSK'
     ]);
     const customDocsMap = new Map();
@@ -2491,6 +2536,39 @@ export default function MindikGeneratorView({
           }
         }
 
+        const spdpVarianTplCfg = getSpdpVarianConfig(
+          rawUpperCode || canonicalCode,
+          currentTemplate.title || currentTemplate.name || ''
+        );
+        if (spdpVarianTplCfg.isSpdpVarianDoc) {
+          const savedSpdpVarianState = {
+            ...(currentCase?.references?.spdpVarian && typeof currentCase.references.spdpVarian === 'object'
+              ? currentCase.references.spdpVarian
+              : {}),
+            ...readSpdpVarianDraft(currentCase?.id)
+          };
+          const resolvedSpdpVarianInit = resolveSpdpVarianTagValues({
+            templateCode: rawUpperCode || canonicalCode,
+            templateTitle: currentTemplate.title || currentTemplate.name || '',
+            activeCase: currentCase,
+            cleanInput: { ...savedSpdpVarianState, ...nextValues },
+            archivedDocs: activeCaseDocs,
+            activeRawDate: finalIsoDate,
+            forFormUi: true
+          });
+          SPDP_VARIAN_PERSIST_KEYS.forEach((sk) => {
+            const curVal = String(nextValues[sk] || '').trim();
+            const isDotPh = /^(\.{2,}|\u2026+|-)$/.test(curVal);
+            const cand = resolvedSpdpVarianInit[sk] ?? savedSpdpVarianState[sk];
+            const isFollowUpSpdpKey =
+              (spdpVarianTplCfg.isP20 || spdpVarianTplCfg.isLanjutan) &&
+              (sk === 'NO_SPDP' || sk === 'TGL_SPDP' || sk === 'HARI_SPDP_LAMA');
+            if ((isFollowUpSpdpKey && isNewTplState && cand) || ((!curVal || isDotPh) && cand !== undefined && String(cand).trim() !== '')) {
+              nextValues[sk] = String(cand);
+            }
+          });
+        }
+
         const detStageTpl = getDetentionStageConfig(
           rawUpperCode || canonicalCode,
           currentTemplate.title || currentTemplate.name || ''
@@ -3456,6 +3534,13 @@ export default function MindikGeneratorView({
           }
         }
       }
+      const spdpVarianDraftCfg = getSpdpVarianConfig(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (spdpVarianDraftCfg.isSpdpVarianDoc && currentCase?.id && SPDP_VARIAN_PERSIST_KEYS.includes(key)) {
+        writeSpdpVarianDraft(currentCase, next);
+      }
       return next;
     });
     if (key === 'NOMOR_SURAT' && !opts?.skipNoUrutSync) {
@@ -3500,6 +3585,13 @@ export default function MindikGeneratorView({
         } else {
           writeTahap8CaseDraft(currentCase, next);
         }
+      }
+      const spdpVarianBatchCfg = getSpdpVarianConfig(
+        (currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (spdpVarianBatchCfg.isSpdpVarianDoc && currentCase?.id) {
+        writeSpdpVarianDraft(currentCase, next);
       }
       return next;
     });
@@ -4114,6 +4206,21 @@ export default function MindikGeneratorView({
         }
       }
 
+      const spdpVarianSaveCfg = getSpdpVarianConfig(
+        (currentTemplate?.code || currentTemplate?.template_code || canonicalCode || '').toUpperCase().trim(),
+        currentTemplate?.title || currentTemplate?.name || ''
+      );
+      if (spdpVarianSaveCfg.isSpdpVarianDoc && currentCase?.id) {
+        const existingSpdpVarianRoot =
+          existingRefs.spdpVarian && typeof existingRefs.spdpVarian === 'object'
+            ? existingRefs.spdpVarian
+            : {};
+        updatedRefs.spdpVarian = writeSpdpVarianDraft(currentCase, {
+          ...existingSpdpVarianRoot,
+          ...formValues
+        });
+      }
+
       // Kirim HANYA kolom asli sesuai DDL tabel public.cases
       const caseUpdatePayload = {
         references: updatedRefs,
@@ -4121,7 +4228,14 @@ export default function MindikGeneratorView({
       };
       if (canonicalCode === 'SPRIN_SIDIK' || canonicalCode === 'SPRIN_SIDIK_MORE_5') {
         caseUpdatePayload.no_sprin_sidik = docNo;
-      } else if (canonicalCode.startsWith('SPDP')) {
+      } else if (
+        canonicalCode === 'SPDP_TSK' ||
+        canonicalCode === 'SPDP_TERLAPOR' ||
+        canonicalCode === 'SPDP_TANPA_TERSANGKA' ||
+        canonicalCode === 'SPDP_LIDIK_ANON' ||
+        canonicalCode === 'SPDP_KORPORASI' ||
+        canonicalCode === 'SPDP'
+      ) {
         caseUpdatePayload.no_spdp = docNo;
       } else if (canonicalCode === 'P21_KN') {
         caseUpdatePayload.no_p21_kn = docNo;
@@ -5355,6 +5469,7 @@ export default function MindikGeneratorView({
                   const tahap6UiCfg = getTahap6Config(rawCodeNow || activeCanonicalCode, titleNow);
                   const tahap7UiCfg = getTahap7Config(rawCodeNow || activeCanonicalCode, titleNow);
                   const tahap8UiCfg = getTahap8Config(rawCodeNow || activeCanonicalCode, titleNow);
+                  const spdpVarianUiCfg = getSpdpVarianConfig(rawCodeNow || activeCanonicalCode, titleNow);
                   const activeSuspectForShortcut =
                     selectedTargetSubjects.find(s => s && (s._category === 'TERSANGKA' || s._category === 'TERLAPOR')) ||
                     activeSuspect ||
@@ -5531,6 +5646,9 @@ export default function MindikGeneratorView({
                       'NO_PUTUSAN_PRAPID', 'TGL_PUTUSAN_PRAPID', 'NO_SPRIN_PULIH_HAK', 'TGL_SPRIN_PULIH_HAK',
                       'HARI_BA', 'TANGGAL_BA', 'BULAN_BA', 'TAHUN_BA', 'JAM_BA'
                     ].includes(k))) {
+                      return true;
+                    }
+                    if (spdpVarianUiCfg.isSpdpVarianDoc && (SPDP_VARIAN_TAG_KEYS.includes(k) || SPDP_VARIAN_PERSIST_KEYS.includes(k))) {
                       return true;
                     }
                     if (
@@ -5918,6 +6036,7 @@ export default function MindikGeneratorView({
                     !tahap6UiCfg.isTahap6Doc &&
                     !tahap7UiCfg.isTahap7Doc &&
                     !tahap8UiCfg.isTahap8Doc &&
+                    !spdpVarianUiCfg.isSpdpVarianDoc &&
                     operatorDynamicFields.length === 0
                   ) return null;
 
@@ -8070,6 +8189,13 @@ export default function MindikGeneratorView({
     handleSelectSaksiBa={handleSelectSaksiBa}
     allCaseSubjects={allCaseSubjects}
     activeSuspect={activeSuspectForShortcut}
+    currentCase={currentCase}
+  />
+  {/* PANEL KONDISIONAL 5 VARIAN SPDP (KORPORASI, TANPA TSK, P-20, LANJUTAN TSK & KORP) */}
+  <SpdpVarianFormPanel
+    spdpVarianUiCfg={spdpVarianUiCfg}
+    formValues={formValues}
+    handleInputChange={handleInputChange}
     currentCase={currentCase}
   />
 

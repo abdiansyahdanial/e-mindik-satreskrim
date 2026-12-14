@@ -171,11 +171,32 @@ const CANONICAL_CODE_ALIASES = {
   SPDP_MORE_1_TERLAPOR: 'SPDP_TERLAPOR',
   SPDP_LEBIH_1_TERLAPOR: 'SPDP_TERLAPOR',
   SPDP_LEBIH_DARI_1_TERLAPOR: 'SPDP_TERLAPOR',
-  SPDP_NO_NAME: 'SPDP_LIDIK_ANON',
-  SPDP_TANPA_NAMA: 'SPDP_LIDIK_ANON',
-  SPDP_LIDIK_ANON: 'SPDP_LIDIK_ANON',
+  // 1. SPDP dengan Tersangka Korporasi (S-2)
   SPDP_KORPORASI: 'SPDP_KORPORASI',
+  SPDP_DENGAN_TERSANGKA_KORPORASI: 'SPDP_KORPORASI',
+  '01_SPDP_DENGAN_TERSANGKA_KORPORASI_S_2': 'SPDP_KORPORASI',
+  // 2. SPDP Tanpa Tersangka / Dalam Lidik (S-2.1)
+  SPDP_TANPA_TERSANGKA: 'SPDP_TANPA_TERSANGKA',
+  SPDP_ANONIM: 'SPDP_TANPA_TERSANGKA',
+  SPDP_DALAM_LIDIK: 'SPDP_TANPA_TERSANGKA',
+  SPDP_NO_NAME: 'SPDP_TANPA_TERSANGKA',
+  SPDP_TANPA_NAMA: 'SPDP_TANPA_TERSANGKA',
+  SPDP_LIDIK_ANON: 'SPDP_TANPA_TERSANGKA',
+  '02_SPDP_TANPA_TERSANGKA_DALAM_LIDIK_S_2_1': 'SPDP_TANPA_TERSANGKA',
+  // 3. Surat Pengiriman Kembali SPDP Setelah P-20 (S-2.2)
   PENGIRIMAN_KEMBALI_SPDP_P20: 'PENGIRIMAN_KEMBALI_SPDP_P20',
+  '03_SURAT_PENGIRIMAN_KEMBALI_SPDP_SETELAH_P20_S_2_2': 'PENGIRIMAN_KEMBALI_SPDP_P20',
+  SPDP_P20: 'PENGIRIMAN_KEMBALI_SPDP_P20',
+  // 4. SPDP Penyidikan Lanjutan Tersangka Orang (S-2.3)
+  SPDP_LANJUTAN_TSK: 'SPDP_LANJUTAN_TSK',
+  '04_SPDP_PENYIDIKAN_LANJUTAN_TERSANGKA_ORANG_S_2_3': 'SPDP_LANJUTAN_TSK',
+  SPDP_PENYIDIKAN_LANJUTAN: 'SPDP_LANJUTAN_TSK',
+  SPDP_PENYIDIKAN_LANJUTAN_TERSANGKA_ORANG: 'SPDP_LANJUTAN_TSK',
+  // 5. SPDP Penyidikan Lanjutan Tersangka Korporasi (S-2.3)
+  SPDP_LANJUTAN_KORPORASI: 'SPDP_LANJUTAN_KORPORASI',
+  '05_SPDP_PENYIDIKAN_LANJUTAN_TERSANGKA_KORPORASI_S_2_3': 'SPDP_LANJUTAN_KORPORASI',
+  SPDP_PENYIDIKAN_LANJUTAN_TERSANGKA_KORPORASI: 'SPDP_LANJUTAN_KORPORASI',
+  SPDP_LANJUTAN_TERSANGKA_KORPORASI: 'SPDP_LANJUTAN_KORPORASI',
 
   // Level 2 -> Penetapan Tersangka (kanonik: TAP_TSK)
   SP_TAP_TSK: 'TAP_TSK',
@@ -762,6 +783,13 @@ export function toCanonicalMindikCode(rawCode = '', title = '') {
     return 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA';
   }
 
+  if (cleanCode === 'S_2_3' || cleanCode === 'S2_3') {
+    return cleanTitle.includes('KORPORASI') ? 'SPDP_LANJUTAN_KORPORASI' : 'SPDP_LANJUTAN_TSK';
+  }
+  if (cleanCode === 'S_2' || cleanCode === 'S2') {
+    if (cleanTitle.includes('KORPORASI')) return 'SPDP_KORPORASI';
+  }
+
   if (cleanCode && CANONICAL_CODE_ALIASES[cleanCode]) {
     return CANONICAL_CODE_ALIASES[cleanCode];
   }
@@ -1015,6 +1043,26 @@ export function toCanonicalMindikCode(rawCode = '', title = '') {
     }
   }
 
+  if (cleanTitle.includes('SPDP') || cleanTitle.includes('PEMBERITAHUAN DIMULAINYA PENYIDIKAN')) {
+    if (cleanTitle.includes('LANJUTAN')) {
+      return cleanTitle.includes('KORPORASI') ? 'SPDP_LANJUTAN_KORPORASI' : 'SPDP_LANJUTAN_TSK';
+    }
+    if (cleanTitle.includes('P-20') || cleanTitle.includes('P20') || cleanTitle.includes('PENGIRIMAN KEMBALI')) {
+      return 'PENGIRIMAN_KEMBALI_SPDP_P20';
+    }
+    if (cleanTitle.includes('KORPORASI')) {
+      return 'SPDP_KORPORASI';
+    }
+    if (
+      cleanTitle.includes('TANPA TERSANGKA') ||
+      cleanTitle.includes('DALAM LIDIK') ||
+      cleanTitle.includes('ANONIM') ||
+      cleanTitle.includes('TANPA NAMA')
+    ) {
+      return 'SPDP_TANPA_TERSANGKA';
+    }
+  }
+
   return cleanCode || 'MINDIK';
 }
 
@@ -1217,12 +1265,25 @@ export const CHAIN_RULES = {
   SPGAS_SIDIK_TAMBAHAN: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
   SPGAS_SIDIK_LANJUTAN: { level: 2, required: ['SPRIN_SIDIK'], recommended: ['SPRIN_SIDIK_LANJUTAN'], subjectMode: 'none' },
 
-  // SPDP (1 preset dinamis SPDP_TSK untuk 1 maupun >1 tersangka, dan 1 preset SPDP_TERLAPOR)
+  // SPDP (1 preset dinamis SPDP_TSK + SPDP_TERLAPOR + 5 varian SPDP lengkap)
   SPDP_TSK: { level: 2, required: ['SPRIN_SIDIK'], recommended: ['TAP_TSK'], subjectMode: 'tersangka' },
   SPDP_TERLAPOR: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'terlapor' },
+  SPDP_KORPORASI: { level: 2, required: ['SPRIN_SIDIK'], recommended: ['SPGAS_SIDIK'], subjectMode: 'none' },
+  SPDP_TANPA_TERSANGKA: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
   SPDP_LIDIK_ANON: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
-  SPDP_KORPORASI: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
-  PENGIRIMAN_KEMBALI_SPDP_P20: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
+  PENGIRIMAN_KEMBALI_SPDP_P20: { level: 2, required: ['SPRIN_SIDIK', 'SPDP'], recommended: ['TAP_TSK'], subjectMode: 'tersangka' },
+  SPDP_LANJUTAN_TSK: {
+    level: 2,
+    required: ['SPRIN_SIDIK_LANJUTAN'],
+    recommended: ['SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN', 'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN'],
+    subjectMode: 'tersangka'
+  },
+  SPDP_LANJUTAN_KORPORASI: {
+    level: 2,
+    required: ['SPRIN_SIDIK_LANJUTAN'],
+    recommended: ['SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN', 'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN'],
+    subjectMode: 'none'
+  },
 
   // Saksi & Korban
   SPGL_SAKSI_1: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'saksi' },

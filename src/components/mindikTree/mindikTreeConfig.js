@@ -159,14 +159,14 @@ export const MINDIK_TREE_STAGES = [
         requiresDocs: ['SPRIN_SIDIK']
       },
       {
-        code: 'SPDP_LIDIK_ANON',
-        badge: 'S-2.2 Anon',
-        shortTitle: 'SPDP (Dalam Lidik / Anon)',
+        code: 'SPDP_TANPA_TERSANGKA',
+        badge: 'S-2.1 Tanpa Tsk',
+        shortTitle: 'SPDP (Tanpa Tersangka)',
         requiresDocs: ['SPRIN_SIDIK']
       },
       {
         code: 'SPDP_KORPORASI',
-        badge: 'S-2.3',
+        badge: 'S-2 Korporasi',
         shortTitle: 'SPDP (Korporasi)',
         requiresDocs: ['SPRIN_SIDIK']
       },
@@ -241,8 +241,9 @@ export const MINDIK_TREE_STAGES = [
           },
           {
             code: 'PENGIRIMAN_KEMBALI_SPDP_P20',
-            badge: 'S-2.2 (10 / P-20)',
-            shortTitle: 'Pengiriman Kembali SPDP Setelah P-20'
+            badge: 'S-2.2 (P-20)',
+            shortTitle: 'Pengiriman Kembali SPDP (P-20)',
+            requiresDocs: ['SPDP']
           },
           {
             code: 'SPRIN_SIDIK_LANJUTAN',
@@ -253,6 +254,18 @@ export const MINDIK_TREE_STAGES = [
             code: 'SPGAS_SIDIK_LANJUTAN',
             badge: 'S-1.11 (4.3)',
             shortTitle: 'SP.Gas Penyidikan Lanjutan Pasca Prapid',
+            requiresDocs: ['SPRIN_SIDIK_LANJUTAN']
+          },
+          {
+            code: 'SPDP_LANJUTAN_TSK',
+            badge: 'S-2.3 (Lanjutan Tsk)',
+            shortTitle: 'SPDP Lanjutan (Pasca Praperadilan)',
+            requiresDocs: ['SPRIN_SIDIK_LANJUTAN']
+          },
+          {
+            code: 'SPDP_LANJUTAN_KORPORASI',
+            badge: 'S-2.3 (Lanjutan Korp)',
+            shortTitle: 'SPDP Lanjutan Korporasi (Pasca Praperadilan)',
             requiresDocs: ['SPRIN_SIDIK_LANJUTAN']
           },
           {
@@ -1159,7 +1172,7 @@ function isRefRequirementMet({
 
   const candidateCodes =
     reqCode === 'SPDP'
-      ? ['SPDP_TSK', 'SPDP_TERLAPOR', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'SPDP']
+      ? ['SPDP_TSK', 'SPDP_TERLAPOR', 'SPDP_TANPA_TERSANGKA', 'SPDP_LIDIK_ANON', 'SPDP_KORPORASI', 'SPDP']
       : reqCode === 'SPRIN_SIDIK'
         ? ['SPRIN_SIDIK', 'SPRIN_SIDIK_MORE_5']
         : [reqCode];

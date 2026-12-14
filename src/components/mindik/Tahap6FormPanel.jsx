@@ -32,7 +32,6 @@ export default function Tahap6FormPanel({
         '05_BAWA_SAKSI': 'S-5.2 & S-5.3',
         '06_BAWA_TSK': 'S-5.7 & S-5.8',
         '07_BAWA_HADAP': 'S-5.14 & S-5.15',
-        '10_SPDP_P20': 'S-2.2 (P-20)',
         '11_BUNGKUS_SEGEL_BB': 'S-17.7 & S-17.8'
       };
       const t6BaSuf = tahap6UiCfg.baSuffix;
@@ -325,33 +324,6 @@ export default function Tahap6FormPanel({
               </div>
               <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Uraian Pelaksanaan Membawa / Menghadapkan Tersangka</label>
               <textarea rows={2} value={formValues.URAIAN_BAWA_HADAP ?? ''} onChange={(e) => handleInputChange('URAIAN_BAWA_HADAP', e.target.value)} placeholder="Uraikan kronologis membawa tersangka setelah lewat waktu penangkapan..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '6px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
-            </div>
-          )}
-
-          {/* 10. Pengiriman Kembali SPDP Setelah P-20 */}
-          {tahap6UiCfg.needsSpdpP20 && (
-            <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>Surat P-20 Kejaksaan, Perkembangan &amp; Rencana Tindak Lanjut (RTL)</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Nomor Surat P-20 Kejari</label>
-                  <input type="text" value={formValues.NO_SURAT_P20 ?? ''} onChange={(e) => handleInputChange('NO_SURAT_P20', e.target.value)} placeholder="Contoh: B-..../P.3.12/Eoh.1/..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-                </div>
-                <div>
-                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Surat P-20 Kejari</label>
-                  <MindikDatePicker
-                    compact
-                    value={toIsoDateString(formValues.TGL_SURAT_P20) || ''}
-                    onChange={(iso) => handleInputChange('TGL_SURAT_P20', iso)}
-                  />
-                </div>
-              </div>
-              {[1, 2, 3].map((n) => (
-                <input key={`p_${n}`} type="text" value={formValues[`PERKEMBANGAN_SPDP_${n}`] ?? ''} onChange={(e) => handleInputChange(`PERKEMBANGAN_SPDP_${n}`, e.target.value)} placeholder={`Perkembangan penyidikan butir ${n}...`} className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-              ))}
-              {[1, 2, 3].map((n) => (
-                <input key={`r_${n}`} type="text" value={formValues[`RTL_SPDP_${n}`] ?? ''} onChange={(e) => handleInputChange(`RTL_SPDP_${n}`, e.target.value)} placeholder={`Rencana tindak lanjut butir ${n}...`} className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
-              ))}
             </div>
           )}
 

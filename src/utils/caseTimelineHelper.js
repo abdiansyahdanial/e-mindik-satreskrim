@@ -140,7 +140,9 @@ function resolveDisplayCodeBadge(canonCode, rawCode, title) {
   if (/SPGAS_SIDIK_TAMBAHAN/.test(text)) return 'S-1.4';
   if (/SPRIN_SIDIK/.test(text)) return 'S-1';
   if (/SPGAS_SIDIK/.test(text)) return 'S-1.2';
-  if (/SPDP_TERLAPOR/.test(text)) return 'S-2.1';
+  if (/SPDP_LANJUTAN/.test(text)) return 'S-2.3';
+  if (/KEMBALI_SPDP_P20|SPDP.*P20|SPDP.*P-20/.test(text)) return 'S-2.2';
+  if (/SPDP_TERLAPOR|SPDP_TANPA_TERSANGKA/.test(text)) return 'S-2.1';
   if (/SPDP/.test(text)) return 'S-2';
   if (/PEMBERITAHUAN_TAP_TSK/.test(text)) return 'S-4.1';
   if (/TAP_TSK|PENETAPAN_TERSANGKA/.test(text)) return 'S-4';
@@ -505,7 +507,7 @@ export function buildCaseTimelineEvents(caseObj, allDocuments = [], nowDate = ne
           }
         }
       }
-    } else if (/SPDP/.test(upperAll) && !/KEMBALI|P20|P-20/.test(upperAll)) {
+    } else if (/SPDP/.test(upperAll) && !/KEMBALI|P20|P-20|LANJUTAN/.test(upperAll)) {
       const spdpLag = Math.max(0, diffIsoDays(sprinSidikDateIso, dateIso) ?? 0);
       deadline = `Maks 7 Hr SP.Sidik (${formatTanggalIndonesia(addDaysToIsoDate(sprinSidikDateIso, 7))})`;
       if (spdpLag <= 7) {
