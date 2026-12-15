@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   ShieldAlert, 
@@ -17,11 +17,19 @@ import {
   Edit3,
   Trash2,
   UserCheck,
-  Info
+  Info,
+  Compass
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { getPersonnelById } from '../data/mockPersonnel';
 import CaseEditModal from './CaseEditModal';
+import CaseHandlingGuideModal from './cases/CaseHandlingGuideModal';
+import {
+  HANDLING_GUIDE_STORAGE_PREFIX,
+  readCaseHandlingGuideState,
+  persistCaseHandlingGuide,
+  computeGuideProgress
+} from '../utils/caseHandlingGuideHelper';
 import { formatTanggalIndonesia } from '../utils/mindikGenerator';
 
 export default function CaseDetail({ 
@@ -60,6 +68,10 @@ export default function CaseDetail({
   const [subjekTab, setSubjekTab] = useState('all'); // 'all' | 'tersangka' | 'terlapor'
   const [submittingSuspect, setSubmittingSuspect] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [guideStatus, setGuideStatus] = useState(() => readCaseHandlingGuideState(caseItem).status);
+  const [guideData, setGuideData] = useState(() => readCaseHandlingGuideState(caseItem).data);
+  const [guideModalMode, setGuideModalMode] = useState(null);
+  const promptedCaseIdRef = useRef(null);
 
   // Form penambahan subjek terlapor baru (status awal formil murni terlapor)
   const defaultSuspectForm = {
@@ -172,6 +184,72 @@ export default function CaseDetail({
   useEffect(() => {
     fetchSuspects();
   }, [caseItem?.id]);
+
+  // Sinkronisasi Hibrida 2-Pintu Panduan Alur Penanganan Perkara (KUHAP 2025)
+  useEffect(() => {
+    if (!caseItem?.id) return;
+    const saved = readCaseHandlingGuideState(caseItem);
+    setGuideStatus(saved.status);
+    setGuideData(saved.data);
+
+    if (promptedCaseIdRef.current !== caseItem.id) {
+      promptedCaseIdRef.current = caseItem.id;
+      if (saved.status === null) {
+        setGuideModalMode('prompt');
+      } else {
+        setGuideModalMode(null);
+      }
+    }
+  }, [caseItem?.id, caseItem?.references?.handling_guide_status]);
+
+  const handleDismissHandlingGuide = async () => {
+    setGuideStatus('dismissed');
+    setGuideData(null);
+    setGuideModalMode(null);
+    await persistCaseHandlingGuide(
+      caseItem,
+      { status: 'dismissed', data: null },
+      onUpdateCase
+    );
+  };
+
+  const handleSaveHandlingGuide = async (nextData, { syncRemote = true } = {}) => {
+    setGuideStatus('active');
+    setGuideData(nextData);
+    if (!syncRemote) {
+      if (caseItem?.id && typeof window !== 'undefined' && window.localStorage) {
+        try {
+          window.localStorage.setItem(
+            `${HANDLING_GUIDE_STORAGE_PREFIX}${caseItem.id}`,
+            JSON.stringify({
+              handling_guide_status: 'active',
+              handling_guide_data: nextData,
+              updated_at: new Date().toISOString()
+            })
+          );
+        } catch {
+          // Abaikan bila penyimpanan lokal penuh
+        }
+      }
+      return;
+    }
+    await persistCaseHandlingGuide(
+      caseItem,
+      { status: 'active', data: nextData },
+      onUpdateCase
+    );
+  };
+
+  const handleCloseHandlingGuide = () => {
+    if (guideStatus === 'active' && guideData) {
+      persistCaseHandlingGuide(
+        caseItem,
+        { status: 'active', data: guideData },
+        onUpdateCase
+      );
+    }
+    setGuideModalMode(null);
+  };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -514,7 +592,45 @@ export default function CaseDetail({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {(() => {
+              const prog = computeGuideProgress(guideData);
+              if (guideStatus === 'active') {
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setGuideModalMode(guideData?.steps?.length > 0 ? 'viewer' : 'setup')}
+                    className="btn btn-sm"
+                    style={{
+                      gap: '6px',
+                      fontSize: '12px',
+                      padding: '6px 12px',
+                      background: 'rgba(255, 42, 42, 0.16)',
+                      border: '1px solid rgba(255, 42, 42, 0.5)',
+                      color: '#FDA4AF',
+                      fontWeight: 700
+                    }}
+                    title="Buka Panduan Alur & Ambang Batas Penanganan Perkara (KUHAP 2025)"
+                  >
+                    <Compass size={14} color="#FF3B3B" />
+                    <span>Panduan Alur ({prog.completedCount}/{prog.totalCount} Selesai)</span>
+                  </button>
+                );
+              }
+              return (
+                <button
+                  type="button"
+                  onClick={() => setGuideModalMode('setup')}
+                  className="btn btn-secondary btn-sm"
+                  style={{ gap: '6px', fontSize: '12px', padding: '6px 11px' }}
+                  title="Buat Panduan Alur Cepat 1 Hari (KUHAP 2025)"
+                >
+                  <Compass size={14} color="#94A3B8" />
+                  <span>+ Panduan Alur Cepat</span>
+                </button>
+              );
+            })()}
+
             <button
               type="button"
               onClick={() => setIsEditModalOpen(true)}
@@ -1770,6 +1886,21 @@ export default function CaseDetail({
             if (onUpdateCase) onUpdateCase(updated);
             setIsEditModalOpen(false);
           }}
+        />
+      )}
+
+      {/* Modal Panduan Alur & Ambang Batas Penanganan Perkara (Hibrida 2-Pintu KUHAP 2025) */}
+      {guideModalMode && (
+        <CaseHandlingGuideModal
+          isOpen={Boolean(guideModalMode)}
+          mode={guideModalMode}
+          caseItem={caseItem}
+          suspects={suspects}
+          guideData={guideData}
+          onClose={handleCloseHandlingGuide}
+          onDismissPrompt={handleDismissHandlingGuide}
+          onChangeMode={(nextMode) => setGuideModalMode(nextMode)}
+          onSaveGuideData={handleSaveHandlingGuide}
         />
       )}
     </div>

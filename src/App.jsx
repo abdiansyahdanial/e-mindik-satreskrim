@@ -581,12 +581,28 @@ export default function App() {
     }
   };
 
-  const handleUpdateCase = (updatedCase) => {
+  const handleUpdateCase = (updatedCase, options = {}) => {
     setCases((prev) => prev.map((c) => (c.id === updatedCase.id ? { ...c, ...updatedCase } : c)));
     if (selectedCaseForDetail && selectedCaseForDetail.id === updatedCase.id) {
       setSelectedCaseForDetail((prev) => ({ ...prev, ...updatedCase }));
     }
-    showToast(`Data perkara ${updatedCase.nomor_lp || updatedCase.no_lp} berhasil diperbarui!`);
+    if (!options?.silent) {
+      showToast(`Data perkara ${updatedCase.nomor_lp || updatedCase.no_lp} berhasil diperbarui!`);
+    }
+    if (!options?.skipRemoteReferencesSync && updatedCase?.id && updatedCase?.references && typeof updatedCase.references === 'object') {
+      try {
+        supabase
+          .from('cases')
+          .update({ references: updatedCase.references })
+          .eq('id', updatedCase.id)
+          .then(({ error }) => {
+            if (error) console.warn('Sync case references notice:', error.message);
+          })
+          .catch((err) => console.warn('Sync case references err:', err));
+      } catch (err) {
+        console.warn('Sync case references exception:', err);
+      }
+    }
   };
 
   const handleAddPersonnel = async (newPerson) => {
