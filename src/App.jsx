@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from './supabaseClient';
 import LoginPage from './views/LoginPage';
+import PublicServiceLanding from './views/PublicServiceLanding';
 import ExpandingSidebar from './components/layout/ExpandingSidebar';
 import Navbar from './components/Navbar';
 import DashboardView from './views/DashboardView';
@@ -51,6 +52,9 @@ export default function App() {
   const [userRole, setUserRole] = useState(null);
   const [currentUserProfile, setCurrentUserProfile] = useState(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [initialSessionStatus, setInitialSessionStatus] = useState('checking');
+  const [isPublicLoginOpen, setIsPublicLoginOpen] = useState(false);
+  const initialSessionStatusRef = useRef('checking');
   const isSpktUser = isSpktRole(userRole);
 
   // Core Data States - 100% PURE REAL-TIME SUPABASE (NO MOCK / NO DUMMY FALLBACK)
@@ -96,7 +100,15 @@ export default function App() {
 
     const checkCurrentSession = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+
+        if (!session?.user && isMounted) {
+          initialSessionStatusRef.current = 'no-session';
+          setInitialSessionStatus('no-session');
+          return;
+        }
+
         if (session?.user && isMounted) {
           const u = session.user;
 
@@ -118,6 +130,8 @@ export default function App() {
 
           if (!isApproved) {
             // Unapproved or pending session: do not keep active session
+            initialSessionStatusRef.current = 'restricted';
+            setInitialSessionStatus('restricted');
             await supabase.auth.signOut().catch(() => {});
             if (isMounted) {
               setUser(null);
@@ -128,6 +142,8 @@ export default function App() {
           }
 
           if (isMounted) {
+            initialSessionStatusRef.current = 'session';
+            setInitialSessionStatus('session');
             const finalRole = isSuper ? 'super_admin' : (profile?.role || meta.role || 'anggota');
             const spktAccount = isSpktRole(finalRole);
             setUser(u);
@@ -153,6 +169,10 @@ export default function App() {
         }
       } catch (err) {
         console.warn('Session verification warning:', err);
+        if (isMounted) {
+          initialSessionStatusRef.current = 'error';
+          setInitialSessionStatus('error');
+        }
       } finally {
         if (isMounted) setIsAuthChecking(false);
       }
@@ -167,6 +187,11 @@ export default function App() {
         setUser(null);
         setUserRole(null);
         setCurrentUserProfile(null);
+        if (initialSessionStatusRef.current !== 'restricted') {
+          initialSessionStatusRef.current = 'no-session';
+          setInitialSessionStatus('no-session');
+          setIsPublicLoginOpen(false);
+        }
       }
     });
 
@@ -459,6 +484,9 @@ export default function App() {
     const resolvedRole = role || 'anggota';
     const isAllowed = status === 'active' || resolvedRole === 'super_admin';
     const spktAccount = isSpktRole(resolvedRole);
+    initialSessionStatusRef.current = 'session';
+    setInitialSessionStatus('session');
+    setIsPublicLoginOpen(false);
     setUser(authUser);
     setCurrentUserProfile(profile);
     setUserRole(resolvedRole);
@@ -1577,8 +1605,12 @@ export default function App() {
     );
   }
 
-  // Not authenticated -> Show Strict LoginPage
+  // Public landing is available only after a successful root-session check.
   if (!user) {
+    const isRootPath = typeof window !== 'undefined' && window.location.pathname === '/';
+    if (isRootPath && initialSessionStatus === 'no-session' && !isPublicLoginOpen) {
+      return <PublicServiceLanding onOpenLogin={() => setIsPublicLoginOpen(true)} />;
+    }
     return <LoginPage onLoginSuccess={handleLoginSuccess} />;
   }
 

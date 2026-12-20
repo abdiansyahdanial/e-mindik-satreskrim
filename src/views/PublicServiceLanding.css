@@ -1,0 +1,163 @@
+/* V7 approved demo stylesheet; only public landing classes. No global body styles. */
+@font-face{font-family:SatInter;src:url("../assets/sat-public-v7/Inter_400Regular.ttf.woff") format("woff");font-weight:400 500;font-display:swap}
+@font-face{font-family:SatInter;src:url("../assets/sat-public-v7/Inter_700Bold.ttf.woff") format("woff");font-weight:600 900;font-display:swap}
+@font-face{font-family:SatSpace;src:url("../assets/sat-public-v7/SpaceGrotesk_700Bold.ttf.woff") format("woff");font-weight:600 900;font-display:swap}
+.sat-public{--bg:#08090d;--panel:#12151c;--line:#262933;--red:#f04449;--text:#f3f4f7;--muted:#aeb5c4;--gutter:clamp(20px,5.4vw,96px);isolation:isolate;width:100%;min-height:100vh;background:var(--bg);color:var(--text);font:400 15px/1.6 SatInter,Arial,sans-serif;position:relative;text-align:left;overflow-x:clip}
+.sat-public *{box-sizing:border-box}
+.sat-public a{color:inherit;text-decoration:none}
+.sat-public button,.sat-public summary{font:inherit;cursor:pointer}
+.sat-public button{color:inherit}
+.sat-public h1,.sat-public h2,.sat-public h3,.sat-public p{margin:0}
+.sat-public a:focus-visible,.sat-public button:focus-visible,.sat-public summary:focus-visible{outline:2px solid #ff8b8e;outline-offset:4px}
+.sat-top{background:linear-gradient(90deg,#4b1115,#691c22 65%,#320b10);font-size:12px}
+.sat-top-in,.sat-nav-in{max-width:1640px;padding:0 var(--gutter);margin:auto;display:flex;align-items:center;gap:20px}
+.sat-top-in{height:36px;color:#f4dce0}
+.sat-top-in .sat-address{margin-right:auto}
+.sat-top-in a,.sat-top-in button{white-space:nowrap}
+.sat-top-in button{background:transparent;border:1px solid #ffffff30;border-radius:6px;font-weight:700;padding:2px 10px;font-size:11px}
+.sat-nav{position:sticky;top:0;background:#0a0c12f5;z-index:15;border-bottom:1px solid #ffffff15}
+.sat-nav-in{height:76px;justify-content:space-between}
+.sat-brand{display:flex;align-items:center;gap:11px;flex:none}
+.sat-brand img{width:38px;height:51px;object-fit:contain}
+.sat-brand strong{font:700 19px/1.15 SatSpace,Arial,sans-serif;letter-spacing:.025em;display:block}
+.sat-brand small{font-size:10px;font-weight:700;letter-spacing:.15em;color:#eab1b7;display:block}
+.sat-links{display:flex;align-items:center;gap:clamp(18px,2vw,34px);font-size:14px;white-space:nowrap}
+.sat-links a{color:#d2d5df}
+.sat-links a:hover{color:#ff6c70}
+.sat-login{border:1px solid #f64b4b55;border-radius:9px;background:linear-gradient(135deg,#f0433e,#b91f29);font-size:13px!important;font-weight:700!important;padding:11px 18px;white-space:nowrap;box-shadow:0 5px 22px #b92b2a36}
+.sat-hero{--h:max(610px,calc(100svh - 112px));height:var(--h);position:relative;overflow:hidden;background:#08090d;isolation:isolate;scroll-margin-top:76px}
+.sat-scene{position:absolute;top:50%;left:50%;width:max(100%,calc(var(--h)*1.777));aspect-ratio:1672/941;transform:translate(-50%,-50%);isolation:isolate;overflow:hidden}
+.sat-mako{width:100%;height:100%;display:block;object-fit:cover}
+.sat-sign{position:absolute;left:54.4%;top:53.38%;width:9.15%;height:auto;transform:rotate(1.9deg);filter:drop-shadow(0 1px 1px #100a00);pointer-events:none}
+.sat-scene[data-light="night"] .sat-mako{filter:brightness(.52) saturate(.73) contrast(1.04)}
+.sat-scene[data-light="night"] .sat-sign{filter:brightness(1.5) drop-shadow(0 0 7px #f5ac30)}
+.sat-scene[data-light="dusk"] .sat-mako{filter:sepia(.18) brightness(.83) saturate(1.06)}
+.sat-scene[data-sky="rain"] .sat-mako,.sat-scene[data-sky="cloud"] .sat-mako{filter:brightness(.76) saturate(.6)}
+.sat-scene[data-light="night"][data-sky="rain"] .sat-mako,.sat-scene[data-light="night"][data-sky="cloud"] .sat-mako{filter:brightness(.40) saturate(.62)}
+.sat-scene[data-light="dusk"][data-sky="rain"] .sat-mako{filter:brightness(.64) saturate(.65)}
+.sat-rain{display:none;position:absolute;inset:-50px 0;pointer-events:none;opacity:.37;background:repeating-linear-gradient(110deg,transparent 0px 89px,#d3e8ff80 90px 91px,transparent 92px 140px);mask-image:repeating-linear-gradient(180deg,transparent 0px 36px,#000 37px 72px,transparent 73px 140px);animation:satRain .6s linear infinite}
+.sat-scene[data-sky="rain"] .sat-rain{display:block}
+@keyframes satRain{to{transform:translate(-40px,140px)}}
+.sat-hero-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#06070c22,transparent 20%,transparent 52%,#07090d55 69%,#08090d 100%),linear-gradient(103deg,#07090d22,transparent 45%)}
+.sat-hero-fade{position:absolute;inset:80% 0 0;backdrop-filter:blur(7px);mask-image:linear-gradient(transparent,#000);pointer-events:none}
+.sat-hero-copy{position:absolute;left:var(--gutter);bottom:7.5%;z-index:3;max-width:85%;text-shadow:0 2px 20px #0009}
+.sat-hero-copy .sat-kicker{font-size:13px;letter-spacing:.24em;color:#ffd1d1;font-weight:700}
+.sat-hero-copy h1{font:700 clamp(38px,4.3vw,70px)/1.04 SatSpace,Arial,sans-serif;letter-spacing:-.04em;margin:11px 0 15px;text-transform:none!important}
+.sat-hero-copy p{font-size:clamp(15px,1.3vw,19px);color:#f1f1f3}
+.sat-hero-actions{display:flex;align-items:center;gap:12px;margin-top:23px}
+.sat-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#16171ccf;border:1px solid #ffffff36;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:700;color:#fff}
+.sat-weather{position:absolute;right:var(--gutter);top:24px;z-index:4}
+.sat-weather summary{list-style:none;display:flex;align-items:center;gap:9px;border:1px solid #ffffff42;border-radius:10px;padding:10px 14px;background:#0c111cd9;font-size:13px;color:white;white-space:nowrap;box-shadow:0 8px 24px #0003}
+.sat-weather summary::-webkit-details-marker{display:none}
+.sat-weather summary::before{content:"";width:7px;height:7px;background:#ff5559;border-radius:50%;box-shadow:0 0 0 4px #ec444331;flex:none}
+.sat-popover{background:#11151df7;border:1px solid #ffffff25;border-radius:12px;padding:16px;position:absolute;right:0;top:calc(100% + 8px);width:260px;font-size:13px;box-shadow:0 12px 25px #0008}
+.sat-popover strong{display:block;color:#fff;margin-bottom:6px}.sat-popover p{color:var(--muted);margin:6px 0}.sat-popover a{color:#ffaaaa}
+.sat-main{max-width:1500px;margin:auto;padding:0 var(--gutter)}
+.sat-section{padding:42px 0;border-bottom:1px solid #ffffff13;scroll-margin-top:90px}
+.sat-row{display:flex;align-items:flex-end;justify-content:space-between;gap:15px;margin-bottom:22px}
+.sat-heading h2{font:700 clamp(25px,2.45vw,38px)/1.14 SatSpace,Arial,sans-serif;letter-spacing:-.035em;text-transform:none!important}
+.sat-heading .sat-overline{display:block;font-size:11px;letter-spacing:.17em;font-weight:700;color:#ff666a;text-transform:uppercase;margin-bottom:7px}
+.sat-subtle{font-size:12px;color:var(--muted)}
+.sat-gallery{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:12px}
+.sat-gallery-card{aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:14px;border:1px solid #ffffff1c;background:linear-gradient(145deg,#1c1820,#11151d);min-height:0}
+.sat-gallery-card img{display:block;width:100%;height:100%;object-fit:cover}
+.sat-gallery-card .sat-mask{position:absolute;inset:0;background:linear-gradient(transparent 35%,#090a0edb);display:flex;flex-direction:column;justify-content:flex-end;padding:18px}
+.sat-gallery-card .sat-mask small{font-size:10px;color:#eae3e3}.sat-gallery-card .sat-mask strong{font:700 18px/1.2 SatSpace,Arial,sans-serif;margin-top:3px}
+.sat-gallery-placeholder{display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;padding:15px;aspect-ratio:unset;min-height:150px}
+.sat-gallery-placeholder svg{width:26px;height:26px;color:#747a89}
+.sat-gallery-placeholder span{font-size:12px;color:#aeb5c4}
+.sat-services,.sat-news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sat-service,.sat-article{overflow:hidden;background:linear-gradient(140deg,#151820,#10131a);border:1px solid var(--line);border-radius:15px;min-width:0;display:flex;flex-direction:column}
+.sat-service{padding:23px;min-height:206px;align-items:flex-start;position:relative}
+.sat-service::before{content:"";height:2px;width:45px;border-radius:4px;position:absolute;top:0;left:20px;background:#dc393f}
+.sat-service:hover,.sat-article:hover{border-color:#943c45}
+.sat-service .sat-service-icon{display:grid;place-items:center;width:48px;height:42px;border-radius:9px;background:#eb41441c;border:1px solid #e2444933;color:#ff8e8d;margin-bottom:14px;font-size:15px;font-weight:700}
+.sat-110{height:55px;width:auto;max-width:145px;object-fit:contain;border-radius:6px;margin-bottom:9px}
+.sat-service h3{font:700 20px/1.22 SatSpace,Arial,sans-serif;margin-bottom:8px;letter-spacing:-.025em;text-transform:none}
+.sat-service p{font-size:13px;color:var(--muted);margin-bottom:16px}
+.sat-link{font-size:13px;font-weight:700;color:#ffa4a8!important;margin-top:auto}
+.sat-article-img{height:auto;aspect-ratio:16/9;position:relative;overflow:hidden}
+.sat-article-img img{width:100%;height:100%;display:block;object-fit:cover}
+.sat-article-img .sat-illustration{position:absolute;left:10px;bottom:10px;background:#080b14bb;border:1px solid #ffffff33;border-radius:5px;font-size:10px;padding:3px 7px}
+.sat-article-main{padding:20px;display:flex;flex-direction:column;flex:1}
+.sat-source{font-size:10px;font-weight:700;letter-spacing:.06em;color:#d1a8ab;display:block;margin-bottom:9px}
+.sat-article h3{font:700 18px/1.35 SatInter,Arial,sans-serif;letter-spacing:-.025em;margin-bottom:19px}
+.sat-footer{padding:35px var(--gutter);background:#0b0d13;border-top:1px solid #ffffff13}
+.sat-footer-in{display:grid;grid-template-columns:1fr 1.3fr;gap:28px;max-width:1300px;margin:auto}
+.sat-footer p{color:#b0b5c4;font-size:13px;margin:7px 0}
+.sat-footer a{color:#ffaaaa;font-weight:700;font-size:13px}
+.sat-menu{display:none;position:relative}
+.sat-menu summary{list-style:none;background:#171a24;border:1px solid #ffffff20;border-radius:8px;padding:7px 12px}
+.sat-menu div{background:#10131b;position:absolute;right:0;top:40px;min-width:150px;border-radius:10px;padding:10px;border:1px solid #ffffff25}
+.sat-menu a{display:block;padding:8px}
+@media(max-width:960px){.sat-top-in .sat-address{display:none}.sat-top-in{justify-content:flex-end;gap:12px}.sat-links{display:none}.sat-menu{display:block;margin-left:auto}.sat-nav-in{gap:12px}.sat-gallery{grid-template-columns:1.4fr 1fr}.sat-gallery-placeholder:last-child{display:none}}
+@media(max-width:700px){.sat-public{--gutter:18px}.sat-nav-in{height:65px;gap:8px}.sat-top-in{height:30px;font-size:10px}.sat-brand img{width:28px;height:38px}.sat-brand{gap:7px}.sat-brand strong{font-size:15px}.sat-brand small{font-size:8px}.sat-login{font-size:11px!important;padding:9px 10px}.sat-menu summary{font-size:11px;padding:6px}.sat-hero{height:570px;--h:570px}.sat-scene{top:0;left:50%;width:max(100%,calc(350px*1.777));transform:translateX(-50%)}.sat-hero-shade{background:linear-gradient(180deg,transparent 20%,#08090d25 40%,#08090d 73%)}.sat-hero-fade{display:none}.sat-hero-copy{bottom:11%;max-width:calc(100% - 36px)}.sat-hero-copy h1{font-size:36px}.sat-weather{right:18px;top:13px}.sat-weather summary{font-size:11px;padding:7px 10px}.sat-hero-copy .sat-kicker{font-size:11px}.sat-hero-copy p{font-size:15px}.sat-hero-actions{margin-top:17px}.sat-section{padding:30px 0}.sat-row{margin-bottom:16px}.sat-gallery,.sat-services,.sat-news,.sat-footer-in{grid-template-columns:1fr}.sat-gallery-placeholder{display:none}.sat-gallery-card{aspect-ratio:16/9}.sat-service{min-height:0;padding:19px}.sat-article-img{aspect-ratio:16/8}.sat-footer{padding:26px var(--gutter)}}
+@media(prefers-reduced-motion:reduce){.sat-rain{animation:none!important}}
+.sat-gallery-card{height:clamp(165px,15vw,230px);aspect-ratio:auto}
+.sat-gallery-controls{display:flex;align-items:center;gap:8px}
+.sat-gallery-controls button{background:#171a24;border:1px solid #ffffff25;border-radius:6px;padding:4px 10px}
+.sat-windows{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;mix-blend-mode:screen}
+.sat-scene[data-light="night"] .sat-windows{opacity:.72}
+.sat-scene[data-light="dusk"] .sat-windows{opacity:.3}
+@media(max-width:700px){.sat-gallery-card{height:auto;aspect-ratio:16/9}.sat-gallery-card:not(:first-child){display:none}.sat-hero{height:480px;--h:480px}.sat-hero-copy{bottom:7%}}
+.sat-top-in .sat-email{color:#f7dce1}
+.sat-scene[data-light="night"] .sat-mako{filter:brightness(.45) saturate(.54) contrast(1.03) sepia(.10) hue-rotate(175deg)}
+.sat-scene[data-light="night"][data-sky="rain"] .sat-mako{filter:brightness(.36) saturate(.42) contrast(1.05) sepia(.12) hue-rotate(175deg)}
+.sat-110{height:65px;margin-bottom:11px}
+.sat-service .sat-service-icon{height:65px;width:65px;margin-bottom:11px}
+@media(max-width:1150px){.sat-email{display:none}}
+
+.sat-article:nth-child(2) img{object-position:75% 48%;transform:scale(1.35)}.sat-article:nth-child(3) img{object-position:25% 60%;transform:scale(1.6)}
+
+
+/* V5 weather: independent photographic weather layers; no artificial global tint */
+.sat-scene[data-light] .sat-mako{filter:none!important}
+.sat-weather-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .65s ease;pointer-events:none}
+.sat-weather-image.is-active{opacity:1}
+.sat-sign{z-index:2}
+.sat-scene[data-light="night"] .sat-sign{filter:brightness(1.28) drop-shadow(0 0 4px #ffc85a99)}
+.sat-natural-rain{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;visibility:hidden}
+.sat-natural-rain.is-active{visibility:visible}
+.sat-hero-shade{background:linear-gradient(180deg,#06070c13,transparent 22%,transparent 57%,#07090d40 73%,#08090d 100%),linear-gradient(103deg,#07090d15,transparent 44%)}
+
+.sat-contact-grid{grid-template-columns:minmax(220px,1fr) minmax(0,1.5fr);gap:34px;align-items:center}
+.sat-contact-copy h2{font:700 30px SatSpace,Arial;margin:8px 0 18px;letter-spacing:-.03em}
+.sat-contact-copy .sat-overline{color:#ff666a;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+.sat-contact-copy p{max-width:420px;line-height:1.7;margin:9px 0 12px}
+.sat-map-link{display:inline-flex;align-items:center;padding:10px 14px;border-radius:9px;background:#b9222b;color:#fff!important;border:1px solid #f0444955}
+.sat-contact-sep{height:1px;background:#ffffff16;margin:22px 0}
+.sat-map-card{overflow:hidden;border-radius:15px;border:1px solid #2a2d36;background:#151820}
+.sat-map-card iframe{width:100%;height:300px;border:0;display:block;background:#e8e8e8}
+.sat-map-bottom{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 16px;color:#d4d8e0;font-size:12px}
+.sat-map-card .sat-map-help{margin:0;padding:0 16px 13px;font-size:11px;color:#9ba3b1}
+.sat-map-bottom a{white-space:nowrap}
+@media(max-width:700px){.sat-contact-grid{grid-template-columns:1fr;gap:20px}.sat-map-card iframe{height:250px}.sat-contact-copy h2{font-size:25px}}
+@media(prefers-reduced-motion:reduce){.sat-weather-image{transition:none}.sat-natural-rain{display:none!important}}
+.sat-map-frame{position:relative}.sat-map-tag{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);padding:9px 12px;background:#11151d;text-align:left;border:1px solid #ffffff24;border-radius:8px;box-shadow:0 3px 10px #0004;color:#fff;font-size:11px;line-height:1.55}.sat-map-tag strong,.sat-map-tag span,.sat-map-tag a{display:block}.sat-map-tag span{color:#c8ced9}.sat-map-tag a{font-size:11px}.sat-reload-map{border:0;background:transparent;color:#ffaaaa;cursor:pointer;font-size:11px;text-decoration:underline;padding:0 4px}
+.sat-natural-rain{z-index:1}
+.sat-hero-shade,.sat-hero-fade{z-index:2;pointer-events:none}
+.sat-scene.weather-cloud .sat-mako{filter:brightness(.83) saturate(.67)!important}
+.sat-weather summary{max-width:calc(100vw - 36px);overflow:hidden;text-overflow:ellipsis}
+
+@media(max-width:700px){}
+
+.v7-effects{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;isolation:isolate}
+.v7-rain,.v7-flash{position:absolute;inset:0;pointer-events:none}
+.v7-rain{display:none;opacity:1}
+.sat-hero[data-effect="rain"] .v7-rain,.sat-hero[data-effect="storm"] .v7-rain,.v7-effects[data-rain="true"] .v7-rain{display:block}
+.v7-rain i{position:absolute;left:var(--x);top:-55px;height:var(--l);width:var(--w);background:linear-gradient(180deg,transparent,rgba(210,234,255,.9) 85%,rgba(255,255,255,.86));opacity:var(--a);border-radius:3px;animation:v7fall var(--t) linear var(--delay) infinite;will-change:transform}
+@keyframes v7fall{from{transform:translate3d(0,-20px,0) rotate(var(--wind-angle,11deg))}to{transform:translate3d(var(--wind-drift,-130px),calc(100vh + 120px),0) rotate(var(--wind-angle,11deg))}}
+.sat-hero[data-density="1"] .v7-rain i:not([data-depth="1"]),.sat-hero[data-density="2"] .v7-rain i[data-depth="3"]{display:none}
+.v7-flash{opacity:0;background:radial-gradient(ellipse at 59% 3%,rgba(181,213,255,.44),rgba(131,174,247,.12) 36%,transparent 72%);}
+.v7-bolt{position:absolute;left:55%;top:-2%;height:27%;width:clamp(55px,7vw,115px);opacity:0;filter:drop-shadow(0 0 7px #c6e1ff) drop-shadow(0 0 20px #729bff);transform:rotate(-4deg)}
+.v7-bolt:before,.v7-branch{content:"";position:absolute;inset:0;background:#eef9ff;clip-path:polygon(64% 0,66% 0,53% 16%,57% 24%,46% 31%,36% 40%,43% 44%,46% 48%,35% 55%,24% 67%,28% 70%,31% 74%,12% 100%,27% 73%,20% 67%,43% 48%,33% 40%,54% 24%,50% 16%)}
+.v7-branch{clip-path:polygon(37% 39%,68% 49%,64% 51%,83% 64%,60% 52%,63% 50%,35% 41%);background:#c9deff}
+.sat-hero[data-effect="storm"] .v7-bolt,.sat-hero[data-effect="thunder"] .v7-bolt,.v7-effects[data-thunder="true"] .v7-bolt{animation:v7bolt 8s 0s infinite}
+.sat-hero[data-effect="storm"] .v7-flash,.sat-hero[data-effect="thunder"] .v7-flash,.v7-effects[data-thunder="true"] .v7-flash{animation:v7glow 8s 0s infinite}
+@keyframes v7bolt{0%,10%{opacity:0}11.5%{opacity:1}15.5%{opacity:0}100%{opacity:0}}
+@keyframes v7glow{0%,10%{opacity:0}11.5%{opacity:.85}17%{opacity:0}100%{opacity:0}}
+.sat-hero.fx-paused .v7-effects *{animation-play-state:paused!important}
+.sat-hero-copy,.sat-weather{z-index:4}
+@media(max-width:700px){.v7-rain i:nth-child(2n){display:none}.v7-bolt{height:26%;width:75px}}
+@media(prefers-reduced-motion:reduce){.sat-hero:not(.fx-test) .v7-effects{display:none!important}.sat-hero.fx-test .v7-effects{display:block!important}.sat-hero.fx-test .v7-rain i{animation:v7fall var(--t) linear var(--delay) infinite!important}.sat-hero.fx-test[data-effect="storm"] .v7-bolt,.sat-hero.fx-test[data-effect="thunder"] .v7-bolt{animation:v7bolt 8s 0s infinite!important}.sat-hero.fx-test[data-effect="storm"] .v7-flash,.sat-hero.fx-test[data-effect="thunder"] .v7-flash{animation:v7glow 8s 0s infinite!important}}
+.sat-weather-control{position:fixed;right:clamp(14px,2.4vw,32px);bottom:clamp(14px,2.4vw,32px);z-index:24;display:grid;justify-items:end;gap:10px}.sat-weather-trigger{width:54px;height:54px;display:grid;place-content:center;gap:1px;border:1px solid #ffffff3b;border-radius:18px;background:linear-gradient(145deg,#1a202bd9,#0b0e15eb);box-shadow:0 12px 30px #0008,0 0 0 1px #ffffff0a inset;backdrop-filter:blur(15px);color:#f6f8fc}.sat-weather-trigger>span{font-size:21px;line-height:1;color:#ffbb75}.sat-weather-trigger small{font:700 8px/1 SatInter,Arial,sans-serif;letter-spacing:.05em}.sat-weather-trigger.is-manual{border-color:#f04b5199;background:linear-gradient(145deg,#43191fd9,#15111aeb)}.sat-weather-trigger.is-manual>span{color:#ff8d93}.sat-weather-picker{width:min(292px,calc(100vw - 28px));padding:13px;border:1px solid #ffffff2c;border-radius:17px;background:linear-gradient(145deg,#171d29ed,#0c0f16f2);box-shadow:0 18px 48px #000b,0 0 0 1px #f0444924 inset;backdrop-filter:blur(18px)}.sat-weather-picker-head{display:flex;justify-content:space-between;gap:10px;padding:2px 3px 11px}.sat-weather-picker-head div{display:grid;gap:2px}.sat-weather-picker-head strong{font:700 14px/1.2 SatSpace,Arial,sans-serif}.sat-weather-picker-head span{color:#b8bfcb;font-size:10px;line-height:1.35}.sat-weather-picker-head button{width:24px;height:24px;border:0;border-radius:7px;background:#ffffff0d;color:#d9dee8;font-size:20px;line-height:1}.sat-weather-options{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sat-weather-options button{min-height:52px;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid transparent;border-radius:10px;background:#ffffff08;color:#e8ebf1;text-align:left}.sat-weather-options button:hover{background:#ffffff12;border-color:#ffffff19}.sat-weather-options button.is-selected{border-color:#f044498c;background:linear-gradient(135deg,#69242bcc,#2a1820cc);box-shadow:0 0 0 1px #ff777728 inset}.sat-weather-options i{width:20px;display:grid;place-items:center;color:#ff9b9f;font-style:normal;font-size:18px}.sat-weather-options span{display:grid;gap:1px;min-width:0}.sat-weather-options b{font-size:10px;line-height:1.15}.sat-weather-options small{color:#aeb5c4;font-size:9px;line-height:1.15}.sat-weather-options button.is-selected small{color:#ffd0d3}@media(max-width:700px){.sat-weather-control{right:14px;bottom:14px}.sat-weather-trigger{width:48px;height:48px;border-radius:16px}.sat-weather-picker{width:min(284px,calc(100vw - 28px));padding:11px}.sat-weather-options button{min-height:48px;padding:7px}.sat-weather-options b{font-size:9px}.sat-weather-options small{font-size:8px}}

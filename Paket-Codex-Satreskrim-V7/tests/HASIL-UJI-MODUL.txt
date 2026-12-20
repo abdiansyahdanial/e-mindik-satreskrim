@@ -1,0 +1,16 @@
+✔ BMKG maps clear, light/moderate/heavy rain, thunder-only, storm (1.702805ms)
+✔ Open-Meteo maps current model data and uses day/night (0.386322ms)
+✔ reject missing/stale results and unsupported source (0.711735ms)
+✔ use BMKG first, Open-Meteo on failure, never fabricate (1.552157ms)
+✔ optional fixed endpoint is used without contacting other sources if valid (0.44344ms)
+✔ optional invalid endpoint falls back to public BMKG (0.518821ms)
+✔ fallback derives local WITA regardless of device timezone (0.286917ms)
+✔ exact 235 particle definitions (0.429772ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 235.943476
