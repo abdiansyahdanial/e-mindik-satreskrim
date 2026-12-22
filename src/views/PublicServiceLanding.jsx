@@ -32,7 +32,23 @@ function WeatherEffects({rain,thunder,effect}){
   <div className="v7-bolt" onAnimationIteration={e=>{if(e.animationName==="v7bolt")e.currentTarget.style.left=(27+Math.random()*46)+"%";}}><div className="v7-branch"></div></div>
  </div>;
 }
-export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="https://www.polri.go.id/layanan/sp2hp",galleryItems=[],weatherEndpoint=null}){
+const newsDate = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
+function externalUrl(value){try{const url=new URL(value);return url.protocol==='https:'?url:null;}catch{return null;}}
+function sourceLabel(item){
+ if(item.source_name)return item.source_name;
+ const host=externalUrl(item.external_url)?.hostname.replace(/^www\./,'').toLowerCase();
+ if(host==='polreskolakatimur.com')return 'Website Resmi Polres Kolaka Timur';
+ if(host==='instagram.com')return 'Instagram Polres Kolaka Timur';
+ if(host==='facebook.com'||host==='fb.com')return 'Facebook Polres Kolaka Timur';
+ if(host?.endsWith('.polri.go.id'))return host;
+ return 'Sumber Eksternal';
+}
+function CmsNews({items}){
+ const [selected,setSelected]=useState(null);const dialogRef=useRef(null);const openerRef=useRef(null);
+ useEffect(()=>{if(!selected)return;dialogRef.current?.focus();const close=e=>{if(e.key==='Escape')setSelected(null);};window.addEventListener('keydown',close);return()=>{window.removeEventListener('keydown',close);openerRef.current?.focus();};},[selected]);
+ return <><div className="sat-cms-news"><div className="sat-row"><div className="sat-heading"><span className="sat-overline">Informasi terkini</span><h2>Berita Polres Kolaka Timur</h2></div></div><div className="sat-news">{items.slice(0,6).map(item=>{const external=item.type==='external',url=external?externalUrl(item.external_url):null;const open=()=>{openerRef.current=document.activeElement;setSelected(item);};return <article className="sat-article" key={item.id}><div className="sat-article-img">{item.image_url?<img src={item.image_url} alt={item.cover_alt||item.title} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=mako;}}/>:<div className="sat-article-fallback" aria-label="Gambar sampul tidak tersedia">SATRESKRIM</div>}</div><div className="sat-article-main"><span className="sat-source">{sourceLabel(item)}</span><h3>{item.title}</h3><p className="sat-article-excerpt">{item.excerpt}</p><time dateTime={item.published_date}>{newsDate.format(new Date(`${item.published_date}T00:00:00+08:00`))}</time>{external&&url?<a className="sat-link" href={url.href} target="_blank" rel="noopener noreferrer">Baca selengkapnya ↗</a>:external?<span className="sat-link sat-link-muted">Tautan tidak tersedia</span>:<button className="sat-link sat-news-open" type="button" onClick={open}>Baca selengkapnya →</button>}</div></article>})}</div></div>{selected&&<div className="sat-news-modal" role="dialog" aria-modal="true" aria-labelledby="sat-news-title" ref={dialogRef} tabIndex={-1}><div className="sat-news-modal-card"><button className="sat-news-close" type="button" onClick={()=>setSelected(null)} aria-label="Tutup berita">×</button><span className="sat-source">{sourceLabel(selected)}</span><h2 id="sat-news-title">{selected.title}</h2><time dateTime={selected.published_date}>{newsDate.format(new Date(`${selected.published_date}T00:00:00+08:00`))}</time><p className="sat-news-body">{selected.content}</p></div></div>}</>;
+}
+export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="https://www.polri.go.id/layanan/sp2hp",galleryItems=[],newsItems=[],units=[],weatherEndpoint=null}){
  const root=useRef(null),hero=useRef(null);
  const [now,setNow]=useState(()=>new Date());
  const [weather,setWeather]=useState(null);
@@ -44,7 +60,9 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  const [paused,setPaused]=useState(false);
  const [weatherMode,setWeatherMode]=useState("auto");
  const [weatherControlOpen,setWeatherControlOpen]=useState(false);
- const gallery=Array.isArray(galleryItems)?galleryItems.filter(x=>x && typeof x.src==="string" && x.src):[];
+ const gallery=Array.isArray(galleryItems)?galleryItems.filter(x=>x && typeof (x.src||x.image_url)==="string" && (x.src||x.image_url)).map(x=>({...x,src:x.src||x.image_url,alt:x.alt||x.alt_text,caption:x.caption||x.title})):[];
+ const news=Array.isArray(newsItems)?newsItems.filter(item=>item?.status==='published'&&item.title&&item.excerpt):[];
+ const supporting=(units||[]).filter(x=>x.group_type==="supporting"); const operational=(units||[]).filter(x=>x.group_type==="operational");
  useEffect(()=>{
   const tick=()=>setNow(new Date());const timer=setInterval(tick,30000);
   const sync=()=>{setIsHidden(document.hidden);if(!document.hidden)tick();};
@@ -98,14 +116,14 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  function handleKey(event){if(event.key==="Escape"){for(const x of root.current?.querySelectorAll("details[open]")||[])x.removeAttribute("open");setWeatherControlOpen(false);}}
  const chooseWeatherMode=(nextMode)=>{setWeatherMode(nextMode);setWeatherControlOpen(false);};
  return (
-<div className="sat-public" ref={root} onClick={handleClick} onKeyDown={handleKey}>
+<div className={'sat-public'+(news.length?' has-cms-news':'')} ref={root} onClick={handleClick} onKeyDown={handleKey}>
  <div className="sat-top"><div className="sat-top-in">
  <a className="sat-email" href="mailto:siagareskrimkolakatimur@resersedigital.com">siagareskrimkolakatimur@resersedigital.com</a><a className="sat-address" href={mapLink} target="_blank" rel="noopener noreferrer">Jl. Muh. Nur Latamoro No. 115, Tirawuta, Kolaka Timur</a>
  <a href="tel:110">☎ &nbsp;Hotline 110</a><button data-action="login" type="button">Masuk Portal</button>
  </div></div>
  <header className="sat-nav"><div className="sat-nav-in">
  <a className="sat-brand" href="#beranda" data-scroll="beranda"><img src={brand} alt="Logo Satreskrim"/><div><strong>SATRESKRIM</strong><small>POLRES KOLAKA TIMUR</small></div></a>
- <nav className="sat-links" aria-label="Menu utama"><a href="#beranda" data-scroll="beranda">Beranda</a><a href="#galeri" data-scroll="galeri">Galeri</a><a href="#layanan" data-scroll="layanan">Layanan</a><a href="#berita" data-scroll="berita">Berita</a><a href="#kontak" data-scroll="kontak">Kontak</a></nav>
+ <nav className="sat-links" aria-label="Menu utama"><a href="#beranda" data-scroll="beranda">Beranda</a><a href="#galeri" data-scroll="galeri">Galeri</a><a href="#struktur" data-scroll="struktur">Struktur Unit</a><a href="#layanan" data-scroll="layanan">Layanan</a><a href="#berita" data-scroll="berita">Berita</a><a href="#kontak" data-scroll="kontak">Kontak</a></nav>
  <details className="sat-menu"><summary>Menu</summary><div><a href="#beranda" data-scroll="beranda">Beranda</a><a href="#galeri" data-scroll="galeri">Galeri</a><a href="#layanan" data-scroll="layanan">Layanan</a><a href="#berita" data-scroll="berita">Berita</a><a href="#kontak" data-scroll="kontak">Kontak</a></div></details>
  <button className="sat-login" type="button" data-action="login">⇥ &nbsp;Login Personel</button>
  </div></header>
@@ -118,13 +136,14 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  <WeatherEffects key={visualState.effect} rain={rain} thunder={thunder} effect={visualState.effect}/>
  <div className="sat-hero-shade"></div><div className="sat-hero-fade"></div>
  <details className="sat-weather"><summary>{weatherLabel}</summary><div className="sat-popover"><strong>Prakiraan cuaca · Rate-rate, Tirawuta</strong><p>{weatherDetail}</p><p>{weatherTime}</p><p>Animasi merupakan ilustrasi kondisi prakiraan, bukan deteksi petir saat ini.</p><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.11.01.1002" target="_blank" rel="noopener noreferrer">Sumber BMKG ↗</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></div></details>
- <div className="sat-hero-copy"><span className="sat-kicker">SATRESKRIM</span><h1>Polres Kolaka Timur</h1><p>Informasi Layanan Kepolisian</p><div className="sat-hero-actions"><a className="sat-button" href="#layanan" data-scroll="layanan">Layanan kepolisian ↘</a></div></div>
+ <div className="sat-hero-copy"><span className="sat-kicker">SATRESKRIM</span><h1>Polres Kolaka Timur</h1><p>Informasi Layanan Kepolisian</p><div className="sat-hero-actions"><a className="sat-button" href="#layanan" data-scroll="layanan">Layanan kepolisian ↘</a><button className="sat-button sat-dumas" type="button" data-action="login">Portal Input Dumas SPKT</button></div></div>
  </section>
  <main className="sat-main">
  <section className="sat-section" id="galeri">
  <div className="sat-row"><div className="sat-heading"><span className="sat-overline">Dokumentasi Satreskrim</span><h2>Galeri kegiatan</h2></div><span className="sat-subtle">{gallery.length ? <span className="sat-gallery-controls"><button type="button" onClick={() => setIndex(i => (i + gallery.length - 1) % gallery.length)} aria-label="Foto sebelumnya">‹</button><button type="button" onClick={() => setPaused(p => !p)}>{paused ? "Putar" : "Jeda"}</button><button type="button" onClick={() => setIndex(i => (i + 1) % gallery.length)} aria-label="Foto berikutnya">›</button></span> : "Foto kegiatan akan ditambahkan"}</span></div>
  {gallery.length ? <div className="sat-gallery">{Array.from({length: Math.min(3, gallery.length)}, (_, i) => gallery[(index + i) % gallery.length]).map((item,i) => <div key={item.src + i} className="sat-gallery-card"><img src={item.src} alt={item.alt || "Dokumentasi kegiatan Satreskrim"} loading="lazy"/>{item.caption && <div className="sat-mask"><strong>{item.caption}</strong></div>}</div>)}</div> : (<div className="sat-gallery"><div className="sat-gallery-card"><img src={mako} alt="Ilustrasi Mako"/><div className="sat-mask"><small>Ilustrasi Mako</small><strong>Polres Kolaka Timur</strong></div></div><div className="sat-gallery-card sat-gallery-placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-4 4 3 4-5 5 6"/></svg><span>Dokumentasi kegiatan<br/>Menunggu foto resmi</span></div><div className="sat-gallery-card sat-gallery-placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-4 4 3 4-5 5 6"/></svg><span>Dokumentasi berikutnya<br/>Menunggu foto resmi</span></div></div>)}
  </section>
+ <section className="sat-section sat-structure" id="struktur"><div className="sat-row"><div className="sat-heading"><span className="sat-overline">Organisasi</span><h2>Struktur Unit Satreskrim</h2></div></div><div className="sat-org-root">SATRESKRIM</div><div className="sat-org-line" aria-hidden="true"></div><div className="sat-org-group"><h3>Urusan pendukung</h3><div className="sat-org-grid supporting">{supporting.map(unit=><div className="sat-org-card" key={unit.code}><div className="sat-unit-logo">{unit.image_url?<img src={unit.image_url} alt={unit.name}/>:<span aria-hidden="true">♜</span>}</div><strong>{unit.name}</strong></div>)}</div></div><div className="sat-org-group"><h3>Unit operasional</h3><div className="sat-org-grid operational">{operational.map(unit=><div className="sat-org-card" key={unit.code}><div className="sat-unit-logo">{unit.image_url?<img src={unit.image_url} alt={unit.name}/>:<span aria-hidden="true">♜</span>}</div><strong>{unit.name}</strong></div>)}</div></div></section>
  <section className="sat-section" id="layanan">
  <div className="sat-row"><div className="sat-heading"><span className="sat-overline">Akses cepat</span><h2>Layanan kepolisian</h2></div></div>
  <div className="sat-services">
@@ -133,6 +152,7 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  <a className="sat-service" href="https://emp.bareskrim.polri.go.id/" target="_blank" rel="noopener noreferrer"><span className="sat-service-icon">e-MP</span><h3>E-Manajemen Penyidikan</h3><p>Portal resmi Bareskrim Polri untuk personel.</p><span className="sat-link">Buka e-MP ↗</span></a>
  </div></section>
  <section className="sat-section" id="berita">
+ {news.length>0&&<CmsNews items={news}/>}
  <div className="sat-row"><div className="sat-heading"><span className="sat-overline">Tribrata News · Polda Sultra</span><h2>Berita Polres Kolaka Timur</h2></div><a className="sat-link" href="https://tribratanews.sultra.polri.go.id/?s=Polres+Kolaka+Timur" target="_blank" rel="noopener noreferrer">Semua berita ↗</a></div>
  <div className="sat-news"><a className="sat-article" href="https://tribratanews.sultra.polri.go.id/laporan-pengungkapan-tp-curat-curanmor-oleh-sat-reskrim-polres-kolaka-timur/" target="_blank" rel="noopener noreferrer"><div className="sat-article-img"><img src={mako} alt="Ilustrasi Mako, bukan foto peristiwa" loading="lazy"/><span className="sat-illustration">Ilustrasi Mako</span></div><div className="sat-article-main"><span className="sat-source">TRIBRATA NEWS POLDA SULTRA</span><h3>Satreskrim Polres Kolaka Timur ungkap kasus curanmor</h3><span className="sat-link">Baca selengkapnya ↗</span></div></a><a className="sat-article" href="https://tribratanews.sultra.polri.go.id/polres-kolaka-timur-antisipasi-gangguan-kamtibmas-di-depan-umkm-koltim/" target="_blank" rel="noopener noreferrer"><div className="sat-article-img"><img src={mako} alt="Ilustrasi Mako, bukan foto peristiwa" loading="lazy"/><span className="sat-illustration">Ilustrasi Mako</span></div><div className="sat-article-main"><span className="sat-source">TRIBRATA NEWS POLDA SULTRA</span><h3>Patroli malam antisipasi gangguan kamtibmas di kawasan UMKM Koltim</h3><span className="sat-link">Baca selengkapnya ↗</span></div></a><a className="sat-article" href="https://tribratanews.sultra.polri.go.id/polres-kolaka-timur-amankan-dua-pria-membawa-sajam-di-jalan-poros-koltim-kolaka/" target="_blank" rel="noopener noreferrer"><div className="sat-article-img"><img src={mako} alt="Ilustrasi Mako, bukan foto peristiwa" loading="lazy"/><span className="sat-illustration">Ilustrasi Mako</span></div><div className="sat-article-main"><span className="sat-source">TRIBRATA NEWS POLDA SULTRA</span><h3>Polres Kolaka Timur amankan dua pembawa senjata tajam</h3><span className="sat-link">Baca selengkapnya ↗</span></div></a></div>
  </section></main>

@@ -11,6 +11,8 @@ import MindikGeneratorView from './views/mindik/MindikGeneratorView';
 import ArchivesView from './views/ArchivesView';
 import PersonnelView, { cleanOfficerName } from './views/PersonnelView';
 import AdminTemplateStudio from './views/AdminTemplateStudio';
+import WebsiteManagementView from './views/WebsiteManagementView';
+import { getPublicContent } from './services/publicContentService';
 import {
   toCanonicalMindikCode,
   normalizeLpNumber,
@@ -54,6 +56,7 @@ export default function App() {
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [initialSessionStatus, setInitialSessionStatus] = useState('checking');
   const [isPublicLoginOpen, setIsPublicLoginOpen] = useState(false);
+  const [publicContent, setPublicContent] = useState({ gallery: [], news: [], units: [] });
   const initialSessionStatusRef = useRef('checking');
   const isSpktUser = isSpktRole(userRole);
 
@@ -68,7 +71,7 @@ export default function App() {
     // akan divalidasi lebih lanjut oleh guard useEffect di bawah.
     try {
       const saved = sessionStorage.getItem('emindik_active_tab');
-      const validTabs = ['dashboard', 'dumas', 'cases', 'generator', 'archives', 'personnel', 'admin-templates'];
+      const validTabs = ['dashboard', 'dumas', 'cases', 'generator', 'archives', 'personnel', 'admin-templates', 'website-management'];
       if (saved && validTabs.includes(saved)) return saved;
     } catch {}
     return 'dashboard';
@@ -120,10 +123,8 @@ export default function App() {
             .maybeSingle();
 
           const meta = u.user_metadata || {};
-          const isSuper = u.id === '75abae80-e013-4987-a5e7-f1107d2ab265' || 
-                          u.email?.includes('kasat') || 
-                          u.email?.includes('super') ||
-                          profile?.role === 'super_admin';
+          // Role is authoritative only when read from the official profile record.
+          const isSuper = profile?.role === 'super_admin';
 
           // Determine if approved: ONLY if status is 'active' or user is super_admin
           const isApproved = isSuper || (profile?.status === 'active');
@@ -144,7 +145,7 @@ export default function App() {
           if (isMounted) {
             initialSessionStatusRef.current = 'session';
             setInitialSessionStatus('session');
-            const finalRole = isSuper ? 'super_admin' : (profile?.role || meta.role || 'anggota');
+            const finalRole = profile?.role || 'anggota';
             const spktAccount = isSpktRole(finalRole);
             setUser(u);
             setUserRole(finalRole);
@@ -199,6 +200,12 @@ export default function App() {
       isMounted = false;
       authSubscription?.subscription?.unsubscribe();
     };
+  }, []);
+
+  useEffect(() => {
+    getPublicContent().then(setPublicContent).catch(() => {
+      // Landing keeps its approved placeholders when the isolated CMS migration is not applied yet.
+    });
   }, []);
 
   // 2. Fetch Supabase Data Purely (Tunggu user & userRole; isolasi data sensitif untuk role spkt)
@@ -451,7 +458,7 @@ export default function App() {
       return;
     }
 
-    if (userRole && userRole !== 'super_admin' && (activeTab === 'personnel' || activeTab === 'admin-templates')) {
+    if (userRole && userRole !== 'super_admin' && (activeTab === 'personnel' || activeTab === 'admin-templates' || activeTab === 'website-management')) {
       setActiveTab('dashboard');
       showToast('Akses dibatasi: Menu ini hanya dapat diakses oleh Super Admin Satreskrim.');
     }
@@ -471,7 +478,7 @@ export default function App() {
       }
       return;
     }
-    if (userRole && userRole !== 'super_admin' && (nextTab === 'personnel' || nextTab === 'admin-templates')) {
+    if (userRole && userRole !== 'super_admin' && (nextTab === 'personnel' || nextTab === 'admin-templates' || nextTab === 'website-management')) {
       setActiveTab('dashboard');
       showToast('Akses dibatasi: Menu ini hanya dapat diakses oleh Super Admin Satreskrim.');
       return;
@@ -1609,7 +1616,7 @@ export default function App() {
   if (!user) {
     const isRootPath = typeof window !== 'undefined' && window.location.pathname === '/';
     if (isRootPath && initialSessionStatus === 'no-session' && !isPublicLoginOpen) {
-      return <PublicServiceLanding onOpenLogin={() => setIsPublicLoginOpen(true)} />;
+      return <PublicServiceLanding onOpenLogin={() => setIsPublicLoginOpen(true)} galleryItems={publicContent.gallery} newsItems={publicContent.news} units={publicContent.units} />;
     }
     return <LoginPage onLoginSuccess={handleLoginSuccess} />;
   }
@@ -1841,6 +1848,10 @@ export default function App() {
                 handleNavigateTab('generator');
               }}
             />
+          )}
+
+          {!isSpktUser && activeTab === 'website-management' && userRole === 'super_admin' && (
+            <WebsiteManagementView userRole={userRole} onToast={showToast} />
           )}
         </main>
       </div>

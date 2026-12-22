@@ -163,13 +163,9 @@ export default function LoginPage({ onLoginSuccess }) {
         .maybeSingle();
 
       const userMeta = user.user_metadata || {};
-      const isSuper = user.email?.includes('super') || 
-                      user.email?.includes('kasat') || 
-                      user.id === '75abae80-e013-4987-a5e7-f1107d2ab265' ||
-                      profileData?.role === 'super_admin';
-
-      const currentStatus = profileData?.status || userMeta.status || 'pending';
-      const isApproved = isSuper || currentStatus === 'active';
+      const isSuper = profileData?.role === 'super_admin';
+      const currentStatus = profileData?.status || 'pending';
+      const isApproved = currentStatus === 'active';
 
       if (!isApproved) {
         // Akun kedinasan belum disetujui oleh Administrator
@@ -194,6 +190,9 @@ export default function LoginPage({ onLoginSuccess }) {
       }
 
       let finalProfile;
+      if (!profileData) {
+        throw new Error('PROFILE_NOT_FOUND');
+      }
       if (!profileData) {
         const assignedRole = isSuper ? 'super_admin' : (userMeta.role || 'anggota');
         const assignedStatus = isSuper ? 'active' : (userMeta.status || 'pending');
@@ -225,7 +224,7 @@ export default function LoginPage({ onLoginSuccess }) {
           }
         ]).catch(() => {});
       } else {
-        const isApproved = isSuper || profileData.status === 'active';
+        const isApproved = profileData.status === 'active';
         const resolvedRole = isSuper ? 'super_admin' : (profileData.role || 'anggota');
         const resolvedStatus = isApproved ? 'active' : (profileData.status || 'pending');
 

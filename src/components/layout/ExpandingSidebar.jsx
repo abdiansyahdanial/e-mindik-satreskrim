@@ -13,7 +13,8 @@ import {
   Shield,
   UserCog,
   Radio,
-  FilePlus
+  FilePlus,
+  PanelsTopLeft
 } from 'lucide-react';
 import logoImg from '../../assets/logo.png';
 import { isSpktRole } from '../../utils/rbacHelper';
@@ -101,6 +102,14 @@ export default function ExpandingSidebar({
       badge: 'STORAGE',
       badgePurple: true,
       roles: ['super_admin'], // Khusus Super Admin
+    },
+    {
+      id: 'website-management',
+      label: 'Pengelolaan Website',
+      icon: PanelsTopLeft,
+      badge: 'CMS',
+      badgePurple: true,
+      roles: ['super_admin'],
     },
   ];
 
