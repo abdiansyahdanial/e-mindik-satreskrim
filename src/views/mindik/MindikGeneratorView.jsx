@@ -4449,6 +4449,32 @@ export default function MindikGeneratorView({
       return;
     }
 
+    const canonicalTemplateCode = toCanonicalMindikCode(
+      currentTemplate.code || currentTemplate.template_code || selectedTemplateCode,
+      currentTemplate.title || currentTemplate.name || ''
+    );
+    const templateUsesBaSignerJabatan = (Array.isArray(currentTemplate.dynamic_fields) ? currentTemplate.dynamic_fields : [])
+      .some((field) => String(field?.field_key || field?.key || '').toUpperCase() === 'PENANDATANGAN_BA_JABATAN');
+    if (templateUsesBaSignerJabatan && !String(formValues.PENYIDIK_JABATAN || currentCase?.penyidik_1_jabatan || '').trim()) {
+      setFeedbackNotice({
+        type: 'warning',
+        message: 'Lengkapi jabatan personel penandatangan BA sebelum mengunduh .docx.'
+      });
+      return;
+    }
+    if (canonicalTemplateCode === 'SPRIN_BAWA_LEWAT_KAP') {
+      const tempat = String(formValues.TEMPAT_BAWA_HADAP || '').trim();
+      const tanggal = toIsoDateString(formValues.TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE || '');
+      const jam = String(formValues.WAKTU_BAWA_HADAP_TIME || '').trim();
+      if (!tempat || !tanggal || !/^([01]\d|2[0-3]):[0-5]\d$/.test(jam)) {
+        setFeedbackNotice({
+          type: 'warning',
+          message: 'Lengkapi tempat, tanggal pelaksanaan, dan jam pelaksanaan (WITA) untuk Sprin Membawa/Menghadapkan Tersangka sebelum mengunduh .docx.'
+        });
+        return;
+      }
+    }
+
     setIsGenerating(true);
     setFeedbackNotice(null);
 

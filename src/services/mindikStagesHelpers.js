@@ -2172,6 +2172,9 @@ export const TAHAP_6_SPECIFIC_TAG_KEYS = [
   'URAIAN_BAWA_SAKSI',
   'URAIAN_BAWA_TSK',
   'URAIAN_BAWA_HADAP',
+  // Pelaksanaan khusus Sprin Membawa/Menghadapkan Tersangka Lewat Waktu Penangkapan.
+  'TEMPAT_BAWA_HADAP',
+  'WAKTU_BAWA_HADAP',
   // Pengiriman Kembali SPDP Setelah P-20 (8)
   'NO_SURAT_P20',
   'TGL_SURAT_P20',
@@ -2201,6 +2204,8 @@ export const TAHAP_6_TAG_KEYS = Array.from(new Set([
 export const TAHAP_6_PERSIST_KEYS = Array.from(new Set([
   ...TAHAP_6_TAG_KEYS,
   ...TAHAP_6_WAKTU_SUFFIXES.flatMap((s) => [`TANGGAL_${s}_DATE`, `TANGGAL_${s}_ISO`, `JAM_${s}_TIME`]),
+  'TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE',
+  'WAKTU_BAWA_HADAP_TIME',
   'TANGGAL_LAPOR_VER_DATE',
   'JAM_LAPOR_VER_TIME',
   'TANGGAL_TEMU_VER_DATE',
@@ -2622,6 +2627,32 @@ export function resolveTahap6TagValues({
   resolved.URAIAN_BAWA_SAKSI = resolveInputOrSaved('URAIAN_BAWA_SAKSI');
   resolved.URAIAN_BAWA_TSK = resolveInputOrSaved('URAIAN_BAWA_TSK');
   resolved.URAIAN_BAWA_HADAP = resolveInputOrSaved('URAIAN_BAWA_HADAP');
+  resolved.TEMPAT_BAWA_HADAP = resolveInputOrSaved('TEMPAT_BAWA_HADAP');
+  const tanggalPelaksanaanBawaHadap = pickFirstClean(
+    cleanInput.TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE,
+    cleanInput.tanggal_pelaksanaan_bawa_hadap_date,
+    savedState.TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE
+  );
+  const waktuPelaksanaanBawaHadap = pickFirstClean(
+    cleanInput.WAKTU_BAWA_HADAP_TIME,
+    cleanInput.waktu_bawa_hadap_time,
+    savedState.WAKTU_BAWA_HADAP_TIME
+  );
+  const pelaksanaanBawaHadapTags = buildWaktuBATags(
+    tanggalPelaksanaanBawaHadap,
+    waktuPelaksanaanBawaHadap,
+    'BAWA_HADAP',
+    ''
+  );
+  // Pecahan tanggal khusus ini berasal dari satu tanggal pelaksanaan; tag
+  // JAM_BAWA_HADAP tetap berasal dari pemetaan BA yang sudah berlaku.
+  ['HARI_BAWA_HADAP', 'TANGGAL_BAWA_HADAP', 'BULAN_BAWA_HADAP', 'TAHUN_BAWA_HADAP'].forEach((key) => {
+    resolved[key] = pelaksanaanBawaHadapTags[key] || '';
+  });
+  resolved.TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE = tanggalPelaksanaanBawaHadap;
+  // Template sudah menulis label WITA, sehingga hanya kirim angka jam.
+  resolved.WAKTU_BAWA_HADAP = pelaksanaanBawaHadapTags.JAM_BAWA_HADAP || '';
+  resolved.WAKTU_BAWA_HADAP_TIME = waktuPelaksanaanBawaHadap;
 
   // 7. Pengiriman Kembali SPDP Setelah P-20 (8 tag)
   resolved.NO_SURAT_P20 = resolveInputOrSaved('NO_SURAT_P20', p20Ref.docNo || cleanInput.NO_P20_KN || cleanInput.SURAT_P20);

@@ -271,6 +271,19 @@ const INSTANSI_UPPER_ACRONYMS = new Set([
   'RSUD', 'BUMN', 'PT', 'CV'
 ]);
 
+// Khusus label jabatan pada blok tanda tangan BA. Data master tetap disimpan
+// apa adanya; normalisasi ini hanya untuk nilai yang dicetak pada template.
+function formatJabatanPenandatanganBa(value = '') {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  return raw.split(/(\s+)/).map((part) => {
+    if (!part || /^\s+$/.test(part)) return part;
+    const normalized = part.replace(/[^A-Za-z]/g, '').toUpperCase();
+    if (INSTANSI_UPPER_ACRONYMS.has(normalized) || ['NRP', 'SPKT'].includes(normalized)) return part.toUpperCase();
+    return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+  }).join('');
+}
+
 const INSTANSI_LOWER_CONNECTORS = new Set([
   'di', 'ke', 'dari', 'dan', 'atau', 'pada', 'atas', 'tentang', 'untuk', 'yang', 'dengan'
 ]);
@@ -5714,6 +5727,14 @@ const templateArrayBufferCache = new Map();
   finalPayload.penyidik_jabatan = finalPenyidikJabPair.titleCase;
   finalPayload.PENYIDIK_JABATAN_UPPER = finalPenyidikJabPair.upperCase;
   finalPayload.penyidik_jabatan_upper = finalPenyidikJabPair.upperCase;
+
+  // Mengikuti personel yang sama dengan {PENYIDIK_NAMA}/{PANGKAT}/{NRP}.
+  // Jangan menurunkan jabatan dari pangkat untuk tag BA ini: bila master/input
+  // tidak menyediakan jabatan, biarkan kosong agar validasi ekspor meminta data.
+  const penandatanganBaJabatanRaw = cleanInput.PENYIDIK_JABATAN || cleanInput.penyidik_jabatan ||
+    activeCase?.penyidik_1_jabatan || activeCase?.penyidik_jabatan || matchedPenyidikDir?.jabatan || '';
+  finalPayload.PENANDATANGAN_BA_JABATAN = formatJabatanPenandatanganBa(penandatanganBaJabatanRaw);
+  finalPayload.penandatangan_ba_jabatan = finalPayload.PENANDATANGAN_BA_JABATAN;
 
     // JANGAN MEMUTASI PENYIDIK_1_PANGKAT MENJADI LENGKAP!
     // Personel 1 s.d. 5 di bagian daftar tugas "DIPERINTAHKAN Kepada" WAJIB pangkat singkat (AIPDA, BRIPKA, dll.)

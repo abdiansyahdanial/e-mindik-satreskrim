@@ -322,6 +322,20 @@ export default function Tahap6FormPanel({
               <div style={{ fontSize: '11px', color: '#94A3B8' }}>
                 Rujukan SP.Kap: <strong style={{ color: '#FFFFFF' }}>{formValues.NO_SPRIN_KAP || '(otomatis dari arsip Penangkapan)'}</strong>
               </div>
+              <div>
+                <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tempat Membawa dan Menghadapkan Tersangka</label>
+                <input type="text" value={formValues.TEMPAT_BAWA_HADAP ?? ''} onChange={(e) => handleInputChange('TEMPAT_BAWA_HADAP', e.target.value)} placeholder="Lokasi pelaksanaan membawa dan menghadapkan" className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Pelaksanaan Membawa/Menghadapkan</label>
+                  <MindikDatePicker compact value={toIsoDateString(formValues.TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE) || ''} onChange={(iso) => handleInputChange('TANGGAL_PELAKSANAAN_BAWA_HADAP_DATE', iso)} />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jam Pelaksanaan (WITA)</label>
+                  <MindikTimePicker value={formValues.WAKTU_BAWA_HADAP_TIME ?? ''} onChange={(time) => handleInputChange('WAKTU_BAWA_HADAP_TIME', time)} />
+                </div>
+              </div>
               <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Uraian Pelaksanaan Membawa / Menghadapkan Tersangka</label>
               <textarea rows={2} value={formValues.URAIAN_BAWA_HADAP ?? ''} onChange={(e) => handleInputChange('URAIAN_BAWA_HADAP', e.target.value)} placeholder="Uraikan kronologis membawa tersangka setelah lewat waktu penangkapan..." className="form-input" style={{ width: '100%', fontSize: '11.5px', padding: '6px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }} />
             </div>
