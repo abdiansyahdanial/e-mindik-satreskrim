@@ -1,7 +1,10 @@
 import { toCanonicalMindikCode } from '../constants/mindikChainRegistry.js';
 import {
+  filterArchivedDocsForCase,
   extractArchivedDocNumberAndDate,
   extractDocTargetSuspectInfo,
+  resolveFirstSummonsDocForSubject,
+  resolveSecondSummonsDocForSubject,
   toIsoDateString,
   formatTanggalIndonesia,
   formatNominalRibuan,
@@ -2525,12 +2528,17 @@ export function resolveTahap6TagValues({
     'SPGL_SAKSI_2',
     'SURAT_PANGGILAN_SAKSI_2',
     'PANGGILAN_SAKSI_2'
-  ]);
+  ], null, activeCase);
+  const spglSaksi2SubjRef = resolveSecondSummonsDocForSubject(archivedDocs, 'SAKSI', null, activeCase);
   const spglTsk2Ref = getDokumenRef(
     archivedDocs,
     ['SPGL_TSK_2', 'SURAT_PANGGILAN_TERSANGKA_2', 'PANGGILAN_TSK_2'],
-    targetSuspect
+    targetSuspect,
+    activeCase
   );
+  const spglTsk2SubjRef = resolveSecondSummonsDocForSubject(archivedDocs, 'TSK', targetSuspect, activeCase);
+  const spglSaksi1SubjRef = resolveFirstSummonsDocForSubject(archivedDocs, 'SAKSI', null, activeCase);
+  const spglTsk1SubjRef = resolveFirstSummonsDocForSubject(archivedDocs, 'TSK', targetSuspect, activeCase);
   const sprinSitaRef = getDokumenRef(archivedDocs, [
     'SPRIN_SITA_UMUM',
     '6_SPRIN_PENYITAAN_UMUM',
@@ -2607,19 +2615,33 @@ export function resolveTahap6TagValues({
     savedState.TGL_SPRIN_BAWA_SAKSI,
     sprinBawaSaksiRef.rawDate || sprinBawaSaksiRef.formattedDate
   ));
-  resolved.NO_SPGIL_SAKSI_2 = resolveInputOrSaved('NO_SPGIL_SAKSI_2', spglSaksi2Ref.docNo);
+  resolved.NO_SPGIL_SAKSI_1 = resolveInputOrSaved('NO_SPGIL_SAKSI_1', spglSaksi1SubjRef.docNo);
+  resolved.TGL_SPGIL_SAKSI_1 = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPGIL_SAKSI_1,
+    cleanInput.TANGGAL_SPGIL_SAKSI_1,
+    savedState.TGL_SPGIL_SAKSI_1,
+    spglSaksi1SubjRef.rawDocDate || spglSaksi1SubjRef.formattedDocDate
+  ));
+  resolved.NO_SPGIL_SAKSI_2 = resolveInputOrSaved('NO_SPGIL_SAKSI_2', spglSaksi2SubjRef.docNo || spglSaksi2Ref.docNo);
   resolved.TGL_SPGIL_SAKSI_2 = fmtDate(pickFirstClean(
     cleanInput.TGL_SPGIL_SAKSI_2,
     cleanInput.TANGGAL_SPGIL_SAKSI_2,
     savedState.TGL_SPGIL_SAKSI_2,
-    spglSaksi2Ref.rawDate || spglSaksi2Ref.formattedDate
+    spglSaksi2SubjRef.rawDocDate || spglSaksi2SubjRef.formattedDocDate || spglSaksi2Ref.rawDate || spglSaksi2Ref.formattedDate
   ));
-  resolved.NO_SPGIL_TSK_2 = resolveInputOrSaved('NO_SPGIL_TSK_2', spglTsk2Ref.docNo);
+  resolved.NO_SPGIL_TSK_1 = resolveInputOrSaved('NO_SPGIL_TSK_1', spglTsk1SubjRef.docNo);
+  resolved.TGL_SPGIL_TSK_1 = fmtDate(pickFirstClean(
+    cleanInput.TGL_SPGIL_TSK_1,
+    cleanInput.TANGGAL_SPGIL_TSK_1,
+    savedState.TGL_SPGIL_TSK_1,
+    spglTsk1SubjRef.rawDocDate || spglTsk1SubjRef.formattedDocDate
+  ));
+  resolved.NO_SPGIL_TSK_2 = resolveInputOrSaved('NO_SPGIL_TSK_2', spglTsk2SubjRef.docNo || spglTsk2Ref.docNo);
   resolved.TGL_SPGIL_TSK_2 = fmtDate(pickFirstClean(
     cleanInput.TGL_SPGIL_TSK_2,
     cleanInput.TANGGAL_SPGIL_TSK_2,
     savedState.TGL_SPGIL_TSK_2,
-    spglTsk2Ref.rawDate || spglTsk2Ref.formattedDate
+    spglTsk2SubjRef.rawDocDate || spglTsk2SubjRef.formattedDocDate || spglTsk2Ref.rawDate || spglTsk2Ref.formattedDate
   ));
   resolved.CARA_CARI_SAKSI_1 = resolveInputOrSaved('CARA_CARI_SAKSI_1');
   resolved.CARA_CARI_SAKSI_2 = resolveInputOrSaved('CARA_CARI_SAKSI_2');
@@ -3799,8 +3821,15 @@ export const SPDP_LANJUTAN_17_KEYS = [
   'TGL_SPRIN_GAS_LANJUTAN'
 ];
 
+export const SPDP_KORWAS_EXTRA_KEYS = [
+  'SATKER_PPNS',
+  'NO_AKTA_PENDIRIAN_KORPORASI',
+  'TEMPAT_TGL_PENDIRIAN_KORPORASI'
+];
+
 export const SPDP_VARIAN_PERSIST_KEYS = Array.from(new Set([
   ...SPDP_KORPORASI_7_KEYS,
+  ...SPDP_KORWAS_EXTRA_KEYS,
   ...SPDP_P20_KEYS,
   ...SPDP_LANJUTAN_17_KEYS,
   'NO_SP_TAP_TSK',
@@ -3818,7 +3847,9 @@ export const SPDP_VARIAN_TAG_KEYS = Array.from(new Set([
 const EMPTY_SPDP_VARIAN_CFG = {
   isSpdpVarianDoc: false,
   subtype: '',
+  isKorwas: false,
   needsKorporasi: false,
+  needsSplitAktaKorporasi: false,
   needsSpTapTsk: false,
   isTanpaTersangka: false,
   needsP20: false,
@@ -3828,12 +3859,41 @@ const EMPTY_SPDP_VARIAN_CFG = {
 };
 
 /**
- * Menentukan konfigurasi 5 varian dokumen SPDP agar panel form & resolver terisolasi rapi.
+ * Menentukan konfigurasi 5 varian dokumen SPDP + 3 varian SPDP Korwas PPNS agar panel form & resolver terisolasi rapi.
  */
 export function getSpdpVarianConfig(templateCode = '', templateTitle = '') {
   const rawUpper = String(templateCode || '').toUpperCase().trim();
   const titleUpper = String(templateTitle || '').toUpperCase().trim();
   const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  if (rawUpper === 'SPDP_KORWAS_PPNS_TSK_ORANG' || canon === 'SPDP_KORWAS_PPNS_TSK_ORANG') {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_KORWAS_PPNS_TSK_ORANG',
+      isKorwas: true
+    };
+  }
+  if (rawUpper === 'SPDP_KORWAS_PPNS_TSK_KORPORASI' || canon === 'SPDP_KORWAS_PPNS_TSK_KORPORASI') {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_KORWAS_PPNS_TSK_KORPORASI',
+      isKorwas: true,
+      needsKorporasi: true,
+      needsSplitAktaKorporasi: true,
+      needsSpTapTsk: true
+    };
+  }
+  if (rawUpper === 'SPDP_KORWAS_PPNS_TANPA_TSK' || canon === 'SPDP_KORWAS_PPNS_TANPA_TSK') {
+    return {
+      ...EMPTY_SPDP_VARIAN_CFG,
+      isSpdpVarianDoc: true,
+      subtype: 'SPDP_KORWAS_PPNS_TANPA_TSK',
+      isKorwas: true,
+      isTanpaTersangka: true
+    };
+  }
 
   if (canon === 'SPDP_KORPORASI') {
     return {
@@ -3949,8 +4009,9 @@ export function resolveSpdpVarianTagValues({
     }
     return '';
   };
+  const scopedArchivedDocs = filterArchivedDocsForCase(archivedDocs, activeCase);
   const cfg = getSpdpVarianConfig(templateCode, templateTitle);
-  const savedState = extractCaseSpdpVarianRefs(archivedDocs, activeCase);
+  const savedState = extractCaseSpdpVarianRefs(scopedArchivedDocs, activeCase);
 
   const fmtDate = (val) => {
     if (!isClean(val)) return '';
@@ -3968,8 +4029,8 @@ export function resolveSpdpVarianTagValues({
     );
   };
 
-  // Auto-lookup dokumen rujukan dari arsip perkara
-  const spdpAwalRef = getDokumenRef(archivedDocs, [
+  // Auto-lookup dokumen rujukan dari arsip perkara (terikat ketat pada perkara aktif)
+  const spdpAwalRef = getDokumenRef(scopedArchivedDocs, [
     'SPDP_TSK',
     'SPDP_TERLAPOR',
     'SPDP_TANPA_TERSANGKA',
@@ -3978,16 +4039,16 @@ export function resolveSpdpVarianTagValues({
     'SPDP_KORPORASI',
     'SPDP',
     'SURAT_PEMBERITAHUAN_DIMULAINYA_PENYIDIKAN'
-  ]);
-  const spTapTskRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const spTapTskRef = getDokumenRef(scopedArchivedDocs, [
     'TAP_TSK',
     'SP_TAP_TSK',
     'SURAT_KETETAPAN_TERSANGKA',
     'KETETAPAN_TERSANGKA',
     'S-6.4'
-  ]);
-  const p20Ref = getDokumenRef(archivedDocs, ['P20', 'P_20', 'SURAT_P20', 'P-20']);
-  const spHentiRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const p20Ref = getDokumenRef(scopedArchivedDocs, ['P20', 'P_20', 'SURAT_P20', 'P-20'], null, activeCase);
+  const spHentiRef = getDokumenRef(scopedArchivedDocs, [
     'SPRIN_PENGHENTIAN_PENYIDIKAN',
     '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
     'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
@@ -3996,8 +4057,8 @@ export function resolveSpdpVarianTagValues({
     '33_SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF',
     'SP_HENTI_SIDIK',
     'SPRIN_HENTI_SIDIK'
-  ]);
-  const tapHentiRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const tapHentiRef = getDokumenRef(scopedArchivedDocs, [
     'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
     '24_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
     'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
@@ -4006,34 +4067,34 @@ export function resolveSpdpVarianTagValues({
     '34_SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ',
     'TAP_HENTI_SIDIK',
     'KETETAPAN_HENTI_SIDIK'
-  ]);
-  const spCabutHentiRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const spCabutHentiRef = getDokumenRef(scopedArchivedDocs, [
     'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
     '26_SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
     'SPRIN_CABUT_HENTI_SIDIK',
     'SP_CABUT_HENTI_SIDIK',
     'S-1.8'
-  ]);
-  const tapCabutHentiRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const tapCabutHentiRef = getDokumenRef(scopedArchivedDocs, [
     'SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
     '27_SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
     'TAP_CABUT_HENTI_SIDIK',
     'S-1.9'
-  ]);
-  const sprinSidikLanjutanRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const sprinSidikLanjutanRef = getDokumenRef(scopedArchivedDocs, [
     'SPRIN_SIDIK_LANJUTAN',
     'SPRIN_PENYIDIKAN_LANJUTAN',
     'SP_SIDIK_LANJUTAN'
-  ]);
-  const sprinGasLanjutanRef = getDokumenRef(archivedDocs, [
+  ], null, activeCase);
+  const sprinGasLanjutanRef = getDokumenRef(scopedArchivedDocs, [
     'SPRIN_GAS_SIDIK_LANJUTAN',
     'SPRIN_TUGAS_SIDIK_LANJUTAN',
     'SP_GAS_SIDIK_LANJUTAN'
-  ]);
+  ], null, activeCase);
 
   const resolved = {};
 
-  // 1. 7 Tag Identitas Korporasi + SP Tap Tersangka Korporasi
+  // 1. 7 Tag Identitas Korporasi + 3 Tag Khusus SPDP Korwas PPNS (121-123) + SP Tap Tersangka Korporasi
   SPDP_KORPORASI_7_KEYS.forEach((k) => {
     const defaultVal = k === 'KEBANGSAAN_KORPORASI' ? 'Indonesia' : '';
     resolved[k] = resolveInputOrSaved(
@@ -4045,26 +4106,45 @@ export function resolveSpdpVarianTagValues({
     );
   });
 
-  resolved.NO_SP_TAP_TSK = pickFirstClean(
-    cleanInput.NO_SP_TAP_TSK,
-    cleanInput.no_sp_tap_tsk,
-    cleanInput.NOMOR_SP_TAP_TSK,
-    cleanInput.NO_TAP_TSK,
-    savedState.NO_SP_TAP_TSK,
-    spTapTskRef.docNo,
-    activeCase?.no_tap_tsk,
-    activeCase?.references?.no_tap_tsk
-  );
-  resolved.TGL_SP_TAP_TSK = fmtDate(pickFirstClean(
-    cleanInput.TGL_SP_TAP_TSK,
-    cleanInput.tgl_sp_tap_tsk,
-    cleanInput.TANGGAL_SP_TAP_TSK,
-    cleanInput.TGL_TAP_TSK,
-    savedState.TGL_SP_TAP_TSK,
-    spTapTskRef.rawDate || spTapTskRef.formattedDate,
-    activeCase?.tgl_tap_tsk,
-    activeCase?.references?.tgl_tap_tsk
-  ));
+  // Tag khusus 121-123 (SATKER_PPNS & akta terpisah 122 tanpa merusak TEMPAT_TGL_AKTA_KORPORASI pada 116 & 120)
+  SPDP_KORWAS_EXTRA_KEYS.forEach((k) => {
+    resolved[k] = resolveInputOrSaved(
+      k,
+      pickFirstClean(
+        activeCase?.[k.toLowerCase()],
+        activeCase?.references?.[k.toLowerCase()],
+        ''
+      )
+    );
+  });
+
+  // Rujukan TAP tingkat root HANYA ditarik otomatis dari arsip kasus untuk varian korporasi (116, 120, 122);
+  // untuk tersangka orang (121, 059, 119, dll.), TAP wajib terikat ketat per-tersangka di mindikGenerator.js!
+  const allowCaseLevelTapAuto = Boolean(cfg.needsKorporasi);
+  resolved.NO_SP_TAP_TSK = allowCaseLevelTapAuto
+    ? pickFirstClean(
+        cleanInput.NO_SP_TAP_TSK,
+        cleanInput.no_sp_tap_tsk,
+        cleanInput.NOMOR_SP_TAP_TSK,
+        cleanInput.NO_TAP_TSK,
+        savedState.NO_SP_TAP_TSK,
+        spTapTskRef.docNo,
+        activeCase?.no_tap_tsk,
+        activeCase?.references?.no_tap_tsk
+      )
+    : '';
+  resolved.TGL_SP_TAP_TSK = allowCaseLevelTapAuto
+    ? fmtDate(pickFirstClean(
+        cleanInput.TGL_SP_TAP_TSK,
+        cleanInput.tgl_sp_tap_tsk,
+        cleanInput.TANGGAL_SP_TAP_TSK,
+        cleanInput.TGL_TAP_TSK,
+        savedState.TGL_SP_TAP_TSK,
+        spTapTskRef.rawDate || spTapTskRef.formattedDate,
+        activeCase?.tgl_tap_tsk,
+        activeCase?.references?.tgl_tap_tsk
+      ))
+    : '';
 
   // 2. Rujukan SPDP Awal (untuk P-20 & Lanjutan Pasca Praperadilan)
   const rawSpdpAwalDate = pickFirstClean(

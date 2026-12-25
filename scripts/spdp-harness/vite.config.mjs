@@ -14,10 +14,11 @@ export default defineConfig({
     configureServer(server) {
       server.middlewares.use('/local-docx/', (req, res, next) => {
         const code = decodeURIComponent((req.url || '').split('?')[0].replace(/^\//, ''));
-        const record = inventory.find(r => r.kode === code && ['059','121','122','123'].includes(r.nomor));
+        const record = inventory.find(r => r.kode === code);
         if (!record) { res.statusCode = 404; res.end(); return; }
         const target = path.resolve(source, record.file_relatif);
         if (!target.toLowerCase().startsWith(source.toLowerCase() + path.sep)) { res.statusCode = 403; res.end(); return; }
+        if (!fs.existsSync(target)) { res.statusCode = 404; res.end('Master file not found locally'); return; }
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         fs.createReadStream(target).pipe(res);
       });

@@ -42,6 +42,8 @@ import {
   isIndividualSuspectTemplate,
   isFamilyNotificationTemplate,
   getIssuedDocumentForSuspect,
+  checkMissingAtasanSigner,
+  validateSuspectTapRules,
   COLLECTIVE_MULTI_SUSPECT_TEMPLATES,
   resolveMultiSuspectTemplateVariant,
   normalizeSubjectRecord,
@@ -881,24 +883,24 @@ export default function MindikGeneratorView({
       currentCase.references?.kasat_nama ||
       currentCase.references?.atasan_nama ||
       kasatFromDirectory?.nama ||
-      'Wahyu Hidayat, S.H.'
-    ).replace(/^(KOMISARIS\s+BESAR\s+POLISI|AJUN\s+KOMISARIS\s+BESAR\s+POLISI|KOMISARIS\s+POLISI|AJUN\s+KOMISARIS\s+POLISI|INSPEKTUR\s+POLISI\s+SATU|INSPEKTUR\s+POLISI\s+DUA|AJUN\s+INSPEKTUR\s+POLISI\s+SATU|AJUN\s+INSPEKTUR\s+POLISI\s+DUA|KOMBES\s*POL|AKBP|KOMPOL|AKP|IPTU|IPDA|AIPTU|AIPDA|BRIPKA|BRIGPOL|BRIGADIR|BRIPTU|BRIPDA)\.?\s+/i, '').trim() || 'Wahyu Hidayat, S.H.';
+      ''
+    ).replace(/^(KOMISARIS\s+BESAR\s+POLISI|AJUN\s+KOMISARIS\s+BESAR\s+POLISI|KOMISARIS\s+POLISI|AJUN\s+KOMISARIS\s+POLISI|INSPEKTUR\s+POLISI\s+SATU|INSPEKTUR\s+POLISI\s+DUA|AJUN\s+INSPEKTUR\s+POLISI\s+SATU|AJUN\s+INSPEKTUR\s+POLISI\s+DUA|KOMBES\s*POL|AKBP|KOMPOL|AKP|IPTU|IPDA|AIPTU|AIPDA|BRIPKA|BRIGPOL|BRIGADIR|BRIPTU|BRIPDA)\.?\s+/i, '').trim();
     const resolvedKasatPangkat = formatPangkatSingkat(
       currentCase.kasat_pangkat ||
       currentCase.atasan_pangkat ||
       currentCase.references?.kasat_pangkat ||
       currentCase.references?.atasan_pangkat ||
       kasatFromDirectory?.pangkat ||
-      'IPTU'
-    ) || 'IPTU';
+      ''
+    ) || '';
     const resolvedKasatNrp = String(
       currentCase.kasat_nrp ||
       currentCase.atasan_nrp ||
       currentCase.references?.kasat_nrp ||
       currentCase.references?.atasan_nrp ||
       kasatFromDirectory?.nrp ||
-      '78120567'
-    ).trim() || '78120567';
+      ''
+    ).trim();
     const resolvedKasatJabatan = currentCase.kasat_jabatan || currentCase.atasan_jabatan || 'Kasat Reskrim';
 
     // Reset Form Values dengan tanggal ISO hari ini & nomor LP aktif
@@ -1579,6 +1581,13 @@ export default function MindikGeneratorView({
   useEffect(() => {
     if (!activeSuspect) return;
     if (selectedTargetSubjectKeys.some(k => k !== '__NONE__')) return;
+    const matchedTapDoc = getIssuedDocumentForSuspect(activeCaseDocs, 'TAP_TSK', activeSuspect, '', currentCase);
+    const resolvedTapNo = matchedTapDoc?.duplicateTapConflict
+      ? ''
+      : (matchedTapDoc?.doc_number || activeSuspect.nomor_sp_tap || activeSuspect.no_sp_tap_tsk || '');
+    const resolvedTapDate = matchedTapDoc?.duplicateTapConflict
+      ? ''
+      : (matchedTapDoc?.formatted_date || activeSuspect.tanggal_sp_tap || activeSuspect.tgl_sp_tap_tsk || '');
     setFormValues(prev => ({
       ...prev,
       NAMA_TERSANGKA: activeSuspect.nama || '',
@@ -1595,14 +1604,18 @@ export default function MindikGeneratorView({
       jenis_kelamin: activeSuspect.jenis_kelamin || 'Laki-laki',
       PEKERJAAN: activeSuspect.pekerjaan || '',
       pekerjaan: activeSuspect.pekerjaan || '',
+      KERJA_TSK: activeSuspect.pekerjaan || '',
+      kerja_tsk: activeSuspect.pekerjaan || '',
       AGAMA: activeSuspect.agama || '',
       agama: activeSuspect.agama || '',
       ALAMAT: activeSuspect.alamat || '',
       alamat: activeSuspect.alamat || '',
-      NO_SP_TAP_TSK: activeSuspect.nomor_sp_tap || activeSuspect.no_sp_tap_tsk || '',
-      TGL_SP_TAP_TSK: activeSuspect.tanggal_sp_tap || activeSuspect.tgl_sp_tap_tsk || ''
+      ALAMAT_TSK: activeSuspect.alamat || '',
+      alamat_tsk: activeSuspect.alamat || '',
+      NO_SP_TAP_TSK: resolvedTapNo,
+      TGL_SP_TAP_TSK: resolvedTapDate
     }));
-  }, [activeSuspect]);
+  }, [activeSuspect, activeCaseDocs, currentCase]);
 
   // Template yang aktif dipilih saat ini (pencocokan persis lalu fallback kode kanonik)
   const baseCurrentTemplate = useMemo(() => {
@@ -1850,13 +1863,21 @@ export default function MindikGeneratorView({
       code.startsWith('SPRIN_SIDIK') ||
       code.startsWith('SPGAS_SIDIK') ||
       code.startsWith('SPRIN_LIDIK') ||
-      code.startsWith('SPGAS_LIDIK')
+      code.startsWith('SPGAS_LIDIK') ||
+      code === 'SPDP_TANPA_TERSANGKA' ||
+      code === 'SPDP_LIDIK_ANON' ||
+      code === 'SPDP_ANONIM' ||
+      code === 'SPDP_KORPORASI' ||
+      code === 'SPDP_LANJUTAN_KORPORASI' ||
+      rawCode === 'SPDP_KORWAS_PPNS_TANPA_TSK' ||
+      rawCode === 'SPDP_KORWAS_PPNS_TSK_KORPORASI'
     ) return false;
     if (
       title.includes('PERINTAH PENYIDIKAN') ||
       title.includes('TUGAS PENYIDIKAN') ||
       title.includes('PERINTAH PENYELIDIKAN') ||
-      title.includes('TUGAS PENYELIDIKAN')
+      title.includes('TUGAS PENYELIDIKAN') ||
+      title.includes('TANPA TERSANGKA')
     ) return false;
 
     return (
@@ -3709,6 +3730,29 @@ export default function MindikGeneratorView({
       setFeedbackNotice({ type: 'warning', message: 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' });
       return false;
     }
+    const atasanGuardSave = checkMissingAtasanSigner({
+      template: currentTemplate,
+      formValues,
+      activeCase: currentCase,
+      personnelList: personnel,
+      archivedDocs: activeCaseDocs
+    });
+    if (atasanGuardSave.missing) {
+      setFeedbackNotice({ type: 'error', message: atasanGuardSave.message });
+      return false;
+    }
+    const tapGuardSave = validateSuspectTapRules({
+      template: currentTemplate,
+      activeCase: currentCase,
+      archivedDocs: activeCaseDocs,
+      targetSuspects: selectedTargetSubjects.length > 0
+        ? selectedTargetSubjects
+        : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
+    });
+    if (tapGuardSave.blocked) {
+      setFeedbackNotice({ type: 'error', message: tapGuardSave.message });
+      return false;
+    }
     const docNoCandidate = formValues.NOMOR_SURAT || formValues.doc_no || formValues.NO_SURAT || '';
     if (!isValidOfficialDocNumber(docNoCandidate)) {
       setFeedbackNotice({
@@ -4442,6 +4486,29 @@ export default function MindikGeneratorView({
       setFeedbackNotice({ type: 'warning', message: 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' });
       return;
     }
+    const atasanGuardDl = checkMissingAtasanSigner({
+      template: currentTemplate,
+      formValues,
+      activeCase: currentCase,
+      personnelList: personnel,
+      archivedDocs: activeCaseDocs
+    });
+    if (atasanGuardDl.missing) {
+      setFeedbackNotice({ type: 'error', message: atasanGuardDl.message });
+      return;
+    }
+    const tapGuardDl = validateSuspectTapRules({
+      template: currentTemplate,
+      activeCase: currentCase,
+      archivedDocs: activeCaseDocs,
+      targetSuspects: selectedTargetSubjects.length > 0
+        ? selectedTargetSubjects
+        : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
+    });
+    if (tapGuardDl.blocked) {
+      setFeedbackNotice({ type: 'error', message: tapGuardDl.message });
+      return;
+    }
     const isAllowedNow = unlockAllPrerequisites || activeChainStatus.allowed;
     if (!isAllowedNow) {
       setFeedbackNotice({
@@ -4539,18 +4606,44 @@ export default function MindikGeneratorView({
     }
   };
 
+  const atasanSignerCheck = checkMissingAtasanSigner({
+    template: currentTemplate,
+    formValues,
+    activeCase: currentCase,
+    personnelList: personnel,
+    archivedDocs: activeCaseDocs
+  });
+  const tapRuleCheck = validateSuspectTapRules({
+    template: currentTemplate,
+    activeCase: currentCase,
+    archivedDocs: activeCaseDocs,
+    targetSuspects: selectedTargetSubjects.length > 0
+      ? selectedTargetSubjects
+      : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
+  });
+
   const hasValidDocNo = isValidOfficialDocNumber(formValues.NOMOR_SURAT);
   const hasValidDocDate = Boolean(formValues.TANGGAL_SURAT);
   const effectiveChainAllowed = unlockAllPrerequisites || activeChainStatus.allowed;
   const sanitizedChainReason = activeChainStatus.reason || 'Syarat formil KUHAP belum terpenuhi.';
-  const canSaveOrDownload = Boolean(effectiveChainAllowed && hasValidDocNo && hasValidDocDate);
-  const actionDisabledTooltip = !effectiveChainAllowed
-    ? sanitizedChainReason
-    : !hasValidDocNo
-      ? 'Lengkapi Nomor Surat resmi (tidak boleh mengandung ....).'
-      : !hasValidDocDate
-        ? 'Pilih Tanggal Surat terlebih dahulu.'
-        : '';
+  const canSaveOrDownload = Boolean(
+    effectiveChainAllowed &&
+    hasValidDocNo &&
+    hasValidDocDate &&
+    !atasanSignerCheck.missing &&
+    !tapRuleCheck.blocked
+  );
+  const actionDisabledTooltip = tapRuleCheck.blocked
+    ? tapRuleCheck.message
+    : atasanSignerCheck.missing
+      ? atasanSignerCheck.message
+      : !effectiveChainAllowed
+        ? sanitizedChainReason
+        : !hasValidDocNo
+          ? 'Lengkapi Nomor Surat resmi (tidak boleh mengandung ....).'
+          : !hasValidDocDate
+            ? 'Pilih Tanggal Surat terlebih dahulu.'
+            : '';
 
   return (
     <div
@@ -8370,13 +8463,107 @@ export default function MindikGeneratorView({
     activeSuspect={activeSuspectForShortcut}
     currentCase={currentCase}
   />
+  {/* PANEL KONDISIONAL SPDP KORWAS PPNS (121, 122, 123) */}
+  {spdpVarianUiCfg.isKorwas && (
+    <div style={{
+      padding: '14px',
+      borderRadius: '12px',
+      background: '#161D2A',
+      border: '1px solid rgba(255, 42, 42, 0.35)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '10px'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 800, color: '#FFFFFF' }}>
+          Data Khusus SPDP Korwas PPNS
+        </div>
+        <span style={{
+          fontSize: '10px',
+          fontWeight: 800,
+          padding: '3px 9px',
+          borderRadius: '999px',
+          background: 'rgba(255, 42, 42, 0.16)',
+          border: '1px solid rgba(255, 42, 42, 0.4)',
+          color: '#FDA4AF'
+        }}>
+          {spdpVarianUiCfg.subtype}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+            Satker PPNS <span style={{ color: '#FF2A2A' }}>*</span>
+          </label>
+          <input
+            type="text"
+            className="form-input"
+            value={formValues.SATKER_PPNS ?? ''}
+            onChange={(e) => handleInputChange('SATKER_PPNS', e.target.value)}
+            placeholder="Contoh: PPNS Dinas Kehutanan / PPNS Imigrasi"
+            style={{ width: '100%', fontSize: '12px', padding: '7px 10px', background: '#0B0E14', borderColor: !String(formValues.SATKER_PPNS || '').trim() ? 'rgba(245, 158, 11, 0.65)' : 'rgba(148, 163, 184, 0.25)', color: '#FFFFFF' }}
+          />
+        </div>
+
+        {spdpVarianUiCfg.isTanpaTersangka && (
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+              Nama Terlapor (Otomatis dari Perkara / Opsional)
+            </label>
+            <input
+              type="text"
+              className="form-input"
+              value={formValues.NAMA_TERLAPOR ?? currentCase?.terlapor_name ?? allCaseSubjects.terlapor?.[0]?.nama ?? ''}
+              onChange={(e) => handleInputChange('NAMA_TERLAPOR', e.target.value)}
+              placeholder="Otomatis dari data terlapor perkara"
+              style={{ width: '100%', fontSize: '12px', padding: '7px 10px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.25)', color: '#FFFFFF' }}
+            />
+          </div>
+        )}
+
+        {spdpVarianUiCfg.needsSplitAktaKorporasi && (
+          <>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                Nomor Akta Pendirian Korporasi
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                value={formValues.NO_AKTA_PENDIRIAN_KORPORASI ?? ''}
+                onChange={(e) => handleInputChange('NO_AKTA_PENDIRIAN_KORPORASI', e.target.value)}
+                placeholder="Contoh: Akta Notaris No. 14"
+                style={{ width: '100%', fontSize: '12px', padding: '7px 10px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.25)', color: '#FFFFFF' }}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                Tempat dan Tanggal Pendirian Korporasi
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                value={formValues.TEMPAT_TGL_PENDIRIAN_KORPORASI ?? ''}
+                onChange={(e) => handleInputChange('TEMPAT_TGL_PENDIRIAN_KORPORASI', e.target.value)}
+                placeholder="Contoh: Kendari, 12 Mei 2020"
+                style={{ width: '100%', fontSize: '12px', padding: '7px 10px', background: '#0B0E14', borderColor: 'rgba(148, 163, 184, 0.25)', color: '#FFFFFF' }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )}
   {/* PANEL KONDISIONAL 5 VARIAN SPDP (KORPORASI, TANPA TSK, P-20, LANJUTAN TSK & KORP) */}
-  <SpdpVarianFormPanel
-    spdpVarianUiCfg={spdpVarianUiCfg}
-    formValues={formValues}
-    handleInputChange={handleInputChange}
-    currentCase={currentCase}
-  />
+  {(!spdpVarianUiCfg.isKorwas || spdpVarianUiCfg.needsKorporasi || spdpVarianUiCfg.isTanpaTersangka) && (
+    <SpdpVarianFormPanel
+      spdpVarianUiCfg={spdpVarianUiCfg}
+      formValues={formValues}
+      handleInputChange={handleInputChange}
+      currentCase={currentCase}
+    />
+  )}
   {/* PANEL KONDISIONAL PAKET 12 DOKUMEN RJ & SP3 TERVERIFIKASI */}
   <RjSp3FormPanel
     rjSp3UiCfg={rjSp3UiCfg}
@@ -8453,6 +8640,40 @@ export default function MindikGeneratorView({
           </div>
 
           {/* STICKY ACTION FOOTER BERURUTAN (1. Pratinjau -> 2. Simpan ke Arsip -> 3. Unduh .docx) */}
+          {tapRuleCheck.blocked && (
+            <div
+              role="alert"
+              style={{
+                color: '#FECACA',
+                padding: '10px 14px',
+                background: 'rgba(185, 28, 28, 0.28)',
+                border: '1px solid rgba(239, 68, 68, 0.65)',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                lineHeight: 1.5
+              }}
+            >
+              {tapRuleCheck.message}
+            </div>
+          )}
+          {atasanSignerCheck.missing && (
+            <div
+              role="alert"
+              style={{
+                color: '#FDE68A',
+                padding: '10px 14px',
+                background: 'rgba(146, 64, 14, 0.35)',
+                border: '1px solid rgba(245, 158, 11, 0.6)',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                lineHeight: 1.5
+              }}
+            >
+              {atasanSignerCheck.message}
+            </div>
+          )}
           {missingKorwasSatker(currentTemplate, formValues) && feedbackNotice?.message === 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' && (
             <div role="alert" style={{ color: '#FDE68A', padding: '10px 14px', background: '#473600', borderRadius: '8px' }}>
               {feedbackNotice.message}
