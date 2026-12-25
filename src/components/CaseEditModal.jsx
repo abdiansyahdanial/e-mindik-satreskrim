@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Edit3, Check, Shield, AlertCircle, Award, Users, Plus, Trash2, Info, UserCheck } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { mockPersonnel } from '../data/mockPersonnel';
+import { createWitnessId } from '../services/witnessIdentity';
 
 export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess, personnel = [] }) {
   const activePersonnel = personnel.length > 0 ? personnel : mockPersonnel;
@@ -291,7 +292,7 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
   if (!isOpen || !caseItem) return null;
 
   const createEmptySubject = (prefix, defaultName = '') => ({
-    id: `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: prefix === 'saksi' ? createWitnessId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     nama: defaultName,
     alias: '',
     nik: '',
@@ -616,6 +617,33 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
     };
 
     try {
+      // Preserve unrelated references written since the edit form was opened.
+      const { data: latestCase, error: readError } = await supabase
+        .from('cases')
+        .select('id,references')
+        .eq('id', caseItem.id)
+        .maybeSingle();
+      if (readError || !latestCase) {
+        throw new Error('Referensi perkara terbaru tidak dapat dibaca; perubahan belum disimpan.');
+      }
+      const latestReferences = latestCase.references && typeof latestCase.references === 'object'
+        ? latestCase.references : {};
+      Object.keys(updatedReferences).forEach((key) => delete updatedReferences[key]);
+      Object.assign(updatedReferences, latestReferences, {
+        victims: cleanedVictims,
+        pelapor_list: cleanedVictims,
+        saksi_list: cleanedSaksi,
+        terlapor_list: cleanedTerlapor,
+        tersangka_list: cleanedTersangka,
+        penyidik_penangan_index: penanganIdx,
+        penyidik_penangan: {
+          index: penanganIdx,
+          nama: selectedPenyidik.nama,
+          pangkat: selectedPenyidik.pangkat,
+          nrp: selectedPenyidik.nrp,
+          jabatan: selectedPenyidik.jabatan,
+        },
+      });
       const { error } = await supabase
         .from('cases')
         .update(payloadUpdate)

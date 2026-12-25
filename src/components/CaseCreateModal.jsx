@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, FolderPlus, Check, Shield, Award, Users, Plus, Trash2, Info, UserCheck } from 'lucide-react';
 import { mockPersonnel } from '../data/mockPersonnel';
+import { createWitnessId } from '../services/witnessIdentity';
 
 export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) {
   const activePersonnel = personnel.length > 0 ? personnel : mockPersonnel;
@@ -84,7 +85,7 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
   };
 
   const createEmptySubject = (prefix, defaultName = '') => ({
-    id: `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: prefix === 'saksi' ? createWitnessId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     nama: defaultName,
     alias: '',
     nik: '',

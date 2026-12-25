@@ -28,6 +28,7 @@ export default function OfficialDocPreview({
   activeVictim = null,
   victimsList = EMPTY_ARRAY,
   onSaveArchive,
+  onBeforeFinalOutput,
   isSaved = false
 }) {
   const [generatedDocxBlob, setGeneratedDocxBlob] = useState(null);
@@ -298,10 +299,14 @@ export default function OfficialDocPreview({
     };
   }, [renderKey]);
 
-  const handleDownloadDocx = () => {
+  const handleDownloadDocx = async () => {
     if (!generatedDocxBlob) return;
     setIsDownloading(true);
     try {
+      if (onBeforeFinalOutput && !await onBeforeFinalOutput()) {
+        setDownloadNotice('Tindakan dibatalkan: identitas atau prasyarat arsip belum dapat diverifikasi.');
+        return;
+      }
       const targetName = (generatedFilename || `${template?.title || 'Dokumen'}.docx`).replace(/\.pdf$/i, '.docx');
       saveAs(generatedDocxBlob, targetName);
       setDownloadNotice(`Berkas '${targetName}' berhasil diunduh!`);
@@ -313,7 +318,11 @@ export default function OfficialDocPreview({
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    if (onBeforeFinalOutput && !await onBeforeFinalOutput()) {
+      setDownloadNotice('Cetak dibatalkan: identitas atau prasyarat arsip belum dapat diverifikasi.');
+      return;
+    }
     document.body.classList.add('printing-mindik-docx');
     window.print();
   };

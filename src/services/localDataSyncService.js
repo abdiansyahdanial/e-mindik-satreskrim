@@ -221,7 +221,7 @@ export async function upsertCaseToSupabaseSafe(rawCase) {
  * Foreign Key case_id yang aman (jika case_id belum terdaftar di public.cases, daftarkan induknya
  * atau simpan case_id asli di meta_values.original_case_id agar insert tidak pernah ditolak).
  */
-export async function upsertDocumentToSupabaseSafe(rawDoc, activeCase = null) {
+export async function upsertDocumentToSupabaseSafe(rawDoc, activeCase = null, options = {}) {
   if (!rawDoc) return { success: false, error: new Error('Dokumen kosong') };
 
   const existingMeta = (rawDoc.meta_values && typeof rawDoc.meta_values === 'object')
@@ -290,7 +290,7 @@ export async function upsertDocumentToSupabaseSafe(rawDoc, activeCase = null) {
 
   // Jika masih terjadi Foreign Key constraint error pada case_id (23503),
   // simpan dengan case_id: null sementara original_case_id & nomor_lp tetap tersimpan utuh di meta_values!
-  if (error && (error.code === '23503' || String(error.message || '').toLowerCase().includes('foreign key'))) {
+  if (!options.requireCaseId && error && (error.code === '23503' || String(error.message || '').toLowerCase().includes('foreign key'))) {
     const fallbackPayload = {
       ...basePayload,
       case_id: null
@@ -305,6 +305,10 @@ export async function upsertDocumentToSupabaseSafe(rawDoc, activeCase = null) {
 
   if (error) {
     return { success: false, error, data: { ...basePayload, tgl_surat: tglSuratVal, nomor_lp: nomorLpVal } };
+  }
+
+  if (options.requireCaseId && (!Array.isArray(data) || !data[0] || String(data[0].case_id || '') !== String(basePayload.case_id))) {
+    return { success: false, error: new Error('Server tidak mengembalikan arsip dengan ID perkara yang benar.') };
   }
 
   const savedRow = Array.isArray(data) && data[0] ? data[0] : basePayload;
