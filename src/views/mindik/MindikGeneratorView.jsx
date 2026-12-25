@@ -26,6 +26,7 @@ import {
 import { supabase } from '../../supabaseClient';
 import OfficialDocPreview from '../../components/OfficialDocPreview';
 import { checkPrerequisite } from './mindikPrerequisites';
+import { missingKorwasSatker } from './spdpKorwasValidation';
 import {
   generateAndDownloadDocx,
   formatTanggalIndonesia,
@@ -3704,6 +3705,10 @@ export default function MindikGeneratorView({
   // Simpan Arsip Dokumen ke Supabase `documents`
   const handleSaveArchive = async () => {
     if (!currentCase || !currentTemplate) return false;
+    if (missingKorwasSatker(currentTemplate, formValues)) {
+      setFeedbackNotice({ type: 'warning', message: 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' });
+      return false;
+    }
     const docNoCandidate = formValues.NOMOR_SURAT || formValues.doc_no || formValues.NO_SURAT || '';
     if (!isValidOfficialDocNumber(docNoCandidate)) {
       setFeedbackNotice({
@@ -4433,6 +4438,10 @@ export default function MindikGeneratorView({
   // Unduh Berkas Fisik .docx ke Komputer Pengguna
   const handleDownloadDocx = async () => {
     if (!currentCase || !currentTemplate) return;
+    if (missingKorwasSatker(currentTemplate, formValues)) {
+      setFeedbackNotice({ type: 'warning', message: 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' });
+      return;
+    }
     const isAllowedNow = unlockAllPrerequisites || activeChainStatus.allowed;
     if (!isAllowedNow) {
       setFeedbackNotice({
@@ -8444,6 +8453,11 @@ export default function MindikGeneratorView({
           </div>
 
           {/* STICKY ACTION FOOTER BERURUTAN (1. Pratinjau -> 2. Simpan ke Arsip -> 3. Unduh .docx) */}
+          {missingKorwasSatker(currentTemplate, formValues) && feedbackNotice?.message === 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' && (
+            <div role="alert" style={{ color: '#FDE68A', padding: '10px 14px', background: '#473600', borderRadius: '8px' }}>
+              {feedbackNotice.message}
+            </div>
+          )}
           <div style={{
             position: 'sticky',
             bottom: '12px',

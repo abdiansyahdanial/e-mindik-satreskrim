@@ -1,0 +1,40 @@
+{
+  "status": "metadata uji lokal; metadata Production lama belum diverifikasi",
+  "templates": {
+    "SPDP_KORWAS_PPNS_TSK_ORANG": {
+      "referensi": "SPDP_TSK",
+      "dynamic_fields": [
+        {"field_key":"NOMOR_SURAT","field_label":"Nomor Surat","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TANGGAL_SURAT","field_label":"Tanggal Surat","field_type":"date","default_value":"","is_required":true},
+        {"field_key":"TEMPAT_SURAT","field_label":"Tempat Penerbitan","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TUJUAN_SURAT","field_label":"Tujuan atau Penerima Surat","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"ALAMAT_TUJUAN","field_label":"Alamat Tujuan","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"SATKER_PPNS","field_label":"Satker PPNS","field_type":"text","default_value":"","is_required":true}
+      ]
+    },
+    "SPDP_KORWAS_PPNS_TSK_KORPORASI": {
+      "referensi": "SPDP_KORPORASI",
+      "dynamic_fields": [
+        {"field_key":"NOMOR_SURAT","field_label":"Nomor Surat","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TANGGAL_SURAT","field_label":"Tanggal Surat","field_type":"date","default_value":"","is_required":true},
+        {"field_key":"TEMPAT_SURAT","field_label":"Tempat Penerbitan","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TUJUAN_SURAT","field_label":"Tujuan atau Penerima Surat","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"ALAMAT_TUJUAN","field_label":"Alamat Tujuan","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"SATKER_PPNS","field_label":"Satker PPNS","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"NO_AKTA_PENDIRIAN_KORPORASI","field_label":"Nomor Akta Pendirian Korporasi","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TEMPAT_TGL_PENDIRIAN_KORPORASI","field_label":"Tempat dan Tanggal Pendirian Korporasi","field_type":"text","default_value":"","is_required":true}
+      ]
+    },
+    "SPDP_KORWAS_PPNS_TANPA_TSK": {
+      "referensi": "SPDP_TANPA_TERSANGKA",
+      "dynamic_fields": [
+        {"field_key":"NOMOR_SURAT","field_label":"Nomor Surat","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TANGGAL_SURAT","field_label":"Tanggal Surat","field_type":"date","default_value":"","is_required":true},
+        {"field_key":"TEMPAT_SURAT","field_label":"Tempat Penerbitan","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"TUJUAN_SURAT","field_label":"Tujuan atau Penerima Surat","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"ALAMAT_TUJUAN","field_label":"Alamat Tujuan","field_type":"text","default_value":"","is_required":true},
+        {"field_key":"SATKER_PPNS","field_label":"Satker PPNS","field_type":"text","default_value":"","is_required":true}
+      ]
+    }
+  }
+}

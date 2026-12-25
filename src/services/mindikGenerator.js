@@ -2876,12 +2876,18 @@ const templateArrayBufferCache = new Map();
 
     // C. RUJUKAN TINGKAT TERSANGKA (dari activeSuspect / input form)
     // Rujukan SP TAP TSK di dalam isi surat rujukan huruf f: gunakan {NO_SP_TAP_TSK} atau {selectedSuspect?.nomor_sp_tap || '-'}
+    // Korwas orang merujuk penetapan untuk subjek aktif, bukan penetapan
+    // tersangka lain dalam perkara yang sama.
+    const korwasPersonTap = tplCode === 'SPDP_KORWAS_PPNS_TSK_ORANG'
+      ? getIssuedDocumentForSuspect(archivedDocs, 'TAP_TSK', activeSuspect)
+      : null;
+    const korwasPersonTapDate = korwasPersonTap ? extractArchivedDocNumberAndDate(korwasPersonTap).rawDocDate : '';
     const noSpTapTsk = isSpTap
       ? (effectiveNomorSurat || suspectNomorSpTap || '-')
-      : (cleanInput.NO_SP_TAP_TSK || cleanInput.no_sp_tap_tsk || cleanInput.NOMOR_SP_TAP || cleanInput.nomor_sp_tap || cleanInput.NOMOR_SP_TAP_TSK || cleanInput.nomor_sp_tap_tsk || suspectNomorSpTap || '-');
+      : (cleanInput.NO_SP_TAP_TSK || cleanInput.no_sp_tap_tsk || cleanInput.NOMOR_SP_TAP || cleanInput.nomor_sp_tap || cleanInput.NOMOR_SP_TAP_TSK || cleanInput.nomor_sp_tap_tsk || suspectNomorSpTap || korwasPersonTap?.doc_number || '-');
     const rawTglSpTapTsk = isSpTap
       ? (effectiveTanggalSurat || suspectTanggalSpTap || '')
-      : (cleanInput.TGL_SP_TAP_TSK || cleanInput.tgl_sp_tap_tsk || cleanInput.TANGGAL_SP_TAP_TSK || cleanInput.tanggal_sp_tap_tsk || cleanInput.TANGGAL_SP_TAP || cleanInput.tanggal_sp_tap || suspectTanggalSpTap || activeCase?.tgl_sp_tap_tsk || activeCase?.tanggal_penetapan || '');
+      : (cleanInput.TGL_SP_TAP_TSK || cleanInput.tgl_sp_tap_tsk || cleanInput.TANGGAL_SP_TAP_TSK || cleanInput.tanggal_sp_tap_tsk || cleanInput.TANGGAL_SP_TAP || cleanInput.tanggal_sp_tap || suspectTanggalSpTap || korwasPersonTapDate || activeCase?.tgl_sp_tap_tsk || activeCase?.tanggal_penetapan || '');
     const tglSpTapTsk = formatTanggalIndonesia(rawTglSpTapTsk);
 
     const isSprinKapDocNow =
@@ -5888,9 +5894,13 @@ const templateArrayBufferCache = new Map();
     finalPayload.TGL_P21_KN = tglP21Kn;
     finalPayload.tgl_p21_kn = tglP21Kn;
 
-    finalPayload.NO_SP_TAP_TSK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.NO_SP_TAP_TSK : '') || spdpVarianPayloadTags.NO_SP_TAP_TSK || finalPayload.NO_SP_TAP_TSK || '';
+    finalPayload.NO_SP_TAP_TSK = tplCode === 'SPDP_KORWAS_PPNS_TSK_ORANG'
+      ? (korwasPersonTap?.doc_number || '')
+      : ((rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.NO_SP_TAP_TSK : '') || spdpVarianPayloadTags.NO_SP_TAP_TSK || finalPayload.NO_SP_TAP_TSK || '');
     finalPayload.no_sp_tap_tsk = finalPayload.NO_SP_TAP_TSK;
-    finalPayload.TGL_SP_TAP_TSK = (rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_SP_TAP_TSK : '') || spdpVarianPayloadTags.TGL_SP_TAP_TSK || tglSpTapTsk;
+    finalPayload.TGL_SP_TAP_TSK = tplCode === 'SPDP_KORWAS_PPNS_TSK_ORANG'
+      ? (korwasPersonTapDate ? formatTanggalIndonesia(korwasPersonTapDate) : '')
+      : ((rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_SP_TAP_TSK : '') || spdpVarianPayloadTags.TGL_SP_TAP_TSK || tglSpTapTsk);
     finalPayload.tgl_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
     finalPayload.TANGGAL_SP_TAP_TSK = finalPayload.TGL_SP_TAP_TSK;
     finalPayload.tanggal_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
