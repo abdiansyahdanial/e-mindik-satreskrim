@@ -28,6 +28,7 @@ export default function OfficialDocPreview({
   activeVictim = null,
   victimsList = EMPTY_ARRAY,
   onSaveArchive,
+  onBeforeFinalOutput,
   isSaved = false
 }) {
   const [generatedDocxBlob, setGeneratedDocxBlob] = useState(null);
@@ -38,6 +39,7 @@ export default function OfficialDocPreview({
   const [isRendered, setIsRendered] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadNotice, setDownloadNotice] = useState(null);
+  const [downloadNoticeType, setDownloadNoticeType] = useState('success');
   const [errorMsg, setErrorMsg] = useState(null);
 
   const previewContainerRef = useRef(null);
@@ -180,6 +182,8 @@ export default function OfficialDocPreview({
 
     setIsLoading(true);
     setErrorMsg(null);
+    setGeneratedDocxBlob(null);
+    setIsRendered(false);
 
     async function processAndUploadPreview() {
       try {
@@ -313,22 +317,84 @@ export default function OfficialDocPreview({
     };
   }, [renderKey]);
 
-  const handleDownloadDocx = () => {
+  const triggerBrowserBlobDownload = (blob, filename) => {
+    try {
+      saveAs(blob, filename);
+      return;
+    } catch {
+      // Fallback ke anchor download standar browser bila saveAs gagal.
+    }
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  };
+
+  const evaluateBeforeFinalOutput = async () => {
+    if (!onBeforeFinalOutput) return { ok: true, reason: '' };
+    const result = await onBeforeFinalOutput();
+    if (result && typeof result === 'object') {
+      return {
+        ok: Boolean(result.ok),
+        reason: String(result.reason || '')
+      };
+    }
+    return { ok: Boolean(result), reason: '' };
+  };
+
+  const handleDownloadDocx = async () => {
     if (!generatedDocxBlob) return;
+    const blobToSave = generatedDocxBlob;
+    const filenameToSave = generatedFilename;
+    const activeReqId = requestSeqRef.current;
     setIsDownloading(true);
     try {
-      const targetName = (generatedFilename || `${template?.title || 'Dokumen'}.docx`).replace(/\.pdf$/i, '.docx');
-      saveAs(generatedDocxBlob, targetName);
+      const guard = await evaluateBeforeFinalOutput();
+      if (!guard.ok) {
+        setDownloadNoticeType('warning');
+        setDownloadNotice(
+          guard.reason || 'Tindakan dibatalkan: identitas atau prasyarat arsip belum dapat diverifikasi.'
+        );
+        return;
+      }
+      if (requestSeqRef.current !== activeReqId) {
+        setDownloadNoticeType('warning');
+        setDownloadNotice('Target pratinjau berubah; ulangi pengunduhan setelah pratinjau selesai dimuat.');
+        return;
+      }
+      const rawName = (filenameToSave || `${template?.title || template?.code || 'Dokumen'}.docx`).replace(/\.pdf$/i, '.docx');
+      const targetName = rawName.toLowerCase().endsWith('.docx') ? rawName : `${rawName}.docx`;
+      triggerBrowserBlobDownload(blobToSave, targetName);
+      setDownloadNoticeType('success');
       setDownloadNotice(`Berkas '${targetName}' berhasil diunduh!`);
       setTimeout(() => setDownloadNotice(null), 4000);
     } catch (err) {
-      alert('Gagal mengunduh: ' + err.message);
+      setDownloadNoticeType('error');
+      setDownloadNotice(`Gagal mengunduh berkas: ${err.message || 'Terjadi kesalahan saat mengunduh.'}`);
     } finally {
       setIsDownloading(false);
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    const activeReqId = requestSeqRef.current;
+    const guard = await evaluateBeforeFinalOutput();
+    if (!guard.ok) {
+      setDownloadNoticeType('warning');
+      setDownloadNotice(
+        guard.reason || 'Cetak dibatalkan: identitas atau prasyarat arsip belum dapat diverifikasi.'
+      );
+      return;
+    }
+    if (requestSeqRef.current !== activeReqId) {
+      setDownloadNoticeType('warning');
+      setDownloadNotice('Target pratinjau berubah; ulangi cetak setelah pratinjau selesai dimuat.');
+      return;
+    }
     document.body.classList.add('printing-mindik-docx');
     window.print();
   };
@@ -402,9 +468,28 @@ export default function OfficialDocPreview({
       {downloadNotice && (
         <div
           className="no-print"
-          style={{ padding: '8px 16px', background: 'rgba(255, 42, 42, 0.14)', borderBottom: '1px solid rgba(255, 42, 42, 0.35)', color: '#CBD5E1', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
+          role="alert"
+          style={{
+            padding: '10px 16px',
+            background: downloadNoticeType === 'success'
+              ? 'rgba(16, 185, 129, 0.16)'
+              : (downloadNoticeType === 'warning' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(255, 42, 42, 0.18)'),
+            borderBottom: `1px solid ${downloadNoticeType === 'success'
+              ? 'rgba(16, 185, 129, 0.45)'
+              : (downloadNoticeType === 'warning' ? 'rgba(245, 158, 11, 0.5)' : 'rgba(255, 42, 42, 0.45)')}`,
+            color: downloadNoticeType === 'success'
+              ? '#D1FAE5'
+              : (downloadNoticeType === 'warning' ? '#FDE68A' : '#FECACA'),
+            fontSize: '12px',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
         >
-          <CheckCircle2 size={14} color="#FF2A2A" />
+          {downloadNoticeType === 'success'
+            ? <CheckCircle2 size={15} color="#10B981" style={{ flexShrink: 0 }} />
+            : <AlertCircle size={15} color={downloadNoticeType === 'warning' ? '#F59E0B' : '#FF2A2A'} style={{ flexShrink: 0 }} />}
           <span>{downloadNotice}</span>
         </div>
       )}

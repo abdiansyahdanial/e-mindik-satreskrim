@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, FolderPlus, Check, Shield, Award, Users, Plus, Trash2, Info, UserCheck } from 'lucide-react';
 import { mockPersonnel } from '../data/mockPersonnel';
+import { createWitnessId } from '../services/witnessIdentity';
 
 export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) {
   const activePersonnel = personnel.length > 0 ? personnel : mockPersonnel;
@@ -84,7 +85,7 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
   };
 
   const createEmptySubject = (prefix, defaultName = '') => ({
-    id: `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: prefix === 'saksi' ? createWitnessId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     nama: defaultName,
     alias: '',
     nik: '',
@@ -94,6 +95,8 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
     ttl: '',
     umur: '',
     jenis_kelamin: 'Laki-laki',
+    is_lansia: false,
+    is_disabilitas: false,
     kewarganegaraan: 'Indonesia',
     agama: 'Islam',
     pekerjaan: '',
@@ -199,6 +202,8 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
       ttl: 'Kolaka Timur, 1990-01-01',
       umur: '36',
       jenis_kelamin: 'Laki-laki',
+      is_lansia: false,
+      is_disabilitas: false,
       kewarganegaraan: 'Indonesia',
       pekerjaan: 'Wiraswasta',
       pendidikan: 'SMA',
@@ -428,6 +433,8 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
       ttl: s.ttl || ((s.tempat_lahir && (s.tanggal_lahir || s.tgl_lahir)) ? `${s.tempat_lahir}, ${s.tanggal_lahir || s.tgl_lahir}` : ''),
       umur: s.umur ? String(s.umur).trim() : null,
       jenis_kelamin: s.jenis_kelamin || 'Laki-laki',
+      is_lansia: Boolean(s.is_lansia),
+      is_disabilitas: Boolean(s.is_disabilitas),
       kewarganegaraan: s.kewarganegaraan?.trim() || 'Indonesia',
       pekerjaan: s.pekerjaan?.trim() || 'Wiraswasta',
       pendidikan: s.pendidikan?.trim() || 'SMA',
@@ -1243,6 +1250,57 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
                                   className="form-input mono"
                                 />
                               </div>
+                            </div>
+
+                            {/* Baris 5: Atribut Kerentanan (untuk BA Hak Tambahan) */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                gap: '14px',
+                                padding: '8px 10px',
+                                borderRadius: '6px',
+                                background: 'rgba(15, 23, 42, 0.55)',
+                                border: '1px solid rgba(148, 163, 184, 0.16)',
+                                fontSize: '11.5px',
+                                color: '#CBD5E1'
+                              }}
+                            >
+                              <span style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8' }}>
+                                Atribut Kerentanan (BA Hak Tambahan):
+                              </span>
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontWeight: 600 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(subj.is_lansia)}
+                                  onChange={(e) => tabConfig.onUpdate(idx, 'is_lansia', e.target.checked)}
+                                />
+                                <span>Lansia</span>
+                              </label>
+                              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontWeight: 600 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(subj.is_disabilitas)}
+                                  onChange={(e) => tabConfig.onUpdate(idx, 'is_disabilitas', e.target.checked)}
+                                />
+                                <span>Disabilitas</span>
+                              </label>
+                              {subj.jenis_kelamin === 'Perempuan' && (
+                                <span
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 700,
+                                    padding: '2px 8px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(244, 63, 94, 0.14)',
+                                    border: '1px solid rgba(244, 63, 94, 0.35)',
+                                    color: '#FDA4AF'
+                                  }}
+                                >
+                                  Perempuan (otomatis dari Jenis Kelamin)
+                                </span>
+                              )}
                             </div>
                           </div>
                         ))}

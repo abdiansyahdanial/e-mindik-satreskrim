@@ -3616,11 +3616,26 @@ function extractCaseTahap8Refs(archivedDocs = [], activeCase = {}, targetSuspect
     .filter((d) => d && typeof d === 'object' && getTahap8Config(d.template_code || d.code, d.doc_title || d.title).isTahap8Doc)
     .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
 
+  const matchesTahap8Suspect = (metaObj, subj) => {
+    if (!subj) return true;
+    const normId = typeof subj === 'object' ? String(subj.id || '').trim() : '';
+    const normName = (typeof subj === 'object' ? (subj.nama || subj.nama_lengkap || subj.name || '') : String(subj || ''))
+      .trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!normId && !normName) return true;
+    const tInfo = extractDocTargetSuspectInfo(metaObj || {});
+    if (tInfo.ids.length === 0 && tInfo.names.length === 0) return false;
+    if (normId && tInfo.ids.includes(normId)) return true;
+    if (normName && tInfo.names.map((x) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ')).includes(normName)) {
+      return true;
+    }
+    return false;
+  };
+
   t8Docs.forEach((doc) => {
     const cfgDoc = getTahap8Config(doc.template_code || doc.code, doc.doc_title || doc.title);
     const mv = extractArchivedDocNumberAndDate(doc).metaObj || {};
     if (cfgDoc.perSuspect) {
-      if (!targetSuspect || archivedDocMatchesSuspect(doc, targetSuspect)) {
+      if (!targetSuspect || matchesTahap8Suspect(mv, targetSuspect)) {
         TAHAP_8_SUSPECT_PERSIST_KEYS.forEach((k) => {
           const cand = mv[k] ?? mv[k.toLowerCase()];
           if (isClean(cand)) suspectMerged[k] = String(cand).trim();
