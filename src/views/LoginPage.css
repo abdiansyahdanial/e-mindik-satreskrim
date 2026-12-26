@@ -76,6 +76,8 @@
 }
 
 /* Top Branding Bar / Badges */
+.auth-back-home { position: absolute; top: 52px; left: 24px; z-index: 5; color: #e0dce5; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+.auth-back-home:focus-visible { outline: 2px solid #ff9d9f; outline-offset: 4px; }
 .auth-top-status {
   position: absolute;
   top: 20px;
@@ -512,6 +514,8 @@
    Single-Column Stack Mode
    ============================================================ */
 @media (max-width: 760px) {
+  .split-auth-page { padding-top: 58px; }
+  .auth-back-home { top: 20px; left: 20px; }
   .auth-top-status,
   .auth-top-tag {
     display: none;

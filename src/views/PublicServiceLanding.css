@@ -108,6 +108,8 @@
 .sat-scene[data-light="night"] .sat-mako{filter:brightness(.45) saturate(.54) contrast(1.03) sepia(.10) hue-rotate(175deg)}
 .sat-scene[data-light="night"][data-sky="rain"] .sat-mako{filter:brightness(.36) saturate(.42) contrast(1.05) sepia(.12) hue-rotate(175deg)}
 .sat-110{height:65px;margin-bottom:11px}
+.sat-protected-logo{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
+.sat-structure-subtitle{display:block;font-size:.68em;line-height:1.3;margin-top:5px}
 .sat-service .sat-service-icon{height:65px;width:65px;margin-bottom:11px}
 @media(max-width:1150px){.sat-email{display:none}}
 

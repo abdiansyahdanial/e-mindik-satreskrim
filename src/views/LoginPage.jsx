@@ -402,14 +402,15 @@ export default function LoginPage({ onLoginSuccess }) {
 
   return (
     <div className="split-auth-page">
+      <a className="auth-back-home" href="/">← Beranda</a>
       {/* HUD Decors */}
       <div className="auth-top-status">
         <Radio size={13} className="animate-pulse" color="#FF2A2A" />
-        <span>Sistem Otomasi Administrasi Penyidikan Polri</span>
+        <span>Sistem Otomasi Administrasi Penyidikan Satreskrim</span>
       </div>
 
       <div className="auth-top-tag">
-        E-MINDIK • SATRESKRIM POLRES KOLTIM
+        RESERSE DIGITAL • SATRESKRIM POLRES KOLTIM
       </div>
 
       {/* Main Split Panel Auth Card */}
@@ -474,7 +475,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 letterSpacing: '0.04em',
                 textTransform: 'uppercase'
               }}>
-                E-Mindik Satreskrim
+                SATRESKRIM
               </h2>
               <p style={{ fontSize: '11.5px', color: 'var(--auth-text-muted)', margin: 0 }}>
                 Kepolisian Resor Kolaka Timur • Polda Sulawesi Tenggara
@@ -500,7 +501,7 @@ export default function LoginPage({ onLoginSuccess }) {
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="nama.nrp@polri.go.id"
+                    placeholder="contoh@email.com"
                     className="auth-input"
                     disabled={loading}
                   />
@@ -559,16 +560,6 @@ export default function LoginPage({ onLoginSuccess }) {
               </button>
             </form>
 
-            {/* Footer Notice */}
-            <div style={{
-              marginTop: 'auto',
-              paddingTop: '20px',
-              textAlign: 'center',
-              fontSize: '11px',
-              color: 'var(--auth-text-muted)'
-            }}>
-              <div>Akses Terenkripsi RBAC: Super Admin • Admin • Penyidik</div>
-            </div>
           </div>
         </div>
 
