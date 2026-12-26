@@ -25,7 +25,25 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
 import OfficialDocPreview from '../../components/OfficialDocPreview';
-import { verifyWitnessRoleArchiveCurrent, findVerifiedWitness } from '../../services/witnessIdentity';
+import {
+  BA_HAK_TERSANGKA_CODE,
+  isBaHakNoNumberCode,
+  isBaHakRoleCode,
+  isBaHakAdditionalCode,
+  isBaHakSubjectFlowCode,
+  getDefaultRoleForBaHakCode,
+  getApplicableRightsDocsForSubject,
+  isFemaleSubject,
+  clearS383WitnessBiodataFields,
+  readBaHakSubjectDraft,
+  writeBaHakSubjectDraft,
+  buildBaHakSubjectFormState,
+  buildS383IsolatedCaseForRender,
+  verifyBaHakActionGuard,
+  verifySubjectRoleArchiveCurrent,
+  findVerifiedWitness,
+  findVerifiedBaHakSubject
+} from '../../services/witnessIdentity';
 import { checkPrerequisite } from './mindikPrerequisites';
 import { missingKorwasSatker } from './spdpKorwasValidation';
 import {
@@ -705,8 +723,13 @@ export default function MindikGeneratorView({
   const [selectedSubjectCategory, setSelectedSubjectCategory] = useState('ALL');
   const [selectedTargetSubjectKeys, setSelectedTargetSubjectKeys] = useState([]);
   const [s383StoredWitnesses, setS383StoredWitnesses] = useState([]);
+  const [baHakStoredSuspects, setBaHakStoredSuspects] = useState([]);
+  const [baHakStoredVictims, setBaHakStoredVictims] = useState([]);
+  const [baHakSelectedRole, setBaHakSelectedRole] = useState('Saksi');
   const [s383WitnessId, setS383WitnessId] = useState('');
   const [s383WitnessCaseId, setS383WitnessCaseId] = useState('');
+  const [s383RoleSavedWitnessId, setS383RoleSavedWitnessId] = useState('');
+  const [s383AutoHandoffNotice, setS383AutoHandoffNotice] = useState('');
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
 
   // Ambil data perkara aktif
@@ -1940,11 +1963,14 @@ export default function MindikGeneratorView({
       activeCaseDocs
     );
 
-    const targetNumber = (existingValidDoc && existingValidDoc.doc_number)
-      ? existingValidDoc.doc_number
-      : ((existingAnyDoc && existingAnyDoc.doc_number && isValidOfficialDocNumber(existingAnyDoc.doc_number))
-        ? existingAnyDoc.doc_number
-        : (presetDefaultNo || (existingAnyDoc?.doc_number || '')));
+    const isBaHakNoNumInit = isBaHakNoNumberCode(canonicalCode);
+    const targetNumber = isBaHakNoNumInit
+      ? ''
+      : ((existingValidDoc && existingValidDoc.doc_number)
+        ? existingValidDoc.doc_number
+        : ((existingAnyDoc && existingAnyDoc.doc_number && isValidOfficialDocNumber(existingAnyDoc.doc_number))
+          ? existingAnyDoc.doc_number
+          : (presetDefaultNo || (existingAnyDoc?.doc_number || ''))));
 
     const cacheKey = `${currentCase.id}::${activeCaseDocsSignature}`;
     let isCancelled = false;
@@ -1962,6 +1988,11 @@ export default function MindikGeneratorView({
       delete cleanScalarChained.nomor_surat_header;
       Object.keys(cleanScalarChained).forEach((ck) => {
         if (/^(TERLAPOR|TERSANGKA|TSK|SUBJEK)(_?\d+)?_|_(TERLAPOR|TERSANGKA|TSK|SUBJEK)(_?\d+)?$/i.test(ck)) {
+          delete cleanScalarChained[ck];
+        } else if (
+          isBaHakSubjectFlowCode(canonicalCode) &&
+          /^(SAKSI|PIHAK|KORBAN)_|_(SAKSI|PIHAK|KORBAN)(_[12])?$|^(URAIAN_PEMENUHAN_HAK|STATUS_PIHAK_HAK|NAMA_DIPANGGIL)$/i.test(ck)
+        ) {
           delete cleanScalarChained[ck];
         }
       });
@@ -2555,32 +2586,51 @@ export default function MindikGeneratorView({
           currentTemplate.title || currentTemplate.name || ''
         );
         if (tahap8TplCfg.isTahap8Doc) {
+          const isBaHakFlowInit = isBaHakSubjectFlowCode(canonicalCode);
+          const defaultRoleInit = getDefaultRoleForBaHakCode(canonicalCode) || 'Saksi';
           const targetTskInit8 =
             (Array.isArray(nextValues.__SELECTED_SUBJECTS__) && nextValues.__SELECTED_SUBJECTS__[0]) ||
             activeSuspect ||
             caseSuspects[0] ||
             null;
-          const savedT8State = tahap8TplCfg.perSuspect
-            ? {
-              ...(currentCase?.references?.tahap8Suspect?.[getPenangguhanSuspectStorageKey(targetTskInit8)] || {}),
-              ...readTahap8TskDraft(currentCase?.id, targetTskInit8)
+          let savedT8State = {};
+          if (isBaHakFlowInit) {
+            if (isNewTplState) {
+              Object.assign(nextValues, clearS383WitnessBiodataFields(nextValues));
+              nextValues.URAIAN_PEMENUHAN_HAK = '';
+              nextValues.STATUS_PIHAK_HAK = defaultRoleInit;
             }
-            : {
-              ...(currentCase?.references?.tahap8Case && typeof currentCase.references.tahap8Case === 'object'
-                ? currentCase.references.tahap8Case
-                : {}),
-              ...readTahap8CaseDraft(currentCase?.id)
-            };
+            const boundSubjectId = nextValues.__BA_HAK_SUBJECT_ID__ || nextValues.__S383_WITNESS_ID__ || '';
+            const boundRole = nextValues.__BA_HAK_SUBJECT_ROLE__ || defaultRoleInit;
+            if (boundSubjectId && currentCase?.id) {
+              savedT8State = readBaHakSubjectDraft(window.localStorage, currentCase.id, boundSubjectId, canonicalCode, boundRole);
+            }
+          } else {
+            savedT8State = tahap8TplCfg.perSuspect
+              ? {
+                ...(currentCase?.references?.tahap8Suspect?.[getPenangguhanSuspectStorageKey(targetTskInit8)] || {}),
+                ...readTahap8TskDraft(currentCase?.id, targetTskInit8)
+              }
+              : {
+                ...(currentCase?.references?.tahap8Case && typeof currentCase.references.tahap8Case === 'object'
+                  ? currentCase.references.tahap8Case
+                  : {}),
+                ...readTahap8CaseDraft(currentCase?.id)
+              };
+          }
           const resolvedT8Init = resolveTahap8TagValues({
             cleanInput: { ...savedT8State, ...nextValues },
             archivedDocs: activeCaseDocs,
-            activeCase: currentCase,
-            targetSuspect: targetTskInit8,
+            activeCase: isBaHakFlowInit ? buildS383IsolatedCaseForRender(currentCase) : currentCase,
+            targetSuspect: isBaHakFlowInit ? null : targetTskInit8,
             tahap8Cfg: tahap8TplCfg,
             activeRawDate: finalIsoDate,
             forFormUi: true
           });
           TAHAP_8_PERSIST_KEYS.forEach((tk) => {
+            if (isBaHakFlowInit && (tk.endsWith('_SAKSI') || tk.endsWith('_PIHAK') || tk.endsWith('_KORBAN'))) {
+              return;
+            }
             const curVal = String(nextValues[tk] || '').trim();
             const isDotPh = /^(\.{2,}|\u2026+|-)$/.test(curVal);
             const cand = resolvedT8Init[tk] ?? savedT8State[tk];
@@ -2588,7 +2638,9 @@ export default function MindikGeneratorView({
               nextValues[tk] = String(cand);
             }
           });
-          if (tahap8TplCfg.defaultStatusPihak) {
+          if (isBaHakFlowInit) {
+            nextValues.STATUS_PIHAK_HAK = nextValues.__BA_HAK_SUBJECT_ROLE__ || defaultRoleInit;
+          } else if (tahap8TplCfg.defaultStatusPihak) {
             nextValues.STATUS_PIHAK_HAK = String(
               (isNewTplState ? tahap8TplCfg.defaultStatusPihak : nextValues.STATUS_PIHAK_HAK) ||
               tahap8TplCfg.defaultStatusPihak
@@ -2828,15 +2880,16 @@ export default function MindikGeneratorView({
         // Reset terkontrol NOMOR_SURAT saat template/perkara berganti,
         // atau perbarui jika arsip sah baru dimuat & input saat ini masih kosong/placeholder.
         if (
+          isBaHakNoNumInit ||
           isNewTplState ||
           (!isValidOfficialDocNumber(prev.NOMOR_SURAT) && isValidOfficialDocNumber(targetNumber))
         ) {
-          nextValues.NOMOR_SURAT = targetNumber;
-          nextValues.nomor_surat = targetNumber;
-          nextValues.DOC_NO = targetNumber;
-          nextValues.doc_no = targetNumber;
-          nextValues.NO_SURAT = targetNumber;
-          nextValues.no_surat = targetNumber;
+          nextValues.NOMOR_SURAT = isBaHakNoNumInit ? '' : targetNumber;
+          nextValues.nomor_surat = isBaHakNoNumInit ? '' : targetNumber;
+          nextValues.DOC_NO = isBaHakNoNumInit ? '' : targetNumber;
+          nextValues.doc_no = isBaHakNoNumInit ? '' : targetNumber;
+          nextValues.NO_SURAT = isBaHakNoNumInit ? '' : targetNumber;
+          nextValues.no_surat = isBaHakNoNumInit ? '' : targetNumber;
         }
 
         // Inisialisasi default field dinamis dari template jika belum terisi dari chainedCtx
@@ -2906,18 +2959,58 @@ export default function MindikGeneratorView({
   }, [currentTemplate, selectedTemplateCode]);
 
   const s383ContextRef = useRef(null);
-  const s383IsWomen = activeCanonicalCode === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN';
+  const s383WitnessIdRef = useRef('');
+  const s383RoleSavedWitnessIdRef = useRef('');
+  const baHakRoleRef = useRef('Saksi');
+
+  const baHakIsNoNumber = isBaHakNoNumberCode(activeCanonicalCode);
+  const s383IsWitnessFlow = isBaHakSubjectFlowCode(activeCanonicalCode);
+  const s383IsWomen = isBaHakAdditionalCode(activeCanonicalCode);
+  const baHakActiveRole = getDefaultRoleForBaHakCode(activeCanonicalCode) || baHakSelectedRole || 'Saksi';
+
+  const baHakActivePool = useMemo(() => {
+    if (baHakActiveRole === 'Saksi') {
+      return s383StoredWitnesses.filter((w) => findVerifiedWitness(s383StoredWitnesses, w.id));
+    }
+    if (baHakActiveRole === 'Tersangka') {
+      return baHakStoredSuspects;
+    }
+    return baHakStoredVictims;
+  }, [baHakActiveRole, s383StoredWitnesses, baHakStoredSuspects, baHakStoredVictims]);
+
   const s383Witness = s383WitnessCaseId === currentCase?.id
-    ? findVerifiedWitness(s383StoredWitnesses, s383WitnessId) : null;
+    ? findVerifiedBaHakSubject(baHakActivePool, s383WitnessId, baHakActiveRole)
+    : null;
+  const baHakApplicableDocs = useMemo(
+    () => (s383Witness ? getApplicableRightsDocsForSubject(s383Witness, baHakActiveRole) : []),
+    [s383Witness, baHakActiveRole]
+  );
+  const s383CaseForRender = useMemo(
+    () => (s383IsWitnessFlow
+      ? buildS383IsolatedCaseForRender(currentCase, {
+        keepSuspect: activeCanonicalCode === BA_HAK_TERSANGKA_CODE ? s383Witness : null
+      })
+      : currentCase),
+    [s383IsWitnessFlow, currentCase, activeCanonicalCode, s383Witness]
+  );
+
+  s383WitnessIdRef.current = s383WitnessId;
+  s383RoleSavedWitnessIdRef.current = s383RoleSavedWitnessId;
+  baHakRoleRef.current = baHakActiveRole;
   s383ContextRef.current = {
     caseId: currentCase?.id || '',
     templateCode: activeCanonicalCode,
+    role: baHakActiveRole,
     witnessId: s383Witness?.id || '',
-    formWitnessId: formValues.__S383_WITNESS_ID__ || '',
+    formWitnessId: formValues.__BA_HAK_SUBJECT_ID__ || formValues.__S383_WITNESS_ID__ || '',
     identitySignature: s383Witness ? JSON.stringify({
+      role: baHakActiveRole,
       status: formValues.STATUS_PIHAK_HAK,
-      values: Object.keys({ ...buildPerson11Tags(s383Witness, 'SAKSI'), ...buildPerson11Tags(s383Witness, 'PIHAK') })
-        .map((key) => formValues[key] ?? '')
+      values: Object.keys({
+        ...buildPerson11Tags(s383Witness, 'SAKSI'),
+        ...buildPerson11Tags(s383Witness, 'KORBAN'),
+        ...buildPerson11Tags(s383Witness, 'PIHAK')
+      }).map((key) => formValues[key] ?? '')
     }) : ''
   };
 
@@ -2925,64 +3018,168 @@ export default function MindikGeneratorView({
     let active = true;
     const caseId = currentCase?.id;
     setS383StoredWitnesses([]);
+    setBaHakStoredSuspects([]);
+    setBaHakStoredVictims([]);
     setS383WitnessId('');
     setS383WitnessCaseId('');
+    setS383RoleSavedWitnessId('');
+    setS383AutoHandoffNotice('');
     if (!caseId) return () => { active = false; };
     (async () => {
       try {
         const { data, error } = await supabase.from('cases').select('id,references').eq('id', caseId).maybeSingle();
         if (active && !error && data && String(data.id) === String(caseId)) {
-          setS383StoredWitnesses(Array.isArray(data.references?.saksi_list) ? data.references.saksi_list : []);
-          setS383WitnessCaseId(caseId);
+          const refs = data.references && typeof data.references === 'object' ? data.references : {};
+          setS383StoredWitnesses(Array.isArray(refs.saksi_list) ? refs.saksi_list : []);
+          const victimsPool = Array.isArray(refs.victims) && refs.victims.length > 0
+            ? refs.victims
+            : (Array.isArray(refs.pelapor_list) ? refs.pelapor_list : []);
+          setBaHakStoredVictims(victimsPool);
+          let suspectsPool = Array.isArray(refs.tersangka_list) ? refs.tersangka_list : [];
+          if (suspectsPool.length === 0) {
+            const suspRes = await supabase.from('case_suspects').select('*').eq('case_id', caseId);
+            if (!suspRes.error && Array.isArray(suspRes.data)) {
+              suspectsPool = suspRes.data.filter((row) => !row.status || row.status === 'tersangka');
+            }
+          }
+          if (active) {
+            setBaHakStoredSuspects(suspectsPool);
+            setS383WitnessCaseId(caseId);
+          }
         }
       } catch { /* An empty selection keeps the action blocked. */ }
     })();
     return () => { active = false; };
   }, [currentCase?.id]);
 
-  const selectS383Witness = (id) => {
-    const witness = findVerifiedWitness(s383StoredWitnesses, id);
-    setS383WitnessId(witness?.id || '');
-    setIsSaved(false);
+  const applyS383WitnessToForm = (subject, targetCode, roleOverride = '') => {
+    const effRole = roleOverride || getDefaultRoleForBaHakCode(targetCode) || baHakRoleRef.current || 'Saksi';
     setFormValues((previous) => {
-      const next = { ...previous };
-      delete next.__S383_WITNESS_ID__;
-      delete next.__SELECTED_SUBJECTS__;
-      if (!witness) return next;
-      const person = { ...witness, _category: 'SAKSI' };
-      Object.assign(next, buildPerson11Tags(person, 'SAKSI'), buildPerson11Tags(person, 'PIHAK'));
-      next.__SELECTED_SUBJECTS__ = [person];
-      next.__S383_WITNESS_ID__ = witness.id;
-      next.STATUS_PIHAK_HAK = 'Saksi';
+      const next = buildBaHakSubjectFormState({
+        previousValues: previous,
+        subject,
+        role: effRole,
+        caseId: currentCase?.id || '',
+        templateCode: targetCode,
+        buildPerson11TagsFn: buildPerson11Tags,
+        storage: typeof window !== 'undefined' ? window.localStorage : null
+      });
+      const fallbackDate = toIsoDateString(next.TANGGAL_SURAT || previous.TANGGAL_SURAT) || new Date().toISOString().split('T')[0];
+      const effDate = toIsoDateString(next.TANGGAL_BA_HAK_DATE) || fallbackDate;
+      const effTime = String(next.JAM_BA_HAK_TIME || '').trim() || '10:00';
+      next.TANGGAL_BA_HAK_DATE = effDate;
+      next.JAM_BA_HAK_TIME = effTime;
+      Object.assign(next, buildWaktuBATags(effDate, effTime, 'BA_HAK', fallbackDate));
       return next;
     });
   };
 
-  const verifyS383FinalAction = async () => {
+  useEffect(() => {
+    if (!s383IsWitnessFlow || !currentCase?.id || s383WitnessCaseId !== currentCase.id) return;
+    let active = true;
+    const caseId = currentCase.id;
+    const targetCode = activeCanonicalCode;
+    const forcedRole = getDefaultRoleForBaHakCode(targetCode);
+    const effRole = forcedRole || baHakRoleRef.current || 'Saksi';
+    if (forcedRole && baHakSelectedRole !== forcedRole) {
+      setBaHakSelectedRole(forcedRole);
+    }
+    const rolePool = effRole === 'Saksi'
+      ? s383StoredWitnesses.filter((w) => findVerifiedWitness(s383StoredWitnesses, w.id))
+      : (effRole === 'Tersangka' ? baHakStoredSuspects : baHakStoredVictims);
+    const candidateId = s383WitnessIdRef.current || s383RoleSavedWitnessIdRef.current;
+    const candidate = findVerifiedBaHakSubject(rolePool, candidateId, effRole);
+
+    if (!candidate) {
+      setS383AutoHandoffNotice('');
+      setS383WitnessId('');
+      applyS383WitnessToForm(null, targetCode, effRole);
+      return () => { active = false; };
+    }
+
+    if (isBaHakRoleCode(targetCode)) {
+      setS383AutoHandoffNotice('');
+      setS383WitnessId(String(candidate.id));
+      applyS383WitnessToForm(candidate, targetCode, effRole);
+      return () => { active = false; };
+    }
+
+    (async () => {
+      const isCurrent = () => active
+        && s383ContextRef.current?.caseId === caseId
+        && s383ContextRef.current?.templateCode === targetCode
+        && s383ContextRef.current?.role === effRole;
+      const verified = await verifySubjectRoleArchiveCurrent(supabase, caseId, candidate.id, effRole, isCurrent);
+      if (!isCurrent()) return;
+      const verifiedSubject = verified.subject || verified.witness;
+      if (verified.ok && verifiedSubject) {
+        setS383AutoHandoffNotice('');
+        setS383WitnessId(String(verifiedSubject.id));
+        applyS383WitnessToForm(verifiedSubject, targetCode, effRole);
+      } else {
+        setS383WitnessId('');
+        setS383AutoHandoffNotice(verified.reason || `Buat dan simpan BA Hak ${effRole} terlebih dahulu.`);
+        applyS383WitnessToForm(null, targetCode, effRole);
+      }
+    })();
+
+    return () => { active = false; };
+  }, [currentCase?.id, activeCanonicalCode, s383WitnessCaseId, s383StoredWitnesses, baHakStoredSuspects, baHakStoredVictims, s383IsWitnessFlow]);
+
+  const selectS383Witness = (id, explicitRole = '') => {
+    const effRole = explicitRole || baHakActiveRole || 'Saksi';
+    const pool = effRole === 'Saksi'
+      ? s383StoredWitnesses.filter((w) => findVerifiedWitness(s383StoredWitnesses, w.id))
+      : (effRole === 'Tersangka' ? baHakStoredSuspects : baHakStoredVictims);
+    const subject = findVerifiedBaHakSubject(pool, id, effRole);
+    const nextId = subject?.id ? String(subject.id) : '';
+    s383WitnessIdRef.current = nextId;
+    setS383WitnessId(nextId);
+    setS383AutoHandoffNotice('');
+    setIsSaved(false);
+    applyS383WitnessToForm(subject, activeCanonicalCode, effRole);
+  };
+
+  const handleBaHakRoleSwitch = (nextRole) => {
+    if (nextRole === baHakActiveRole) return;
+    baHakRoleRef.current = nextRole;
+    setBaHakSelectedRole(nextRole);
+    s383WitnessIdRef.current = '';
+    setS383WitnessId('');
+    setS383AutoHandoffNotice('');
+    setIsSaved(false);
+    applyS383WitnessToForm(null, activeCanonicalCode, nextRole);
+  };
+
+  const verifyS383FinalActionDetailed = async () => {
     const context = { ...s383ContextRef.current };
-    if (context.templateCode !== 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN') return true;
-    if (!context.witnessId || context.witnessId !== context.formWitnessId) {
-      setFeedbackNotice({ type: 'warning', message: 'Identitas saksi pada formulir belum terhubung secara pasti ke target arsip. Pilih saksi yang terverifikasi; tindakan belum dapat dilanjutkan.' });
-      return false;
-    }
-    const expected = { ...buildPerson11Tags(s383Witness, 'SAKSI'), ...buildPerson11Tags(s383Witness, 'PIHAK') };
-    if (formValues.STATUS_PIHAK_HAK !== 'Saksi' || Object.entries(expected).some(([key, value]) => String(formValues[key] ?? '') !== String(value ?? ''))) {
-      setFeedbackNotice({ type: 'warning', message: 'Identitas formulir berubah. Pilih kembali saksi sebelum menyimpan.' });
-      return false;
-    }
+    if (!isBaHakSubjectFlowCode(context.templateCode)) return { ok: true, reason: '' };
     const isCurrent = () => {
       const now = s383ContextRef.current;
       return now.caseId === context.caseId && now.templateCode === context.templateCode &&
+        now.role === context.role &&
         now.witnessId === context.witnessId && now.formWitnessId === context.formWitnessId &&
         now.identitySignature === context.identitySignature;
     };
-    const result = await verifyWitnessRoleArchiveCurrent(supabase, context.caseId, context.witnessId, isCurrent);
-    if (!result.ok) setFeedbackNotice({ type: 'warning', message: result.reason });
-    if (result.ok && Object.entries(expected).some(([key, value]) => String(buildPerson11Tags(result.witness, key.endsWith('_PIHAK') ? 'PIHAK' : 'SAKSI')[key] ?? '') !== String(value ?? ''))) {
-      setFeedbackNotice({ type: 'warning', message: 'Data saksi di server berubah. Muat ulang perkara dan pilih kembali saksi.' });
-      return false;
+    const result = await verifyBaHakActionGuard({
+      client: supabase,
+      caseId: context.caseId,
+      templateCode: context.templateCode,
+      subjectId: context.witnessId,
+      role: context.role,
+      formValues,
+      buildPerson11TagsFn: buildPerson11Tags,
+      isCurrent
+    });
+    if (!result.ok) {
+      setFeedbackNotice({ type: 'warning', message: result.reason });
     }
-    return result.ok;
+    return { ok: Boolean(result.ok), reason: result.reason || '' };
+  };
+
+  const verifyS383FinalAction = async () => {
+    const res = await verifyS383FinalActionDetailed();
+    return res.ok;
   };
 
   const currentSubjectMode = useMemo(() => {
@@ -3073,6 +3270,7 @@ export default function MindikGeneratorView({
   }, [activeCanonicalCode, currentTemplate, formValues.TANGGAL_SURAT, currentCase, activeCaseDocs]);
 
   const supportsNoUrutHelper = useMemo(() => {
+    if (baHakIsNoNumber) return false;
     const currentNo = String(formValues.NOMOR_SURAT || '');
     return (
       /(\.{3,}|\u2026+|\/\s+\/)/.test(activeNumberPattern) ||
@@ -3080,7 +3278,7 @@ export default function MindikGeneratorView({
       ROMAN_MONTH_PATTERN.test(currentNo) ||
       /^(.*?\/)\d{1,3}[A-Za-z]?\/.*$/.test(currentNo)
     );
-  }, [activeNumberPattern, formValues.NOMOR_SURAT]);
+  }, [baHakIsNoNumber, activeNumberPattern, formValues.NOMOR_SURAT]);
 
   // Reset & sinkronkan No. Urut + filter kategori + auto-select subjek relevan saat template/perkara aktif berubah
   useEffect(() => {
@@ -3721,7 +3919,9 @@ export default function MindikGeneratorView({
           );
         }
         if (currentCase?.id && (TAHAP_8_PERSIST_KEYS.includes(key) || key === 'TANGGAL_SURAT')) {
-          if (tahap8DraftCfg.perSuspect) {
+          if (s383IsWitnessFlow) {
+            writeBaHakSubjectDraft(window.localStorage, currentCase.id, s383Witness?.id, activeCanonicalCode, next, baHakActiveRole);
+          } else if (tahap8DraftCfg.perSuspect) {
             const targetSubjT8Draft = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
             writeTahap8TskDraft(currentCase, targetSubjT8Draft, next);
           } else {
@@ -3781,7 +3981,9 @@ export default function MindikGeneratorView({
         currentTemplate?.title || currentTemplate?.name || ''
       );
       if (t8BatchCfg.isTahap8Doc && currentCase?.id) {
-        if (t8BatchCfg.perSuspect) {
+        if (s383IsWitnessFlow) {
+          writeBaHakSubjectDraft(window.localStorage, currentCase.id, s383Witness?.id, activeCanonicalCode, next, baHakActiveRole);
+        } else if (t8BatchCfg.perSuspect) {
           const targetSubjT8Batch = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
           writeTahap8TskDraft(currentCase, targetSubjT8Batch, next);
         } else {
@@ -3839,8 +4041,8 @@ export default function MindikGeneratorView({
     }
     const s383SaveContext = { ...s383ContextRef.current };
     if (!await verifyS383FinalAction()) return false;
-    const docNoCandidate = formValues.NOMOR_SURAT || formValues.doc_no || formValues.NO_SURAT || '';
-    if (!isValidOfficialDocNumber(docNoCandidate)) {
+    const docNoCandidate = baHakIsNoNumber ? '' : (formValues.NOMOR_SURAT || formValues.doc_no || formValues.NO_SURAT || '');
+    if (!baHakIsNoNumber && !isValidOfficialDocNumber(docNoCandidate)) {
       setFeedbackNotice({
         type: 'warning',
         message: 'Nomor Surat Resmi belum valid atau masih mengandung placeholder "....". Isi No. Urut / Nomor Surat sebelum menyimpan ke arsip.'
@@ -3883,7 +4085,7 @@ export default function MindikGeneratorView({
         canonicalCode.includes('BAWA_TSK') ||
         requiresSuspectTarget;
 
-      const selectedTargetsForDoc = s383IsWomen && s383Witness ? [s383Witness] : selectedTargetSubjects.length > 0
+      const selectedTargetsForDoc = s383IsWitnessFlow && s383Witness ? [s383Witness] : selectedTargetSubjects.length > 0
         ? selectedTargetSubjects
         : (activeSuspect ? [activeSuspect] : []);
 
@@ -4035,7 +4237,7 @@ export default function MindikGeneratorView({
         }
       });
 
-      const primaryTargetObj = s383IsWomen ? s383Witness : (promotedOrUpdatedTargets[0] || selectedTargetsForDoc[0] || activeSuspect || null);
+      const primaryTargetObj = s383IsWitnessFlow ? s383Witness : (promotedOrUpdatedTargets[0] || selectedTargetsForDoc[0] || activeSuspect || null);
       const targetSuspectIdFinal = resolvedTargetSuspectIds[0] || primaryTargetObj?.id || null;
       const targetSuspectNameFinal =
         resolvedTargetSuspectNames[0] ||
@@ -4129,10 +4331,17 @@ export default function MindikGeneratorView({
             target_suspect_name: targetSuspectNameFinal,
             target_suspect_ids: targetSuspectIdsFinal
           } : {}),
-          ...((s383IsWomen || isIndividualSuspectDoc || isIndividualWitnessDoc || targetSubjectNameFinal) ? {
+          ...((s383IsWitnessFlow || isIndividualSuspectDoc || isIndividualWitnessDoc || targetSubjectNameFinal) ? {
             target_subject: targetSubjectNameFinal,
             target_subject_id: targetSubjectIdFinal,
             target_subject_name: targetSubjectNameFinal,
+            ...(s383IsWitnessFlow && s383Witness ? {
+              STATUS_PIHAK_HAK: baHakActiveRole,
+              target_subject_role: baHakActiveRole,
+              ...(baHakActiveRole === 'Saksi' ? buildPerson11Tags({ ...s383Witness, _category: 'SAKSI' }, 'SAKSI') : {}),
+              ...(baHakActiveRole === 'Korban' ? buildPerson11Tags({ ...s383Witness, _category: 'PELAPOR' }, 'KORBAN') : {}),
+              ...buildPerson11Tags({ ...s383Witness, _category: baHakActiveRole.toUpperCase() }, 'PIHAK')
+            } : {}),
             ...(isSpglSaksiDocSave || isIndividualWitnessDoc ? {
               NAMA_SAKSI: formValues.NAMA_SAKSI || targetSubjectNameFinal,
               SAKSI_NAMA: formValues.SAKSI_NAMA || targetSubjectNameFinal,
@@ -4161,11 +4370,11 @@ export default function MindikGeneratorView({
       let savedDoc = null;
       let dbSaveError = null;
       try {
-        if (s383IsWomen && JSON.stringify(s383ContextRef.current) !== JSON.stringify(s383SaveContext)) {
+        if (s383IsWitnessFlow && JSON.stringify(s383ContextRef.current) !== JSON.stringify(s383SaveContext)) {
           setFeedbackNotice({ type: 'warning', message: 'Perkara, saksi, atau identitas berubah; simpan dibatalkan.' });
           return false;
         }
-        const upsertRes = await upsertDocumentToSupabaseSafe(dbDocumentPayload, currentCase, { requireCaseId: s383IsWomen });
+        const upsertRes = await upsertDocumentToSupabaseSafe(dbDocumentPayload, currentCase, { requireCaseId: s383IsWitnessFlow });
         if (!upsertRes.success && upsertRes.error) {
           dbSaveError = upsertRes.error;
           console.warn('[MindikGeneratorView] Gagal simpan ke documents:', upsertRes.error.message || upsertRes.error);
@@ -4178,15 +4387,21 @@ export default function MindikGeneratorView({
         console.warn('[MindikGeneratorView] Exception saat simpan ke documents:', errCaseDoc?.message || errCaseDoc);
       }
 
-      // An S-38.3 role document that failed to persist must not become an
+      // An S-38.3 / BA Hak document that failed to persist must not become an
       // apparently issued record in UI state or enable the subsequent action.
-      if (['BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI', 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN'].includes(canonicalCode) && !savedDoc) {
+      if (isBaHakSubjectFlowCode(canonicalCode) && !savedDoc) {
         setIsSaved(false);
+        if (isBaHakRoleCode(canonicalCode)) {
+          setS383RoleSavedWitnessId('');
+        }
         setFeedbackNotice({
           type: 'error',
           message: `BA Hak belum tersimpan di server: ${dbSaveError?.message || 'server tidak mengembalikan arsip tersimpan.'}`
         });
         return false;
+      }
+      if (isBaHakRoleCode(canonicalCode) && savedDoc && s383Witness?.id) {
+        setS383RoleSavedWitnessId(String(s383Witness.id));
       }
 
       // Fallback UI state jika insert Supabase mengalami kendala koneksi
@@ -4418,7 +4633,9 @@ export default function MindikGeneratorView({
 
       const t8SaveCfg = getTahap8Config(tplCode || canonicalCode, tplTitle);
       if (t8SaveCfg.isTahap8Doc) {
-        if (t8SaveCfg.perSuspect) {
+        if (isBaHakSubjectFlowCode(canonicalCode)) {
+          writeBaHakSubjectDraft(window.localStorage, currentCase.id, s383Witness?.id, canonicalCode, formValues, baHakActiveRole);
+        } else if (t8SaveCfg.perSuspect) {
           const existingT8Root =
             existingRefs.tahap8Suspect && typeof existingRefs.tahap8Suspect === 'object'
               ? existingRefs.tahap8Suspect
@@ -4610,6 +4827,7 @@ export default function MindikGeneratorView({
       setFeedbackNotice({ type: 'error', message: tapGuardDl.message });
       return;
     }
+    const s383DownloadContext = { ...s383ContextRef.current };
     if (!await verifyS383FinalAction()) return;
     const isAllowedNow = unlockAllPrerequisites || activeChainStatus.allowed;
     if (!isAllowedNow) {
@@ -4619,10 +4837,12 @@ export default function MindikGeneratorView({
       });
       return;
     }
-    if (!isValidOfficialDocNumber(formValues.NOMOR_SURAT) || !formValues.TANGGAL_SURAT) {
+    if ((!baHakIsNoNumber && !isValidOfficialDocNumber(formValues.NOMOR_SURAT)) || !formValues.TANGGAL_SURAT) {
       setFeedbackNotice({
         type: 'warning',
-        message: 'Lengkapi Nomor Surat resmi (tanpa placeholder "....") dan Tanggal Surat sebelum menyimpan atau mengunduh .docx.'
+        message: baHakIsNoNumber
+          ? 'Lengkapi Tanggal Surat terlebih dahulu sebelum menyimpan atau mengunduh .docx.'
+          : 'Lengkapi Nomor Surat resmi (tanpa placeholder "....") dan Tanggal Surat sebelum menyimpan atau mengunduh .docx.'
       });
       return;
     }
@@ -4663,17 +4883,43 @@ export default function MindikGeneratorView({
         if (!savedOk) return;
       }
 
+      if (s383IsWitnessFlow && JSON.stringify(s383ContextRef.current) !== JSON.stringify(s383DownloadContext)) {
+        setFeedbackNotice({ type: 'warning', message: 'Perkara, saksi, atau identitas berubah; unduhan dibatalkan.' });
+        return;
+      }
+
       // 2. Generate dan Unduh (kirim docDate eksplisit dari formValues.TANGGAL_SURAT terbaru)
       const activeDocDate = toIsoDateString(formValues.TANGGAL_SURAT || formValues.DOC_DATE || formValues.TGL_SURAT)
         || formValues.TANGGAL_SURAT
         || '';
+      const s383LockedFields = s383IsWitnessFlow && s383Witness
+        ? {
+            ...(baHakActiveRole === 'Saksi' ? buildPerson11Tags({ ...s383Witness, _category: 'SAKSI' }, 'SAKSI') : {}),
+            ...(baHakActiveRole === 'Korban' ? buildPerson11Tags({ ...s383Witness, _category: 'PELAPOR' }, 'KORBAN') : {}),
+            ...buildPerson11Tags({ ...s383Witness, _category: baHakActiveRole.toUpperCase() }, 'PIHAK'),
+            __SELECTED_SUBJECTS__: [{ ...s383Witness, _category: baHakActiveRole.toUpperCase() }],
+            __BA_HAK_SUBJECT_ID__: String(s383Witness.id),
+            __BA_HAK_SUBJECT_ROLE__: baHakActiveRole,
+            ...(baHakActiveRole === 'Saksi' ? { __S383_WITNESS_ID__: String(s383Witness.id) } : {}),
+            STATUS_PIHAK_HAK: baHakActiveRole,
+            NOMOR_SURAT: '',
+            nomor_surat: '',
+            DOC_NO: '',
+            doc_no: ''
+          }
+        : (baHakIsNoNumber ? { NOMOR_SURAT: '', nomor_surat: '', DOC_NO: '', doc_no: '' } : {});
       await generateAndDownloadDocx({
         template: currentTemplate,
-        activeCase: currentCase,
-        activeSuspect,
-        suspectsList: caseSuspects,
+        activeCase: s383CaseForRender,
+        activeSuspect: s383IsWitnessFlow
+          ? (activeCanonicalCode === BA_HAK_TERSANGKA_CODE ? s383Witness : null)
+          : activeSuspect,
+        suspectsList: s383IsWitnessFlow
+          ? (activeCanonicalCode === BA_HAK_TERSANGKA_CODE && s383Witness ? [s383Witness] : [])
+          : caseSuspects,
         formValues: {
           ...formValues,
+          ...s383LockedFields,
           TANGGAL_SURAT: activeDocDate,
           tanggal_surat: activeDocDate,
           DOC_DATE: activeDocDate,
@@ -4724,7 +4970,7 @@ export default function MindikGeneratorView({
       : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
   });
 
-  const hasValidDocNo = isValidOfficialDocNumber(formValues.NOMOR_SURAT);
+  const hasValidDocNo = baHakIsNoNumber ? true : isValidOfficialDocNumber(formValues.NOMOR_SURAT);
   const hasValidDocDate = Boolean(formValues.TANGGAL_SURAT);
   const effectiveChainAllowed = unlockAllPrerequisites || activeChainStatus.allowed;
   const sanitizedChainReason = activeChainStatus.reason || 'Syarat formil KUHAP belum terpenuhi.';
@@ -5343,70 +5589,81 @@ export default function MindikGeneratorView({
                   background: '#161D2A',
                   border: '1px solid rgba(148, 163, 184, 0.16)'
                 }}>
-                  <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
-                      {supportsNoUrutHelper && (
-                        <div style={{ width: '105px', flexShrink: 0 }}>
+                  {baHakIsNoNumber ? (
+                    <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '4px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#6EE7B7', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                        Dokumen Tanpa Nomor Surat
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.45 }}>
+                        Berita Acara Hak tidak memakai nomor surat. Cukup pilih subjek, lengkapi Tanggal Surat, dan isi uraian BA.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
+                        {supportsNoUrutHelper && (
+                          <div style={{ width: '105px', flexShrink: 0 }}>
+                            <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
+                              No. Urut:
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="01"
+                              value={noUrutInput ?? ''}
+                              onChange={(e) => handleNoUrutChange(e.target.value)}
+                              className="form-input mono"
+                              style={{
+                                width: '100%',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                background: '#0B0E14',
+                                borderColor: 'rgba(255, 42, 42, 0.45)',
+                                color: '#FFFFFF',
+                                textAlign: 'center'
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
                           <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                            No. Urut:
+                            Nomor Surat Resmi:
                           </label>
                           <input
                             type="text"
-                            placeholder="01"
-                            value={noUrutInput ?? ''}
-                            onChange={(e) => handleNoUrutChange(e.target.value)}
+                            placeholder="SP.Sidik/01/XI/RES.1.24/2026"
+                            value={formValues.NOMOR_SURAT ?? ''}
+                            onChange={(e) => handleInputChange('NOMOR_SURAT', e.target.value)}
                             className="form-input mono"
                             style={{
                               width: '100%',
-                              fontSize: '13px',
+                              fontSize: '12.5px',
                               fontWeight: 700,
                               background: '#0B0E14',
-                              borderColor: 'rgba(255, 42, 42, 0.45)',
-                              color: '#FFFFFF',
-                              textAlign: 'center'
+                              borderColor: hasValidDocNo ? 'rgba(16, 185, 129, 0.45)' : 'rgba(245, 158, 11, 0.55)',
+                              color: '#FFFFFF'
                             }}
                           />
                         </div>
+                      </div>
+
+                      {!hasValidDocNo && (
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          fontSize: '11px',
+                          color: '#F59E0B',
+                          marginTop: '2px'
+                        }}>
+                          <AlertTriangle size={13} color="#F59E0B" style={{ flexShrink: 0 }} />
+                          <span>
+                            Nomor surat masih mengandung placeholder (<span className="mono">....</span>) atau kosong. Isi <strong>No. Urut</strong> atau lengkapi Nomor Surat sebelum menyimpan arsip.
+                          </span>
+                        </div>
                       )}
-
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <label className="form-label" style={{ fontSize: '11px', fontWeight: 700, color: '#CBD5E1', marginBottom: '4px', display: 'block' }}>
-                          Nomor Surat Resmi:
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="SP.Sidik/01/XI/RES.1.24/2026"
-                          value={formValues.NOMOR_SURAT ?? ''}
-                          onChange={(e) => handleInputChange('NOMOR_SURAT', e.target.value)}
-                          className="form-input mono"
-                          style={{
-                            width: '100%',
-                            fontSize: '12.5px',
-                            fontWeight: 700,
-                            background: '#0B0E14',
-                            borderColor: hasValidDocNo ? 'rgba(16, 185, 129, 0.45)' : 'rgba(245, 158, 11, 0.55)',
-                            color: '#FFFFFF'
-                          }}
-                        />
-                      </div>
                     </div>
-
-                    {!hasValidDocNo && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        fontSize: '11px',
-                        color: '#F59E0B',
-                        marginTop: '2px'
-                      }}>
-                        <AlertTriangle size={13} color="#F59E0B" style={{ flexShrink: 0 }} />
-                        <span>
-                          Nomor surat masih mengandung placeholder (<span className="mono">....</span>) atau kosong. Isi <strong>No. Urut</strong> atau lengkapi Nomor Surat sebelum menyimpan arsip.
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                  )}
 
                   <div className="md:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {(() => {
@@ -6270,7 +6527,9 @@ export default function MindikGeneratorView({
                         }
                       }
                       if (tahap8UiCfg.isTahap8Doc && currentCase?.id) {
-                        if (tahap8UiCfg.perSuspect) {
+                        if (s383IsWitnessFlow) {
+                          writeBaHakSubjectDraft(window.localStorage, currentCase.id, s383Witness?.id, activeCanonicalCode, next, baHakActiveRole);
+                        } else if (tahap8UiCfg.perSuspect) {
                           const targetSubjT8Saksi = selectedTargetSubjects[0] || activeSuspect || caseSuspects[0] || null;
                           writeTahap8TskDraft(currentCase, targetSubjT8Saksi, next);
                         } else {
@@ -8554,15 +8813,127 @@ export default function MindikGeneratorView({
     currentCase={currentCase}
   />
   {/* PANEL KONDISIONAL KELOMPOK TAHAP 8 (7 BERITA ACARA HAK S-38.3) */}
-  {s383IsWomen && (
-    <div style={{ padding: '12px', background: '#161D2A', borderRadius: '8px', color: '#fff' }}>
-      <label htmlFor="s383-witness">Saksi untuk BA Hak Perempuan (data perkara tersimpan)</label>
-      <select id="s383-witness" value={s383Witness?.id || ''} onChange={(event) => selectS383Witness(event.target.value)} className="form-select">
-        <option value="">Pilih saksi dengan ID permanen</option>
-        {s383StoredWitnesses.filter((w) => findVerifiedWitness(s383StoredWitnesses, w.id)).map((w) => (
-          <option key={w.id} value={w.id}>{w.nama || w.name || w.id} — Saksi</option>
-        ))}
-      </select>
+  {s383IsWitnessFlow && (
+    <div style={{ padding: '12px', background: '#161D2A', borderRadius: '8px', color: '#fff', border: '1px solid rgba(255, 42, 42, 0.28)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {s383IsWomen && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', marginRight: '4px' }}>Peran Subjek:</span>
+          {['Saksi', 'Tersangka', 'Korban'].map((roleOpt) => {
+            const activeRoleNow = baHakActiveRole === roleOpt;
+            return (
+              <button
+                key={roleOpt}
+                type="button"
+                onClick={() => handleBaHakRoleSwitch(roleOpt)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: activeRoleNow ? '#FF2A2A' : '#0B0E14',
+                  color: '#FFFFFF',
+                  border: activeRoleNow ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.28)'
+                }}
+              >
+                {roleOpt}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <label htmlFor="s383-witness" style={{ fontSize: '12px', fontWeight: 700, color: '#F8FAFC' }}>
+          Pilih {baHakActiveRole} untuk {currentTemplate?.title || currentTemplate?.name || 'Berita Acara Hak'} (data perkara tersimpan)
+        </label>
+        <select
+          id="s383-witness"
+          value={s383Witness?.id ? String(s383Witness.id) : ''}
+          onChange={(event) => selectS383Witness(event.target.value, baHakActiveRole)}
+          className="form-select"
+        >
+          <option value="">
+            {baHakActiveRole === 'Saksi'
+              ? 'Pilih saksi dengan ID permanen'
+              : `Pilih ${baHakActiveRole.toLowerCase()} terdaftar`}
+          </option>
+          {baHakActivePool.map((item) => {
+            const tags = [
+              isFemaleSubject(item) ? 'Perempuan' : null,
+              item.is_lansia ? 'Lansia' : null,
+              item.is_disabilitas ? 'Disabilitas' : null
+            ].filter(Boolean);
+            return (
+              <option key={item.id} value={String(item.id)}>
+                {item.nama || item.name || item.id} — {baHakActiveRole}{tags.length > 0 ? ` (${tags.join(', ')})` : ''}
+              </option>
+            );
+          })}
+        </select>
+      </div>
+
+      {s383Witness && baHakApplicableDocs.length > 0 && (
+        <div style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(16, 185, 129, 0.28)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#6EE7B7', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+              Daftar BA Hak yang Berlaku ({baHakApplicableDocs.length} Dokumen)
+            </span>
+            <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+              Status Pihak: <strong style={{ color: '#FFFFFF' }}>{baHakActiveRole}</strong>
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            {baHakApplicableDocs.map((docItem, idx) => {
+              const isCurrentDoc = activeCanonicalCode === docItem.code;
+              const isArchivedForSubj = (activeCaseDocs || []).some((d) => {
+                const c = toCanonicalMindikCode(d.template_code || d.code || '', d.doc_title || '');
+                const meta = d.meta_values || {};
+                const sid = String(s383Witness.id);
+                return c === docItem.code && (
+                  String(meta.target_subject_id || '') === sid ||
+                  (baHakActiveRole === 'Tersangka' && String(meta.target_suspect_id || '') === sid)
+                );
+              });
+              return (
+                <button
+                  key={docItem.code}
+                  type="button"
+                  onClick={() => setSelectedTemplateCode(docItem.code)}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '7px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: isCurrentDoc
+                      ? 'rgba(255, 42, 42, 0.20)'
+                      : (isArchivedForSubj ? 'rgba(16, 185, 129, 0.14)' : '#161D2A'),
+                    color: '#FFFFFF',
+                    border: isCurrentDoc
+                      ? '1px solid #FF2A2A'
+                      : (isArchivedForSubj ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(148, 163, 184, 0.25)')
+                  }}
+                >
+                  <span>{idx + 1}. {docItem.label}</span>
+                  <span style={{ fontSize: '10px', color: isArchivedForSubj ? '#6EE7B7' : '#94A3B8' }}>
+                    {isCurrentDoc ? 'Aktif' : (isArchivedForSubj ? '✓ Dibuat' : (docItem.kind === 'utama' ? 'Utama' : 'Tambahan'))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {s383AutoHandoffNotice && (
+        <div style={{ fontSize: '11px', color: '#FDE68A', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '6px', padding: '6px 10px' }}>
+          {s383AutoHandoffNotice}
+        </div>
+      )}
     </div>
   )}
   <Tahap8FormPanel
@@ -8575,6 +8946,7 @@ export default function MindikGeneratorView({
     allCaseSubjects={allCaseSubjects}
     activeSuspect={activeSuspectForShortcut}
     currentCase={currentCase}
+    lockedStatusPihak={s383IsWitnessFlow && s383Witness ? baHakActiveRole : ''}
   />
   {/* PANEL KONDISIONAL SPDP KORWAS PPNS (121, 122, 123) */}
   {spdpVarianUiCfg.isKorwas && (
@@ -8787,9 +9159,56 @@ export default function MindikGeneratorView({
               {atasanSignerCheck.message}
             </div>
           )}
-          {missingKorwasSatker(currentTemplate, formValues) && feedbackNotice?.message === 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' && (
-            <div role="alert" style={{ color: '#FDE68A', padding: '10px 14px', background: '#473600', borderRadius: '8px' }}>
-              {feedbackNotice.message}
+          {s383IsWitnessFlow && !s383Witness && (
+            <div
+              role="alert"
+              style={{
+                color: '#FDE68A',
+                padding: '10px 14px',
+                background: 'rgba(146, 64, 14, 0.32)',
+                border: '1px solid rgba(245, 158, 11, 0.55)',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                lineHeight: 1.5
+              }}
+            >
+              Pilih {baHakActiveRole.toLowerCase()} terverifikasi pada panel BA Hak di atas terlebih dahulu agar dokumen dapat disimpan dan diunduh.
+            </div>
+          )}
+          {feedbackNotice && (
+            <div
+              role="alert"
+              style={{
+                padding: '10px 14px',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                lineHeight: 1.5,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                background: feedbackNotice.type === 'success'
+                  ? 'rgba(16, 185, 129, 0.16)'
+                  : (feedbackNotice.type === 'warning' ? 'rgba(146, 64, 14, 0.35)' : 'rgba(185, 28, 28, 0.28)'),
+                border: `1px solid ${feedbackNotice.type === 'success'
+                  ? 'rgba(16, 185, 129, 0.5)'
+                  : (feedbackNotice.type === 'warning' ? 'rgba(245, 158, 11, 0.6)' : 'rgba(239, 68, 68, 0.65)')}`,
+                color: feedbackNotice.type === 'success'
+                  ? '#D1FAE5'
+                  : (feedbackNotice.type === 'warning' ? '#FDE68A' : '#FECACA')
+              }}
+            >
+              <span>{feedbackNotice.message}</span>
+              <button
+                type="button"
+                onClick={() => setFeedbackNotice(null)}
+                style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: '2px', flexShrink: 0 }}
+                aria-label="Tutup pesan status"
+              >
+                <X size={14} />
+              </button>
             </div>
           )}
           <div style={{
@@ -8813,7 +9232,7 @@ export default function MindikGeneratorView({
                 Ringkasan Siap Terbit
               </div>
               <div className="mono" style={{ fontSize: '12px', fontWeight: 700, color: hasValidDocNo ? '#FFFFFF' : '#F59E0B', marginTop: '2px' }}>
-                {formValues.NOMOR_SURAT || 'Nomor belum diisi'}
+                {baHakIsNoNumber ? 'Tanpa Nomor Surat (BA Hak)' : (formValues.NOMOR_SURAT || 'Nomor belum diisi')}
                 <span style={{ color: '#94A3B8', fontWeight: 500 }}>
                   {' '}• {formValues.TANGGAL_SURAT ? formatTanggalIndonesia(formValues.TANGGAL_SURAT) : 'Tanggal belum dipilih'}
                 </span>
@@ -9231,22 +9650,28 @@ export default function MindikGeneratorView({
 
         <div style={{ flex: 1, overflow: 'auto', padding: '16px' }}>
           <OfficialDocPreview
-            key={`${currentCase?.id || 'case'}_${currentTemplate?.id || currentTemplate?.code || 'tpl'}_${selectedSuspectId || 'none'}`}
-            selectedCase={currentCase}
-            caseData={currentCase}
+            key={`${currentCase?.id || 'case'}_${currentTemplate?.id || currentTemplate?.code || 'tpl'}_${s383IsWitnessFlow ? `${baHakActiveRole}_${s383Witness?.id || 'no-subject'}` : (selectedSuspectId || 'none')}`}
+            selectedCase={s383CaseForRender}
+            caseData={s383CaseForRender}
             template={currentTemplate}
             formValues={formValues}
             docDate={formValues.TANGGAL_SURAT || formValues.DOC_DATE || ''}
             personnel={personnel}
             personnelList={personnel}
             activeSuspect={
-              requiresSuspectTarget
-                ? (caseSuspects.find(s => String(s.id) === String(selectedSuspectId)) || caseSuspects[0] || null)
-                : null
+              s383IsWitnessFlow
+                ? (activeCanonicalCode === BA_HAK_TERSANGKA_CODE ? s383Witness : null)
+                : (requiresSuspectTarget
+                  ? (caseSuspects.find(s => String(s.id) === String(selectedSuspectId)) || caseSuspects[0] || null)
+                  : null)
             }
-            suspectsList={caseSuspects || []}
+            suspectsList={
+              s383IsWitnessFlow
+                ? (activeCanonicalCode === BA_HAK_TERSANGKA_CODE && s383Witness ? [s383Witness] : [])
+                : (caseSuspects || [])
+            }
             onSaveArchive={handleSaveArchive}
-            onBeforeFinalOutput={verifyS383FinalAction}
+            onBeforeFinalOutput={verifyS383FinalActionDetailed}
             isSaved={isSaved}
           />
         </div>

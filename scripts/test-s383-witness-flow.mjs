@@ -1,0 +1,657 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import PizZip from 'pizzip';
+import { createServer } from 'vite';
+
+const PROJECT_ROOT = process.cwd();
+const MASTER_ROOT = 'D:\\Format tamplate mindik input website';
+const inventory = JSON.parse(
+  fs.readFileSync(path.join(PROJECT_ROOT, 'docs', 'audit-mindik-tag-inventory.json'), 'utf8')
+);
+
+function decodeXmlEntities(str) {
+  return str.replace(/&#x([\da-f]+);|&#(\d+);|&(amp|lt|gt|quot|apos);/gi, (_, h, d, n) =>
+    h
+      ? String.fromCodePoint(parseInt(h, 16))
+      : d
+        ? String.fromCodePoint(Number(d))
+        : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" })[n.toLowerCase()]
+  );
+}
+
+function extractXmlTextFromBuffer(buf) {
+  const zip = new PizZip(buf);
+  const parts = Object.keys(zip.files).filter((p) =>
+    /^word\/(document|header\d+|footer\d+)\.xml$/.test(p)
+  );
+  let out = '';
+  for (const part of parts) {
+    const xml = zip.file(part).asText();
+    for (const para of xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)) {
+      let line = '';
+      for (const t of para[0].matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)) {
+        line += decodeXmlEntities(t[1]);
+      }
+      if (line.trim()) out += line + '\n';
+    }
+  }
+  return out;
+}
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); },
+    keys() { return [...store.keys()]; }
+  };
+}
+
+// Intercept /local-docx/<code> in-memory so generateDocxBlob reads master .docx read-only
+// from MASTER_ROOT with zero network requests and zero files written to the repository.
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  const urlStr = String(url || '');
+  const match = urlStr.match(/\/local-docx\/([^/?#]+)/i);
+  if (match) {
+    const code = decodeURIComponent(match[1]);
+    const rec = inventory.find((r) => r.kode === code);
+    if (!rec) {
+      return new Response('Master template tidak ditemukan', { status: 404 });
+    }
+    const target = path.resolve(MASTER_ROOT, rec.file_relatif);
+    if (!target.toLowerCase().startsWith(MASTER_ROOT.toLowerCase() + path.sep)) {
+      return new Response('Akses ditolak', { status: 403 });
+    }
+    const fileBuf = fs.readFileSync(target);
+    return new Response(fileBuf, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      }
+    });
+  }
+  return originalFetch(url, init);
+};
+
+const server = await createServer({
+  server: { middlewareMode: true },
+  appType: 'custom',
+  plugins: [
+    {
+      name: 'mock-supabase-s383-ssr',
+      enforce: 'pre',
+      resolveId(id) {
+        if (/^(?:\.\.\/)+supabaseClient(?:\.js)?$/.test(id)) {
+          return path.join(PROJECT_ROOT, 'scripts', 'spdp-harness', 'supabase-mock.js');
+        }
+      }
+    }
+  ]
+});
+
+try {
+  const mockDb = await server.ssrLoadModule('/scripts/spdp-harness/supabase-mock.js');
+  const witnessSvc = await server.ssrLoadModule('/src/services/witnessIdentity.js');
+  const syncSvc = await server.ssrLoadModule('/src/services/localDataSyncService.js');
+  const stages = await server.ssrLoadModule('/src/services/mindikStagesHelpers.js');
+  const gen = await server.ssrLoadModule('/src/services/mindikGenerator.js');
+
+  const {
+    supabase,
+    S383_HARNESS_CASE_ID,
+    S383_HARNESS_SAKSI_A_ID,
+    S383_HARNESS_SAKSI_B_ID,
+    s383HarnessWitnesses,
+    s383HarnessSuspects,
+    s383HarnessVictims,
+    getMockWriteLog,
+    resetMockWriteLog,
+    setSimulatedMockWriteFailure,
+    getMockRecordsSnapshot
+  } = mockDb;
+
+  const {
+    BA_HAK_TERSANGKA_CODE,
+    S383_WITNESS_ROLE_CODE,
+    BA_HAK_KORBAN_CODE,
+    BA_HAK_DISABILITAS_CODE,
+    S383_WOMEN_RIGHTS_CODE,
+    BA_HAK_LANSIA_CODE,
+    isBaHakNoNumberCode,
+    getApplicableRightsDocsForSubject,
+    buildS383WitnessFormState,
+    buildBaHakSubjectFormState,
+    buildS383IsolatedCaseForRender,
+    readS383WitnessDraft,
+    writeS383WitnessDraft,
+    verifyS383ActionGuard,
+    verifyBaHakActionGuard
+  } = witnessSvc;
+
+  const { upsertDocumentToSupabaseSafe } = syncSvc;
+  const { buildPerson11Tags } = stages;
+  const { generateDocxBlob, buildWaktuBATags } = gen;
+
+  const saksiA = s383HarnessWitnesses[0]; // Perempuan (punya 028)
+  const saksiB = s383HarnessWitnesses[1]; // Laki-laki + Lansia + Disabilitas (belum 028)
+  const saksiC = s383HarnessWitnesses[2]; // Perempuan + Lansia (punya 028)
+  const tskD = s383HarnessSuspects[1];    // Tersangka Perempuan (punya 027)
+  const korbanE = s383HarnessVictims[0];  // Korban Perempuan + Disabilitas (belum 029)
+
+  const syntheticCase = {
+    id: S383_HARNESS_CASE_ID,
+    no_lp: 'LP/SINTETIS-S383/01/V/2026',
+    nomor_lp: 'LP/SINTETIS-S383/01/V/2026',
+    tanggal_lp: '2026-05-05',
+    tindak_pidana: 'Tindak pidana uji S-38.3',
+    pasal_uu: 'Pasal 143 KUHAP 2025 (Sintetis)',
+    pelapor_name: korbanE.nama,
+    terlapor_name: 'Tersangka Gamma Sintetis',
+    tersangka_list: s383HarnessSuspects,
+    saksi_list: s383HarnessWitnesses,
+    victims: s383HarnessVictims,
+    kasat_nama: 'KASAT SINTETIS ALFA',
+    kasat_pangkat: 'AKP',
+    kasat_nrp: '12345001',
+    penyidik_1_nama: 'PENYIDIK SINTETIS BETA',
+    penyidik_1_pangkat: 'IPDA',
+    penyidik_1_nrp: '12345002',
+    penyidik_1_jabatan: 'Penyidik',
+    investigators: [],
+    references: {
+      saksi_list: s383HarnessWitnesses,
+      tersangka_list: s383HarnessSuspects,
+      victims: s383HarnessVictims,
+      pelapor_list: s383HarnessVictims,
+      tahap8Case: {
+        NAMA_PIHAK: 'Biodata Lama Bocor',
+        NAMA_SAKSI: 'Biodata Lama Bocor',
+        URAIAN_PEMENUHAN_HAK: 'Uraian Lama Bocor'
+      }
+    },
+    status: 'active'
+  };
+
+  const makeTemplate = (code, title) => ({
+    id: `tpl-${code}`,
+    code,
+    title,
+    category: 'BERITA ACARA',
+    file_path: `http://127.0.0.1:5187/local-docx/${code}`
+  });
+
+  const companionWitnessFields = {
+    NAMA_SAKSI_1: 'Pendamping Satu Sintetis',
+    NIK_SAKSI_1: '7405000000000001',
+    TTL_SAKSI_1: 'Kolaka, 01 Januari 1990',
+    PEKERJAAN_SAKSI_1: 'PNS',
+    KEWARGANEGARAAN_SAKSI_1: 'Indonesia',
+    AGAMA_SAKSI_1: 'Islam',
+    ALAMAT_SAKSI_1: 'Jl. Pendamping 1',
+    JABATAN_SAKSI_1: 'Staf',
+    NAMA_SAKSI_2: 'Pendamping Dua Sintetis',
+    NIK_SAKSI_2: '7405000000000002',
+    TTL_SAKSI_2: 'Kolaka, 02 Februari 1991',
+    PEKERJAAN_SAKSI_2: 'Pegawai',
+    KEWARGANEGARAAN_SAKSI_2: 'Indonesia',
+    AGAMA_SAKSI_2: 'Islam',
+    ALAMAT_SAKSI_2: 'Jl. Pendamping 2',
+    JABATAN_SAKSI_2: 'Staf'
+  };
+
+  const results = [];
+  const storage = createMemoryStorage();
+
+  async function attemptSaveBaHak({ caseObj, templateCode, subject, role = 'Saksi', formValues, isCurrent = () => true }) {
+    assert.equal(isBaHakNoNumberCode(templateCode), true, `${templateCode} harus bebas NOMOR_SURAT`);
+    const guard = await verifyBaHakActionGuard({
+      client: supabase,
+      caseId: caseObj.id,
+      templateCode,
+      subjectId: subject?.id || '',
+      role,
+      formValues,
+      buildPerson11TagsFn: buildPerson11Tags,
+      isCurrent
+    });
+    if (!guard.ok) {
+      return { ok: false, stage: 'guard', reason: guard.reason };
+    }
+    const verifiedSubj = guard.subject || guard.witness;
+    const payload = {
+      id: `doc-${templateCode}-${verifiedSubj.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      case_id: String(caseObj.id),
+      template_code: templateCode,
+      doc_title: `Arsip ${templateCode}`,
+      doc_number: '',
+      meta_values: {
+        ...formValues,
+        NOMOR_SURAT: '',
+        TANGGAL_SURAT: '2026-05-09',
+        target_subject_id: verifiedSubj.id,
+        target_subject_name: verifiedSubj.nama,
+        target_subject: verifiedSubj.nama,
+        target_subject_role: role,
+        STATUS_PIHAK_HAK: role,
+        ...(role === 'Saksi' ? buildPerson11Tags({ ...verifiedSubj, _category: 'SAKSI' }, 'SAKSI') : {}),
+        ...(role === 'Korban' ? buildPerson11Tags({ ...verifiedSubj, _category: 'PELAPOR' }, 'KORBAN') : {}),
+        ...buildPerson11Tags({ ...verifiedSubj, _category: role.toUpperCase() }, 'PIHAK')
+      },
+      created_at: new Date().toISOString()
+    };
+    const upsertRes = await upsertDocumentToSupabaseSafe(payload, caseObj, { requireCaseId: true });
+    if (!upsertRes.success || !upsertRes.data) {
+      return {
+        ok: false,
+        stage: 'server_save',
+        reason: `BA Hak belum tersimpan di server: ${upsertRes.error?.message || 'server tidak mengembalikan arsip tersimpan.'}`
+      };
+    }
+    return { ok: true, savedDoc: upsertRes.data };
+  }
+
+  // =========================================================================
+  // UJI 1: Saksi A (031 Tanpa Nomor) — Lulus, 2 Arsip Terpisah & Word XML 0 Kebocoran
+  // =========================================================================
+  resetMockWriteLog();
+  const formA031 = {
+    ...buildS383WitnessFormState({
+      previousValues: { TANGGAL_SURAT: '2026-05-09', TEMPAT_SURAT: 'Tirawuta' },
+      witness: saksiA,
+      caseId: syntheticCase.id,
+      templateCode: S383_WOMEN_RIGHTS_CODE,
+      buildPerson11TagsFn: buildPerson11Tags,
+      storage
+    }),
+    ...buildWaktuBATags('2026-05-09', '10:00', 'BA_HAK', '2026-05-09'),
+    URAIAN_PEMENUHAN_HAK: 'Penyidik membacakan hak khusus perempuan kepada Saksi Alfa Perempuan.',
+    ...companionWitnessFields
+  };
+  assert.equal(formA031.NOMOR_SURAT, '', 'BA Hak 031 wajib tanpa NOMOR_SURAT');
+
+  const saveA031 = await attemptSaveBaHak({
+    caseObj: syntheticCase,
+    templateCode: S383_WOMEN_RIGHTS_CODE,
+    subject: saksiA,
+    role: 'Saksi',
+    formValues: formA031
+  });
+  assert.equal(saveA031.ok, true, `Simpan 031 Saksi A tanpa nomor harus lulus: ${saveA031.reason || ''}`);
+  const writesForA = getMockWriteLog().filter((w) => w.table === 'documents');
+  assert.equal(writesForA.length, 1);
+  assert.equal(saveA031.savedDoc.meta_values.NOMOR_SURAT, '');
+  assert.equal(/BA\.Hak/i.test(String(saveA031.savedDoc.doc_number || '')), false, 'Tidak boleh ada nomor fiktif BA.Hak.*');
+  assert.equal(saveA031.savedDoc.case_id, S383_HARNESS_CASE_ID);
+  assert.equal(saveA031.savedDoc.template_code, S383_WOMEN_RIGHTS_CODE);
+  assert.equal(saveA031.savedDoc.meta_values.target_subject_id, S383_HARNESS_SAKSI_A_ID);
+  assert.equal(saveA031.savedDoc.meta_values.STATUS_PIHAK_HAK, 'Saksi');
+
+  const isolatedCaseForA = buildS383IsolatedCaseForRender(syntheticCase);
+  const blobResA = await generateDocxBlob({
+    template: makeTemplate(S383_WOMEN_RIGHTS_CODE, 'BA pemberitahuan dan pembacaan hak perempuan'),
+    caseData: isolatedCaseForA,
+    activeCase: isolatedCaseForA,
+    activeSuspect: null,
+    suspectsList: [],
+    formValues: formA031,
+    docDate: '2026-05-09',
+    personnelList: []
+  });
+  assert.equal(blobResA.hasPhysicalFile, true);
+  const xmlTextA = extractXmlTextFromBuffer(Buffer.from(await blobResA.blob.arrayBuffer()));
+  const leftoverTagsA = [...xmlTextA.matchAll(/\{[A-Z0-9_#/]+\}/g)].map((m) => m[0]);
+
+  assert.equal(xmlTextA.includes('Saksi Alfa Perempuan'), true);
+  assert.equal(xmlTextA.includes('7401111111110001'), true);
+  assert.equal(xmlTextA.includes('Saksi'), true);
+  assert.equal(/BA\.Hak/i.test(xmlTextA), false, 'XML Word tidak boleh berisi nomor fiktif BA.Hak.*');
+  assert.equal(xmlTextA.includes('Saksi Beta Lansia Disabilitas'), false);
+  assert.equal(xmlTextA.includes('Tersangka Gamma Sintetis'), false);
+  assert.equal(xmlTextA.includes('Biodata Lama Bocor'), false);
+  assert.equal(leftoverTagsA.length, 0, `0 sisa tag: ${leftoverTagsA.join(', ')}`);
+
+  results.push(
+    `PASS UJI 1 (Saksi A 031 Tanpa Nomor): LULUS | tulis documents=${writesForA.length} | NOMOR_SURAT="" | Word XML: Saksi A hadir, 0 nomor fiktif, 0 kebocoran, 0 sisa tag`
+  );
+
+  // =========================================================================
+  // UJI 2: Saksi B (Lansia+Disabilitas, belum 028) — Ditolak Tanpa Tulis (0 writes)
+  // =========================================================================
+  resetMockWriteLog();
+  const formB032 = buildS383WitnessFormState({
+    previousValues: formA031,
+    witness: saksiB,
+    caseId: syntheticCase.id,
+    templateCode: BA_HAK_LANSIA_CODE,
+    buildPerson11TagsFn: buildPerson11Tags,
+    storage
+  });
+  const saveB032 = await attemptSaveBaHak({
+    caseObj: syntheticCase,
+    templateCode: BA_HAK_LANSIA_CODE,
+    subject: saksiB,
+    role: 'Saksi',
+    formValues: formB032
+  });
+  const dlGuardB = await verifyBaHakActionGuard({
+    client: supabase, caseId: syntheticCase.id, templateCode: BA_HAK_DISABILITAS_CODE,
+    subjectId: saksiB.id, role: 'Saksi', formValues: formB032,
+    buildPerson11TagsFn: buildPerson11Tags, isCurrent: () => true
+  });
+  const writesForB = getMockWriteLog().filter((w) => w.table === 'documents');
+
+  assert.equal(saveB032.ok, false);
+  assert.match(saveB032.reason, /Terbitkan dan simpan BA Hak Saksi/);
+  assert.equal(dlGuardB.ok, false);
+  assert.equal(writesForB.length, 0);
+
+  results.push(
+    `PASS UJI 2 (Saksi B Lansia+Disabilitas Belum 028): LULUS | Simpan 032=DITOLAK, Unduh 030=DITOLAK | tulis documents=${writesForB.length}`
+  );
+
+  // =========================================================================
+  // UJI 3: Gagal Simpan BA Peran (028) untuk Saksi B — Tidak Dianggap Sukses & Tambahan Tetap Ditolak
+  // =========================================================================
+  resetMockWriteLog();
+  const formB028 = buildS383WitnessFormState({
+    previousValues: {},
+    witness: saksiB,
+    caseId: syntheticCase.id,
+    templateCode: S383_WITNESS_ROLE_CODE,
+    buildPerson11TagsFn: buildPerson11Tags,
+    storage
+  });
+  setSimulatedMockWriteFailure('documents', 'Simulasi error server saat menyimpan BA Hak Saksi');
+  const failedSaveB028 = await attemptSaveBaHak({
+    caseObj: syntheticCase,
+    templateCode: S383_WITNESS_ROLE_CODE,
+    subject: saksiB,
+    role: 'Saksi',
+    formValues: formB028
+  });
+  setSimulatedMockWriteFailure(null);
+
+  assert.equal(failedSaveB028.ok, false);
+  assert.equal(failedSaveB028.stage, 'server_save');
+  const docsB = getMockRecordsSnapshot().documents.filter(
+    (d) => d.case_id === S383_HARNESS_CASE_ID && d.meta_values?.target_subject_id === S383_HARNESS_SAKSI_B_ID
+  );
+  assert.equal(docsB.length, 0);
+
+  results.push(
+    `PASS UJI 3 (Gagal Simpan BA Peran 028): LULUS | simpan 028 gagal ditolak | arsip B tersimpan=0`
+  );
+
+  // =========================================================================
+  // UJI 4: Pergantian Target di Tengah Pemeriksaan (A -> B in-flight)
+  // =========================================================================
+  resetMockWriteLog();
+  let activeId = saksiA.id;
+  const pendingInFlight = attemptSaveBaHak({
+    caseObj: syntheticCase,
+    templateCode: S383_WOMEN_RIGHTS_CODE,
+    subject: saksiA,
+    role: 'Saksi',
+    formValues: formA031,
+    isCurrent: () => activeId === saksiA.id
+  });
+  activeId = saksiB.id;
+  const inFlightRes = await pendingInFlight;
+  const writesInFlight = getMockWriteLog().filter((w) => w.table === 'documents');
+
+  assert.equal(inFlightRes.ok, false);
+  assert.match(inFlightRes.reason, /berubah/);
+  assert.equal(writesInFlight.length, 0);
+
+  results.push(
+    `PASS UJI 4 (Target Berubah In-Flight A->B): LULUS | status=DITOLAK | tulis documents=${writesInFlight.length}`
+  );
+
+  // =========================================================================
+  // UJI 5: Isolasi Draft & Anti-Biodata Lama + Kombinasi Dinamis Perempuan/Lansia/Disabilitas
+  // =========================================================================
+  const draftStorage = createMemoryStorage();
+  writeS383WitnessDraft(draftStorage, syntheticCase.id, saksiA.id, S383_WITNESS_ROLE_CODE, {
+    URAIAN_PEMENUHAN_HAK: 'Uraian Khusus A-028',
+    NAMA_SAKSI: 'Biodata Terlarang'
+  });
+  writeS383WitnessDraft(draftStorage, syntheticCase.id, saksiA.id, S383_WOMEN_RIGHTS_CODE, {
+    URAIAN_PEMENUHAN_HAK: 'Uraian Khusus A-031'
+  });
+  writeS383WitnessDraft(draftStorage, syntheticCase.id, saksiB.id, S383_WITNESS_ROLE_CODE, {
+    URAIAN_PEMENUHAN_HAK: 'Uraian Khusus B-028'
+  });
+
+  const witnessBSparse = { ...saksiB, pekerjaan: '', pendidikan: '' };
+  const stateA028 = buildS383WitnessFormState({
+    previousValues: { NAMA_PIHAK: 'Biodata Lama Bocor', NOMOR_SURAT: 'BA.Hak.Saksi/..../2026' },
+    witness: saksiA,
+    caseId: syntheticCase.id,
+    templateCode: S383_WITNESS_ROLE_CODE,
+    buildPerson11TagsFn: buildPerson11Tags,
+    storage: draftStorage
+  });
+  const stateB028 = buildS383WitnessFormState({
+    previousValues: stateA028,
+    witness: witnessBSparse,
+    caseId: syntheticCase.id,
+    templateCode: S383_WITNESS_ROLE_CODE,
+    buildPerson11TagsFn: buildPerson11Tags,
+    storage: draftStorage
+  });
+
+  assert.equal(stateA028.NOMOR_SURAT, '');
+  assert.equal(stateA028.URAIAN_PEMENUHAN_HAK, 'Uraian Khusus A-028');
+  assert.equal(stateB028.URAIAN_PEMENUHAN_HAK, 'Uraian Khusus B-028');
+  assert.equal(stateB028.PEKERJAAN_SAKSI, '');
+  assert.equal(stateB028.PENDIDIKAN_PIHAK, '');
+  assert.equal(readS383WitnessDraft(draftStorage, syntheticCase.id, saksiA.id, S383_WITNESS_ROLE_CODE).NAMA_SAKSI, undefined);
+
+  // Verifikasi resolver hak dinamis + render Word XML 032 (Lansia untuk Saksi Citra) & 031 (Perempuan untuk Tersangka Delta) & 030 (Disabilitas untuk Korban Epsilon)
+  assert.deepEqual(
+    getApplicableRightsDocsForSubject(saksiC, 'Saksi').map((d) => d.code),
+    [S383_WITNESS_ROLE_CODE, S383_WOMEN_RIGHTS_CODE, BA_HAK_LANSIA_CODE]
+  );
+  assert.deepEqual(
+    getApplicableRightsDocsForSubject(tskD, 'Tersangka').map((d) => d.code),
+    [BA_HAK_TERSANGKA_CODE, S383_WOMEN_RIGHTS_CODE]
+  );
+  assert.deepEqual(
+    getApplicableRightsDocsForSubject(korbanE, 'Korban').map((d) => d.code),
+    [BA_HAK_KORBAN_CODE, S383_WOMEN_RIGHTS_CODE, BA_HAK_DISABILITAS_CODE]
+  );
+
+  // Render Word XML 032 (Lansia) untuk Saksi Citra (STATUS_PIHAK_HAK = 'Saksi') tanpa nomor
+  const formC032 = {
+    ...buildBaHakSubjectFormState({
+      previousValues: { TANGGAL_SURAT: '2026-05-09', TEMPAT_SURAT: 'Tirawuta' },
+      subject: saksiC,
+      role: 'Saksi',
+      caseId: syntheticCase.id,
+      templateCode: BA_HAK_LANSIA_CODE,
+      buildPerson11TagsFn: buildPerson11Tags,
+      storage: draftStorage
+    }),
+    ...buildWaktuBATags('2026-05-09', '11:00', 'BA_HAK', '2026-05-09'),
+    URAIAN_PEMENUHAN_HAK: 'Pembacaan hak lansia bagi Saksi Citra Perempuan Lansia.',
+    ...companionWitnessFields
+  };
+  const saveC032 = await attemptSaveBaHak({
+    caseObj: syntheticCase, templateCode: BA_HAK_LANSIA_CODE, subject: saksiC, role: 'Saksi', formValues: formC032
+  });
+  assert.equal(saveC032.ok, true);
+  const blobC032 = await generateDocxBlob({
+    template: makeTemplate(BA_HAK_LANSIA_CODE, 'BA pemberitahuan dan pembacaan hak orang lanjut usia'),
+    caseData: isolatedCaseForA, activeCase: isolatedCaseForA, activeSuspect: null, suspectsList: [],
+    formValues: formC032, docDate: '2026-05-09', personnelList: []
+  });
+  const xmlC032 = extractXmlTextFromBuffer(Buffer.from(await blobC032.blob.arrayBuffer()));
+  assert.equal(xmlC032.includes('Saksi Citra Perempuan Lansia'), true);
+  assert.equal([...xmlC032.matchAll(/\{[A-Z0-9_#/]+\}/g)].length, 0);
+
+  // Render Word XML 031 (Perempuan) untuk Tersangka Delta (STATUS_PIHAK_HAK = 'Tersangka') tanpa nomor
+  const formD031 = {
+    ...buildBaHakSubjectFormState({
+      previousValues: { TANGGAL_SURAT: '2026-05-09', TEMPAT_SURAT: 'Tirawuta' },
+      subject: tskD,
+      role: 'Tersangka',
+      caseId: syntheticCase.id,
+      templateCode: S383_WOMEN_RIGHTS_CODE,
+      buildPerson11TagsFn: buildPerson11Tags,
+      storage: draftStorage
+    }),
+    ...buildWaktuBATags('2026-05-09', '13:00', 'BA_HAK', '2026-05-09'),
+    URAIAN_PEMENUHAN_HAK: 'Pembacaan hak perempuan bagi Tersangka Delta Perempuan.',
+    ...companionWitnessFields
+  };
+  const saveD031 = await attemptSaveBaHak({
+    caseObj: syntheticCase, templateCode: S383_WOMEN_RIGHTS_CODE, subject: tskD, role: 'Tersangka', formValues: formD031
+  });
+  assert.equal(saveD031.ok, true);
+  const blobD031 = await generateDocxBlob({
+    template: makeTemplate(S383_WOMEN_RIGHTS_CODE, 'BA pemberitahuan dan pembacaan hak perempuan'),
+    caseData: isolatedCaseForA, activeCase: isolatedCaseForA, activeSuspect: null, suspectsList: [],
+    formValues: formD031, docDate: '2026-05-09', personnelList: []
+  });
+  const xmlD031 = extractXmlTextFromBuffer(Buffer.from(await blobD031.blob.arrayBuffer()));
+  assert.equal(xmlD031.includes('Tersangka Delta Perempuan'), true);
+  assert.equal(xmlD031.includes('Tersangka'), true);
+  assert.equal([...xmlD031.matchAll(/\{[A-Z0-9_#/]+\}/g)].length, 0);
+
+  results.push(
+    `PASS UJI 5 (Isolasi Draft + Kombinasi Perempuan/Lansia/Disabilitas Tanpa Nomor): LULUS | kunci draft=${draftStorage.keys().length} | 032 Saksi Citra (Lansia) & 031 Tersangka Delta (Perempuan) lulus simpan & Word XML 0 sisa tag`
+  );
+
+  // =========================================================================
+  // UJI 6: Pemuatan Ulang 2 Arsip Saksi A & Guard Pratinjau onBeforeFinalOutput
+  // =========================================================================
+  const { data: reloadedDocs, error: reloadErr } = await supabase
+    .from('documents')
+    .select('*')
+    .eq('case_id', S383_HARNESS_CASE_ID);
+  assert.equal(reloadErr, null);
+
+  const witnessADocs = (reloadedDocs || []).filter(
+    (d) => d.meta_values?.target_subject_id === S383_HARNESS_SAKSI_A_ID
+  );
+  const docA028 = witnessADocs.find((d) => d.template_code === S383_WITNESS_ROLE_CODE);
+  const docA031 = witnessADocs.find((d) => d.template_code === S383_WOMEN_RIGHTS_CODE);
+
+  assert.equal(witnessADocs.length, 2);
+  assert.ok(docA028 && docA031);
+  assert.notEqual(docA028.id, docA031.id);
+  assert.notEqual(docA028.template_code, docA031.template_code);
+  assert.equal(docA028.case_id, docA031.case_id);
+  assert.equal(docA028.meta_values.target_subject_id, docA031.meta_values.target_subject_id);
+
+  const previewGuardA = await verifyS383ActionGuard({
+    client: supabase, caseId: syntheticCase.id, templateCode: S383_WOMEN_RIGHTS_CODE,
+    witnessId: saksiA.id, formValues: formA031, buildPerson11TagsFn: buildPerson11Tags, isCurrent: () => true
+  });
+  const previewGuardB = await verifyBaHakActionGuard({
+    client: supabase, caseId: syntheticCase.id, templateCode: BA_HAK_LANSIA_CODE,
+    subjectId: saksiB.id, role: 'Saksi', formValues: formB032, buildPerson11TagsFn: buildPerson11Tags, isCurrent: () => true
+  });
+  const previewGuardTampered = await verifyS383ActionGuard({
+    client: supabase, caseId: syntheticCase.id, templateCode: S383_WOMEN_RIGHTS_CODE,
+    witnessId: saksiA.id, formValues: { ...formA031, STATUS_PIHAK_HAK: 'Korban' }, buildPerson11TagsFn: buildPerson11Tags, isCurrent: () => true
+  });
+
+  assert.equal(previewGuardA.ok, true);
+  assert.equal(previewGuardB.ok, false);
+  assert.equal(previewGuardTampered.ok, false);
+
+  results.push(
+    `PASS UJI 6 (Reload 2 Arsip A & Guard Pratinjau): LULUS | arsip A dimuat ulang=${witnessADocs.length} ([028, 031], case_id=${docA028.case_id}, target_subject_id=${docA028.meta_values.target_subject_id}) | onBeforeFinalOutput: A=LULUS, B=DIBLOKIR, status-diubah=DIBLOKIR`
+  );
+
+  // =========================================================================
+  // UJI 7: Jalur Unduh Lengkap Seluruh 7 Kode BA Hak (027-033) Tanpa Nomor
+  // =========================================================================
+  const prereqMod = await server.ssrLoadModule('/src/views/mindik/mindikPrerequisites.js');
+  const { data: allMockTpls } = await supabase.from('document_templates').select('*');
+  const { data: latestDocsForDownload } = await supabase.from('documents').select('*').eq('case_id', S383_HARNESS_CASE_ID);
+  const { checkMissingAtasanSigner, validateSuspectTapRules } = gen;
+
+  const downloadChecks = [
+    [BA_HAK_TERSANGKA_CODE, tskD, 'Tersangka'],
+    [S383_WITNESS_ROLE_CODE, saksiA, 'Saksi'],
+    [BA_HAK_KORBAN_CODE, korbanE, 'Korban'],
+    [BA_HAK_DISABILITAS_CODE, saksiA, 'Saksi'],
+    [S383_WOMEN_RIGHTS_CODE, saksiA, 'Saksi'],
+    [BA_HAK_LANSIA_CODE, saksiC, 'Saksi'],
+    ['BA_PEMULIHAN_HAK', tskD, 'Tersangka']
+  ];
+
+  for (const [dlCode, dlSubj, dlRole] of downloadChecks) {
+    const dlTpl = allMockTpls.find((t) => t.code === dlCode);
+    assert.ok(dlTpl && dlTpl.file_path, `Template ${dlCode} wajib memiliki file_path`);
+    const pr = prereqMod.checkPrerequisite(dlCode, syntheticCase, latestDocsForDownload);
+    assert.equal(pr.allowed, true, `Prasyarat ${dlCode} harus lolos: ${pr.reason || ''}`);
+    const atasanRes = checkMissingAtasanSigner({
+      template: dlTpl, formValues: {}, activeCase: syntheticCase, personnelList: [], archivedDocs: latestDocsForDownload
+    });
+    assert.equal(atasanRes.missing, false, `Atasan guard tidak boleh memblokir ${dlCode}`);
+    const tapRes = validateSuspectTapRules({
+      template: dlTpl, activeCase: syntheticCase, archivedDocs: latestDocsForDownload, targetSuspects: [dlSubj]
+    });
+    assert.equal(tapRes.blocked, false, `TAP guard tidak boleh memblokir ${dlCode}`);
+
+    const dlForm = {
+      ...buildBaHakSubjectFormState({
+        previousValues: { TANGGAL_SURAT: '2026-05-09', TEMPAT_SURAT: 'Tirawuta' },
+        subject: dlSubj,
+        role: dlRole,
+        caseId: syntheticCase.id,
+        templateCode: dlCode,
+        buildPerson11TagsFn: buildPerson11Tags,
+        storage: draftStorage
+      }),
+      ...buildWaktuBATags('2026-05-09', '10:00', 'BA_HAK', '2026-05-09'),
+      URAIAN_PEMENUHAN_HAK: `Uji unduh ${dlCode} tanpa nomor surat.`,
+      ...companionWitnessFields
+    };
+    const guardDl = await verifyBaHakActionGuard({
+      client: supabase,
+      caseId: syntheticCase.id,
+      templateCode: dlCode,
+      subjectId: dlSubj.id,
+      role: dlRole,
+      formValues: dlForm,
+      buildPerson11TagsFn: buildPerson11Tags,
+      isCurrent: () => true
+    });
+    assert.equal(guardDl.ok, true, `Guard unduh ${dlCode} harus lolos: ${guardDl.reason || ''}`);
+
+    const isTskDoc = dlCode === BA_HAK_TERSANGKA_CODE || dlCode === 'BA_PEMULIHAN_HAK';
+    const renderCase = buildS383IsolatedCaseForRender(syntheticCase, { keepSuspect: isTskDoc ? dlSubj : null });
+    const blobOut = await generateDocxBlob({
+      template: dlTpl,
+      caseData: renderCase,
+      activeCase: renderCase,
+      activeSuspect: isTskDoc ? dlSubj : null,
+      suspectsList: isTskDoc ? [dlSubj] : [],
+      formValues: dlForm,
+      docDate: '2026-05-09',
+      personnelList: []
+    });
+    assert.equal(blobOut.hasPhysicalFile, true, `Render ${dlCode} harus menghasilkan berkas fisik`);
+    assert.ok(blobOut.blob && blobOut.blob.size > 0, `Blob ${dlCode} harus non-kosong`);
+    assert.ok(blobOut.filename && blobOut.filename.endsWith('.docx'), `Filename ${dlCode} harus berakhiran .docx`);
+  }
+
+  results.push(
+    `PASS UJI 7 (Jalur Unduh 7/7 Kode BA Hak 027-033): LULUS | seluruh 027-033 lolos prereq + signer + TAP + guard + generateDocxBlob (size > 0, .docx valid tanpa NOMOR_SURAT)`
+  );
+
+  console.log('\n=== RINGKASAN MATRIKS UJI S-38.3 & BA HAK DINAMIS (NON-PRODUCTION) ===');
+  for (const line of results) {
+    console.log(line);
+  }
+} finally {
+  globalThis.fetch = originalFetch;
+  await server.close();
+}

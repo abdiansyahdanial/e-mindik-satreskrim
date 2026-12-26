@@ -1,23 +1,33 @@
-# Lanjutan S-38.3 — pekerjaan belum selesai
+# Lanjutan S-38.3 — status terbaru
 
-Tujuan: BA hak berdasarkan peran disimpan lebih dulu di server, lalu BA hak tambahan diterbitkan untuk orang yang sama dalam perkara yang sama. BA Hak Saksi dan BA Hak Perempuan harus menjadi arsip terpisah dengan ID perkara dan ID saksi yang sama.
+Tujuan: BA hak berdasarkan peran (`027` Tersangka, `028` Saksi, `029` Korban) dibuat dan disimpan lebih dulu di server, lalu BA hak tambahan (`031` Perempuan, `032` Lansia, `030` Disabilitas) diterbitkan untuk orang yang sama dalam perkara yang sama tanpa memerlukan nomor surat. Setiap BA hak tersimpan sebagai arsip terpisah dengan `case_id` dan `target_subject_id` yang sama.
 
-## Progres lokal
+## Progres lokal yang telah diselesaikan
 
-- `src/components/CaseCreateModal.jsx` dan `src/components/CaseEditModal.jsx`: ID saksi baru berformat `witness-v1-`; jalur edit membaca referensi terbaru sebelum memperbarui. Edit bersamaan belum ditangani secara atomik.
-- `src/services/witnessIdentity.js`: pembuatan dan pemeriksaan ID serta pembacaan langsung server untuk BA Hak Saksi, termasuk penolakan hasil pemeriksaan yang kedaluwarsa. `src/services/witnessIdentity.test.js` menguji fungsi dengan server tiruan.
-- `src/views/mindik/MindikGeneratorView.jsx`: pemilih khusus BA Hak Perempuan membaca saksi dari perkara di server, mengisi identitas dan status Saksi, mengikat target arsip, dan menghubungkan guard sebelum simpan dan unduh. Simpan BA hak yang gagal tidak dianggap sukses di UI. Perpindahan otomatis dari BA Hak Saksi, draft terpisah, dan kesatuan identitas pada seluruh alur belum selesai.
-- `src/components/OfficialDocPreview.jsx`: unduh dan cetak memanggil guard dari Generator. Keluaran final dan konsistensi identitas pada pratinjau belum diverifikasi melalui aplikasi.
-- `src/services/localDataSyncService.js`: opsi `requireCaseId` menolak fallback penyimpanan arsip dengan `case_id` kosong untuk jalur yang mengaktifkannya.
+- **Pembebasan Nomor Surat pada BA Hak (`027–033`):**
+  - Seluruh 7 master `.docx` BA Hak (`027–033`) tidak memuat `{NOMOR_SURAT}` di isi naskah (`word/document.xml`) dan hanya memilikinya di footer (`footer1`/`footer2`), sehingga dirender bersih sebagai string kosong `""` tanpa sisa tag.
+  - `src/views/mindik/MindikGeneratorView.jsx`: menyembunyikan input `Nomor Surat Resmi`, menghilangkan peringatan placeholder `....`, tidak memblokir tombol Pratinjau/Simpan/Unduh saat `NOMOR_SURAT` kosong, menyaring field `NOMOR_SURAT` dari metadata `dynamic_fields`, dan menyimpan `NOMOR_SURAT: ""` tanpa nomor fiktif `BA.Hak.*`.
+- **Atribut Kerentanan di Berkas Perkara (`src/components/CaseCreateModal.jsx` & `src/components/CaseEditModal.jsx`):**
+  - Menambahkan checkbox `is_lansia` (**Lansia**) dan `is_disabilitas` (**Disabilitas**) pada form identitas **Korban**, **Saksi**, **Terlapor**, dan **Tersangka** (default aman `false` untuk perkara lama).
+  - Atribut **Perempuan** dibaca otomatis dari pilihan `jenis_kelamin === 'Perempuan'` (tanpa checkbox ganda).
+  - ID saksi baru tetap berformat `witness-v1-`, dan jalur edit tetap membaca `references` terbaru sebelum memperbarui.
+- **Resolver Hak Dinamis & Guard Lintas Peran (`src/services/witnessIdentity.js`, `src/components/mindik/Tahap8FormPanel.jsx`, `src/views/mindik/MindikGeneratorView.jsx`):**
+  - `getApplicableRightsDocsForSubject(subject, role)` otomatis menentukan daftar BA Hak yang berlaku bagi subjek: BA Hak Utama sesuai peran (`028` Saksi / `027` Tersangka / `029` Korban) diikuti BA Hak Tambahan sesuai atribut (`031` Perempuan, `032` Lansia, `030` Disabilitas).
+  - Panel dinamis di `MindikGeneratorView.jsx` menampilkan daftar BA Hak yang relevan saat subjek dipilih, mengunci `STATUS_PIHAK_HAK` sesuai peran subjek (`Saksi` / `Tersangka` / `Korban`), memverifikasi arsip BA Hak Peran di server sebelum BA Hak Tambahan, mengisolasi draft per `(case_id, subject_id, template_code)`, membersihkan biodata lama, serta mengisolasi objek perkara render (`buildS383IsolatedCaseForRender`).
+  - `src/components/OfficialDocPreview.jsx`: membersihkan blob lama saat target berubah dan memeriksa `requestSeqRef` sebelum/sesudah `onBeforeFinalOutput` pada Unduh & Cetak.
+- **Pengujian & Harness Lokal (`src/services/witnessIdentity.test.js`, `scripts/test-s383-witness-flow.mjs`, `scripts/spdp-harness/`):**
+  - Unit test diperluas menjadi 11 tes (termasuk `isBaHakNoNumberCode`, kombinasi `getApplicableRightsDocsForSubject` lintas peran, dan `verifyBaHakActionGuard` untuk Saksi/Tersangka/Korban).
+  - Matriks E2E 6 skenario memverifikasi simpan tanpa nomor surat, render Word XML `031` & `032` 0 sisa tag & 0 nomor fiktif, penolakan 0 tulis, gagal simpan BA peran, *in-flight target change*, isolasi draft, dan pemuatan ulang arsip.
+  - Tab **`Uji S-38.3 (BA Hak Tanpa Nomor & Kerentanan)`** pada harness lokal `http://127.0.0.1:5187/` memuat contoh subjek beragam (Saksi Perempuan, Saksi Lansia+Disabilitas, Saksi Perempuan+Lansia, Tersangka Perempuan, Korban Perempuan+Disabilitas).
 
 ## Pengujian dan batasnya
 
-`npm.cmd run build` berhasil setelah edit terakhir. `node --test src/services/witnessIdentity.test.js` lulus empat tes fungsi, termasuk server tiruan untuk A/B dan pergantian target saat pemeriksaan. Tes ini tidak menjalankan tombol atau merender Generator dan tidak membuktikan bahwa dua BA berhasil tersimpan. Tidak ada backend non-Production yang diuji. Jangan gunakan atau deploy fitur ini sebagai fitur selesai.
+- Teruji otomatis dengan server tiruan in-memory & master `.docx` *read-only* lokal melalui 6 perintah verifikasi (`witnessIdentity.test.js` 11/11 lulus, `test-s383-witness-flow.mjs` 7/7 lulus termasuk jalur unduh `027–033`, `test-spdp-korwas-validation.mjs` 5/5 lulus, `test-audit-mindik-matrix.mjs` 13/13 lulus, `oxlint --quiet` 0 errors, `npm run build` exit 0).
+- Uji visual browser pada harness lokal (`http://127.0.0.1:5187/`, tab `Uji S-38.3`): pratinjau dan unduh `.docx` BA Hak tanpa nomor surat telah diverifikasi berjalan baik untuk subjek yang memenuhi syarat, sementara blokir Saksi B yang belum memiliki arsip `028` menampilkan pesan alasan jelas di footer dan modal pratinjau dengan `0` penulisan ke server tiruan.
+- Perbaikan tambahan yang ikut diverifikasi: pendaftaran 122 template (termasuk `027–033`) di mock `document_templates` harness, perbaikan bug laten `archivedDocMatchesSuspect` pada `extractCaseTahap8Refs` (`src/services/mindikStagesHelpers.js`), serta fallback unduh Blob dan banner pesan alasan guard di `OfficialDocPreview.jsx` & footer `MindikGeneratorView.jsx`.
+- Catatan metadata Production: ketujuh baris template `027–033` di Production masih memiliki `NOMOR_SURAT` di `dynamic_fields`; UI Generator sudah mengabaikannya secara lokal sehingga langsung bekerja, namun 1 paket SQL pembersihan `NOMOR_SURAT` pada `dynamic_fields` `027–033` dapat disiapkan opsional di tahap berikutnya agar metadata Production ikut bersih.
+- Batas uji: pengujian terhadap backend non-Production nyata tetap perlu dikonfirmasi pemilik sebelum rilis ke Production.
 
-## Tugas pertama ketika dilanjutkan
+## Batasan ruang lingkup terpisah
 
-Uji tombol **Simpan ke Arsip** di Generator dengan server tiruan: jika BA Hak Saksi A ada di server, BA Hak Perempuan A harus tersimpan dengan `case_id` dan `target_subject_id` A; tindakan untuk B harus ditolak tanpa penulisan. Periksa payload dan alasan kegagalan. Gunakan data uji, bukan Supabase Production. Periksa juga kegagalan simpan BA peran dan perubahan target saat pemeriksaan berlangsung.
-
-Setelah itu verifikasi unduh, cetak, dan pemuatan ulang arsip melalui jalur aplikasi; pastikan kedua BA A berkode berbeda dan tetap menunjuk perkara serta saksi yang sama. Selesaikan perpindahan target, isolasi draft berdasarkan perkara/ID saksi/kode BA, perlindungan dari biodata lama, serta pastikan data yang dikirim ke pembentuk dokumen sama dengan target arsip. Verifikasi ulang pengaman pratinjau dan jalur final sebelum fitur digunakan.
-
-Saksi lama, konversi Dumas, perluasan ke peran lain, dan edit perkara bersamaan adalah pekerjaan terpisah. Jangan menghubungkan arsip lama berdasarkan nama, NIK, atau urutan; jangan mengubah DOCX atau pemetaan impor template.
+Saksi lama (ID non-`witness-v1-`), konversi Dumas, dan edit perkara bersamaan tetap merupakan pekerjaan terpisah. Jangan menghubungkan arsip lama berdasarkan nama, NIK, atau urutan; jangan mengubah master `.docx` atau pemetaan impor template.

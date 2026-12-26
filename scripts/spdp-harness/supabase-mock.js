@@ -1,32 +1,249 @@
 // In-memory data only; this module never creates a network client.
+import inventory from '../../docs/audit-mindik-tag-inventory.json';
+import testMetadata from '../../docs/spdp-korwas-metadata-uji.json';
+import { getMindikPreset, convertPresetToDynamicFields } from '../../src/constants/mindikPresets.js';
+
+export const S383_HARNESS_CASE_ID = 'UJI-S383-01';
+export const S383_HARNESS_SAKSI_A_ID = 'witness-v1-11111111-1111-4111-8111-11111111111a';
+export const S383_HARNESS_SAKSI_B_ID = 'witness-v1-22222222-2222-4222-8222-22222222222b';
+export const S383_HARNESS_SAKSI_C_ID = 'witness-v1-33333333-3333-4333-8333-33333333333c';
+export const S383_HARNESS_TSK_D_ID = 'suspect-uji-s383-female';
+export const S383_HARNESS_KORBAN_E_ID = 'victim-uji-s383-disab';
+
+export const s383HarnessWitnesses = [
+  {
+    id: S383_HARNESS_SAKSI_A_ID,
+    nama: 'Saksi Alfa Perempuan',
+    nik: '7401111111110001',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Perempuan',
+    is_lansia: false,
+    is_disabilitas: false,
+    ttl: 'Kolaka Timur, 12 Maret 1994',
+    umur: '32 Tahun',
+    pekerjaan: 'Guru Honorer',
+    pendidikan: 'S1',
+    agama: 'Islam',
+    status_kawin: 'Kawin',
+    alamat: 'Desa Alfa, Kec. Tirawuta, Kab. Kolaka Timur'
+  },
+  {
+    id: S383_HARNESS_SAKSI_B_ID,
+    nama: 'Saksi Beta Lansia Disabilitas',
+    nik: '7402222222220002',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    is_lansia: true,
+    is_disabilitas: true,
+    ttl: 'Kendari, 20 Agustus 1958',
+    umur: '67 Tahun',
+    pekerjaan: 'Pensiunan',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_kawin: 'Kawin',
+    alamat: 'Desa Beta, Kec. Rate-Rate, Kab. Kolaka Timur'
+  },
+  {
+    id: S383_HARNESS_SAKSI_C_ID,
+    nama: 'Saksi Citra Perempuan Lansia',
+    nik: '7403333333330003',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Perempuan',
+    is_lansia: true,
+    is_disabilitas: false,
+    ttl: 'Kolaka, 05 Juni 1960',
+    umur: '65 Tahun',
+    pekerjaan: 'Ibu Rumah Tangga',
+    pendidikan: 'SMP',
+    agama: 'Islam',
+    status_kawin: 'Kawin',
+    alamat: 'Desa Citra, Kec. Lambandia, Kab. Kolaka Timur'
+  }
+];
+
+export const s383HarnessSuspects = [
+  {
+    id: 'suspect-uji-s383',
+    case_id: S383_HARNESS_CASE_ID,
+    nama: 'Tersangka Gamma Sintetis',
+    status: 'tersangka',
+    nik: '7409999999990009',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    is_lansia: false,
+    is_disabilitas: false,
+    ttl: 'Kolaka Timur, 10 Januari 1990',
+    umur: '36 Tahun',
+    pekerjaan: 'Buruh',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_kawin: 'Kawin',
+    alamat: 'Alamat Tersangka Gamma'
+  },
+  {
+    id: S383_HARNESS_TSK_D_ID,
+    case_id: S383_HARNESS_CASE_ID,
+    nama: 'Tersangka Delta Perempuan',
+    status: 'tersangka',
+    nik: '7408888888880008',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Perempuan',
+    is_lansia: false,
+    is_disabilitas: false,
+    ttl: 'Kolaka Timur, 14 April 1992',
+    umur: '34 Tahun',
+    pekerjaan: 'Pedagang',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_kawin: 'Kawin',
+    alamat: 'Desa Delta, Kec. Tirawuta, Kab. Kolaka Timur'
+  }
+];
+
+export const s383HarnessVictims = [
+  {
+    id: S383_HARNESS_KORBAN_E_ID,
+    nama: 'Korban Epsilon Disabilitas',
+    nik: '7407777777770007',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Perempuan',
+    is_lansia: false,
+    is_disabilitas: true,
+    ttl: 'Kolaka Timur, 18 Juli 1995',
+    umur: '30 Tahun',
+    pekerjaan: 'Pengrajin',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_kawin: 'Belum Kawin',
+    alamat: 'Desa Epsilon, Kec. Poli-Polia, Kab. Kolaka Timur'
+  }
+];
+
+const harnessOriginBase = typeof window !== 'undefined' && window.location?.origin
+  ? window.location.origin
+  : 'http://127.0.0.1:5187';
+
+const buildLocalDocxUrl = (code) => {
+  const cleanCode = String(code || '').trim();
+  const pathUrl = `/local-docx/${encodeURIComponent(cleanCode)}`;
+  return `${harnessOriginBase}${pathUrl}`;
+};
+
+export const mockDocumentTemplates = inventory.map((rec, idx) => ({
+  id: rec.kode,
+  code: rec.kode,
+  template_code: rec.kode,
+  title: rec.judul || rec.kode,
+  name: rec.judul || rec.kode,
+  category: rec.kategori || 'SURAT',
+  file_path: buildLocalDocxUrl(rec.kode),
+  file_url: buildLocalDocxUrl(rec.kode),
+  dynamic_fields:
+    testMetadata.templates[rec.kode]?.dynamic_fields ||
+    convertPresetToDynamicFields(getMindikPreset(rec.kode) || []),
+  created_at: new Date(Date.UTC(2026, 4, 1, 0, idx, 0)).toISOString()
+}));
+
 const records = {
   documents: [
     {id:'fixture-sidik',case_id:'UJI-01',template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/UJI-17/V/2026/Reskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-05'},created_at:'2026-05-05T00:00:00Z'},
     {id:'fixture-tap-a',case_id:'UJI-01',template_code:'TAP_TSK',doc_number:'TAP-UJI-19',doc_title:'Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-10',target_suspect_id:'suspect-a',target_suspect_name:'Tersangka Alfa Sintetis'},created_at:'2026-05-10T00:00:00Z'},
     {id:'fixture-tap-b',case_id:'UJI-01',template_code:'TAP_TSK',doc_number:'TAP-UJI-20',doc_title:'Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-12',target_suspect_id:'suspect-b',target_suspect_name:'Tersangka Beta Sintetis'},created_at:'2026-05-12T00:00:00Z'},
-    {id:'fixture-tap-other-case',case_id:'UJI-02',template_code:'TAP_TSK',doc_number:'TAP-UJI-99-BOCOR',doc_title:'Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-15',target_suspect_id:'suspect-a',target_suspect_name:'Tersangka Alfa Sintetis'},created_at:'2026-05-15T00:00:00Z'}
+    {id:'fixture-tap-other-case',case_id:'UJI-02',template_code:'TAP_TSK',doc_number:'TAP-UJI-99-BOCOR',doc_title:'Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-15',target_suspect_id:'suspect-a',target_suspect_name:'Tersangka Alfa Sintetis'},created_at:'2026-05-15T00:00:00Z'},
+    {id:'fixture-s383-sidik',case_id:S383_HARNESS_CASE_ID,template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/S383-01/V/2026/Reskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-06'},created_at:'2026-05-06T00:00:00Z'},
+    {id:'fixture-s383-tap-gamma',case_id:S383_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/S383-01/V/2026/Reskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-07',target_suspect_id:'suspect-uji-s383',target_suspect_name:'Tersangka Gamma Sintetis'},created_at:'2026-05-07T00:00:00Z'},
+    {id:'fixture-s383-tap-delta',case_id:S383_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/S383-02/V/2026/Reskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-07',target_suspect_id:S383_HARNESS_TSK_D_ID,target_suspect_name:'Tersangka Delta Perempuan'},created_at:'2026-05-07T00:05:00Z'},
+    {id:'fixture-s383-hak-saksi-a',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Saksi',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_SAKSI_A_ID,target_subject_name:'Saksi Alfa Perempuan',STATUS_PIHAK_HAK:'Saksi'},created_at:'2026-05-08T00:00:00Z'},
+    {id:'fixture-s383-hak-saksi-c',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Saksi',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_SAKSI_C_ID,target_subject_name:'Saksi Citra Perempuan Lansia',STATUS_PIHAK_HAK:'Saksi'},created_at:'2026-05-08T00:05:00Z'},
+    {id:'fixture-s383-hak-tsk-d',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Tersangka',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_TSK_D_ID,target_suspect_id:S383_HARNESS_TSK_D_ID,target_subject_name:'Tersangka Delta Perempuan',STATUS_PIHAK_HAK:'Tersangka'},created_at:'2026-05-08T00:10:00Z'}
   ],
   case_suspects:[
     {id:'suspect-a',case_id:'UJI-01',nama:'Tersangka Alfa Sintetis',status:'tersangka',nik:'7400000000000001',pekerjaan:'Wiraswasta',alamat:'Alamat Alfa Sintetis'},
-    {id:'suspect-b',case_id:'UJI-01',nama:'Tersangka Beta Sintetis',status:'tersangka',nik:'7400000000000002',pekerjaan:'Karyawan',alamat:'Alamat Beta Sintetis'}
+    {id:'suspect-b',case_id:'UJI-01',nama:'Tersangka Beta Sintetis',status:'tersangka',nik:'7400000000000002',pekerjaan:'Karyawan',alamat:'Alamat Beta Sintetis'},
+    ...s383HarnessSuspects.map((s) => ({ ...s }))
   ],
-  cases:[], document_templates:[]
+  cases:[
+    {
+      id: S383_HARNESS_CASE_ID,
+      no_lp: 'LP/SINTETIS-S383/01/V/2026',
+      tanggal_lp: '2026-05-05',
+      references: {
+        saksi_list: s383HarnessWitnesses.map((w) => ({ ...w })),
+        tersangka_list: s383HarnessSuspects.map((s) => ({ ...s })),
+        victims: s383HarnessVictims.map((v) => ({ ...v })),
+        pelapor_list: s383HarnessVictims.map((v) => ({ ...v })),
+        tahap8Case: { NAMA_PIHAK: 'Biodata Lama Bocor', NAMA_SAKSI: 'Biodata Lama Bocor' }
+      }
+    }
+  ],
+  document_templates: mockDocumentTemplates.map((t) => ({ ...t }))
 };
+
+const writeLog = [];
+let simulatedFailureTable = null;
+let simulatedFailureMessage = 'Simulasi kegagalan penyimpanan server tiruan.';
+
+export function getMockWriteLog() {
+  return [...writeLog];
+}
+
+export function resetMockWriteLog() {
+  writeLog.length = 0;
+}
+
+export function setSimulatedMockWriteFailure(table, message = 'Simulasi kegagalan penyimpanan server tiruan.') {
+  simulatedFailureTable = table || null;
+  simulatedFailureMessage = message;
+}
+
+export function getMockRecordsSnapshot() {
+  return {
+    cases: records.cases.map((c) => structuredClone(c)),
+    documents: records.documents.map((d) => structuredClone(d)),
+    case_suspects: records.case_suspects.map((s) => structuredClone(s))
+  };
+}
+
+function readFilterField(row, key) {
+  if (typeof key === 'string' && key.includes('->>')) {
+    const [col, jsonKey] = key.split('->>');
+    const container = row?.[col];
+    if (container && typeof container === 'object') {
+      return container[jsonKey];
+    }
+    return undefined;
+  }
+  return row?.[key];
+}
+
 const blocked = () => Promise.resolve({data:null,error:{message:'Storage tiruan tidak mendukung penulisan'}});
 const query = table => {
-  let operation='read', values=[], filters=[], inFilters=[], orderSpec=null, one=false;
+  let operation='read', values=[], filters=[], inFilters=[], orderSpec=null, one=false, limitCount=null;
   const execute = () => {
     const data = records[table] || (records[table] = []);
     if (operation !== 'read') {
       if (operation === 'delete') return {data:null,error:{message:'Hapus dinonaktifkan'}};
-      if (operation === 'update') { for (const item of data.filter(x => filters.every(([k,v]) => String(x[k]) === String(v)))) Object.assign(item, values); }
-      else for (const value of values) { const existing = data.find(x => x.id && x.id === value.id); if (existing) Object.assign(existing,value); else data.push({...value}); }
+      if (simulatedFailureTable && simulatedFailureTable === table) {
+        return { data: null, error: { message: simulatedFailureMessage } };
+      }
+      writeLog.push({ table, operation, values: structuredClone(values) });
+      if (operation === 'update') {
+        for (const item of data.filter(x => filters.every(([k,v]) => String(readFilterField(x, k)) === String(v)))) {
+          Object.assign(item, values);
+        }
+      } else {
+        for (const value of values) {
+          const existing = data.find(x => x.id && x.id === value.id);
+          if (existing) Object.assign(existing, value);
+          else data.push(structuredClone(value));
+        }
+      }
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('spdp-mock-write',{detail:{table,operation,values:structuredClone(values)}}));
-      return {data:operation === 'update' ? [] : values,error:null};
+      return {data:operation === 'update' ? [] : values.map((v) => structuredClone(v)),error:null};
     }
     let matched = data.filter(x =>
-      filters.every(([k,v]) => String(x[k]) === String(v)) &&
-      inFilters.every(([k,arr]) => arr.map(String).includes(String(x[k])))
+      filters.every(([k,v]) => String(readFilterField(x, k)) === String(v)) &&
+      inFilters.every(([k,arr]) => arr.map(String).includes(String(readFilterField(x, k))))
     );
     if (orderSpec) {
       const { col, asc } = orderSpec;
@@ -36,10 +253,39 @@ const query = table => {
         return asc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
       });
     }
-    return {data:one ? (matched[0] || null) : matched.map(x => ({...x})),error:null};
+    if (typeof limitCount === 'number' && limitCount >= 0) {
+      matched = matched.slice(0, limitCount);
+    }
+    return {data:one ? (matched[0] ? structuredClone(matched[0]) : null) : matched.map(x => structuredClone(x)),error:null};
   };
-  const q = {select:()=>q,eq:(k,v)=>(filters.push([k,v]),q),in:(k,arr)=>(inFilters.push([k,Array.isArray(arr)?arr:[arr]]),q),neq:()=>q,ilike:()=>q,or:()=>q,is:()=>q,order:(col,opts)=>(orderSpec={col,asc:opts?.ascending!==false},q),limit:()=>q,maybeSingle:()=>{one=true;return Promise.resolve(execute())},single:()=>{one=true;return Promise.resolve(execute())},insert:v=>(operation='insert',values=Array.isArray(v)?v:[v],q),upsert:v=>(operation='upsert',values=Array.isArray(v)?v:[v],q),update:v=>(operation='update',values=v,q),delete:()=>(operation='delete',q),then:(ok,fail)=>Promise.resolve(execute()).then(ok,fail)};
+  const q = {select:()=>q,eq:(k,v)=>(filters.push([k,v]),q),in:(k,arr)=>(inFilters.push([k,Array.isArray(arr)?arr:[arr]]),q),neq:()=>q,ilike:()=>q,or:()=>q,is:()=>q,order:(col,opts)=>(orderSpec={col,asc:opts?.ascending!==false},q),limit:(n)=>(limitCount=typeof n==='number'?n:null,q),maybeSingle:()=>{one=true;return Promise.resolve(execute())},single:()=>{one=true;return Promise.resolve(execute())},insert:v=>(operation='insert',values=Array.isArray(v)?v:[v],q),upsert:v=>(operation='upsert',values=Array.isArray(v)?v:[v],q),update:v=>(operation='update',values=v,q),delete:()=>(operation='delete',q),then:(ok,fail)=>Promise.resolve(execute()).then(ok,fail)};
   return q;
 };
-export const supabase = {from:query,storage:{from:()=>({download:blocked,upload:blocked,remove:blocked,createSignedUrl:blocked,getPublicUrl:()=>({data:{publicUrl:''}})})},auth:{getSession:async()=>({data:{session:null},error:null})},channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){}};
+export const supabase = {
+  from: query,
+  storage: {
+    from: () => ({
+      download: blocked,
+      upload: blocked,
+      remove: blocked,
+      createSignedUrl: (p) => {
+        const str = String(p || '');
+        if (/^(\/local-docx\/|https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/local-docx\/)/i.test(str)) {
+          return Promise.resolve({ data: { signedUrl: str }, error: null });
+        }
+        return blocked();
+      },
+      getPublicUrl: (p) => {
+        const str = String(p || '');
+        const resolved = /^(\/|https?:\/\/)/i.test(str)
+          ? str
+          : (str ? buildLocalDocxUrl(str.replace(/\.docx$/i, '')) : '');
+        return { data: { publicUrl: resolved } };
+      }
+    })
+  },
+  auth: { getSession: async () => ({ data: { session: null }, error: null }) },
+  channel: () => ({ on() { return this; }, subscribe() { return this; } }),
+  removeChannel() {}
+};
 export async function getSupabaseAuthHeaders() { return {}; }

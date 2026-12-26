@@ -27,7 +27,8 @@ export default function Tahap8FormPanel({
   handleSelectSaksiBa,
   allCaseSubjects,
   activeSuspect,
-  currentCase
+  currentCase,
+  lockedStatusPihak = ''
 }) {
   if (!tahap8UiCfg?.isTahap8Doc) return null;
 
@@ -249,32 +250,51 @@ export default function Tahap8FormPanel({
         </div>
         <div>
           <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
-            Status Pihak Penerima Hak
+            Status Pihak Penerima Hak {lockedStatusPihak ? '(Terkunci otomatis sesuai peran subjek)' : ''}
           </label>
-          <select
-            value={statusDropdownVal}
-            onChange={(e) => {
-              const v = e.target.value;
-              handleInputChange('STATUS_PIHAK_HAK', v === '__CUSTOM__' ? '' : v);
-            }}
-            className="form-select"
-            style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-          >
-            <option value="">-- Pilih Status Pihak --</option>
-            {TAHAP_8_STATUS_PIHAK_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>{opt}</option>
-            ))}
-            <option value="__CUSTOM__">Ketik Manual...</option>
-          </select>
-          {statusDropdownVal === '__CUSTOM__' && (
-            <input
-              type="text"
-              value={formValues.STATUS_PIHAK_HAK ?? ''}
-              onChange={(e) => handleInputChange('STATUS_PIHAK_HAK', e.target.value)}
-              placeholder="Ketik status pihak secara manual..."
-              className="form-input"
-              style={{ width: '100%', marginTop: '6px', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
-            />
+          {lockedStatusPihak ? (
+            <div
+              style={{
+                width: '100%',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                padding: '6px 10px',
+                borderRadius: '6px',
+                background: '#11161F',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                color: '#6EE7B7'
+              }}
+            >
+              {lockedStatusPihak}
+            </div>
+          ) : (
+            <>
+              <select
+                value={statusDropdownVal}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  handleInputChange('STATUS_PIHAK_HAK', v === '__CUSTOM__' ? '' : v);
+                }}
+                className="form-select"
+                style={{ width: '100%', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+              >
+                <option value="">-- Pilih Status Pihak --</option>
+                {TAHAP_8_STATUS_PIHAK_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+                <option value="__CUSTOM__">Ketik Manual...</option>
+              </select>
+              {statusDropdownVal === '__CUSTOM__' && (
+                <input
+                  type="text"
+                  value={formValues.STATUS_PIHAK_HAK ?? ''}
+                  onChange={(e) => handleInputChange('STATUS_PIHAK_HAK', e.target.value)}
+                  placeholder="Ketik status pihak secara manual..."
+                  className="form-input"
+                  style={{ width: '100%', marginTop: '6px', fontSize: '11.5px', padding: '5px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF' }}
+                />
+              )}
+            </>
           )}
         </div>
         <div>
