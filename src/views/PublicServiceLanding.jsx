@@ -108,7 +108,7 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  },[weatherMode,thunder]);
  function handleClick(event){
   const el=event.target.closest("[data-scroll],[data-action]");
-  if(el?.dataset.action==="login"){event.preventDefault();const login=onOpenLogin||onLogin;if(typeof login==="function")login();return;}
+  if(el?.dataset.action==="login"||el?.dataset.action==="spkt-login"){event.preventDefault();const login=onOpenLogin||onLogin;if(typeof login==="function")login(el.dataset.action==="spkt-login"?"spkt":"personnel");return;}
   if(el?.dataset.scroll){event.preventDefault();root.current?.querySelector("#"+el.dataset.scroll)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});root.current?.querySelector(".sat-menu")?.removeAttribute("open");}
   if(!event.target.closest(".sat-weather"))root.current?.querySelector(".sat-weather")?.removeAttribute("open");
   if(!event.target.closest(".sat-weather-control"))setWeatherControlOpen(false);
@@ -136,7 +136,7 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  <WeatherEffects key={visualState.effect} rain={rain} thunder={thunder} effect={visualState.effect}/>
  <div className="sat-hero-shade"></div><div className="sat-hero-fade"></div>
  <details className="sat-weather"><summary>{weatherLabel}</summary><div className="sat-popover"><strong>Prakiraan cuaca · Rate-rate, Tirawuta</strong><p>{weatherDetail}</p><p>{weatherTime}</p><p>Animasi merupakan ilustrasi kondisi prakiraan, bukan deteksi petir saat ini.</p><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.11.01.1002" target="_blank" rel="noopener noreferrer">Sumber BMKG ↗</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></div></details>
- <div className="sat-hero-copy"><span className="sat-kicker">SATRESKRIM</span><h1>Polres Kolaka Timur</h1><p>Informasi Layanan Kepolisian</p><div className="sat-hero-actions"><a className="sat-button" href="#layanan" data-scroll="layanan">Layanan kepolisian ↘</a><button className="sat-button sat-dumas" type="button" data-action="login">Portal Input Dumas SPKT</button></div></div>
+ <div className="sat-hero-copy"><span className="sat-kicker">SATRESKRIM</span><h1>Polres Kolaka Timur</h1><p>Informasi Layanan Kepolisian</p><div className="sat-hero-actions"><a className="sat-button" href="#layanan" data-scroll="layanan">Layanan kepolisian ↘</a><button className="sat-button sat-dumas" type="button" data-action="spkt-login">Portal Input Dumas SPKT</button></div></div>
  </section>
  <main className="sat-main">
  <section className="sat-section" id="galeri">

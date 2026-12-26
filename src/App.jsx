@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from './supabaseClient';
 import LoginPage from './views/LoginPage';
+import SpktLoginPage from './views/SpktLoginPage';
 import PublicServiceLanding from './views/PublicServiceLanding';
 import ExpandingSidebar from './components/layout/ExpandingSidebar';
 import Navbar from './components/Navbar';
@@ -55,7 +56,7 @@ export default function App() {
   const [currentUserProfile, setCurrentUserProfile] = useState(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [initialSessionStatus, setInitialSessionStatus] = useState('checking');
-  const [isPublicLoginOpen, setIsPublicLoginOpen] = useState(false);
+  const [publicLoginPortal, setPublicLoginPortal] = useState(null);
   const [publicContent, setPublicContent] = useState({ gallery: [], news: [], units: [] });
   const initialSessionStatusRef = useRef('checking');
   const isSpktUser = isSpktRole(userRole);
@@ -191,7 +192,7 @@ export default function App() {
         if (initialSessionStatusRef.current !== 'restricted') {
           initialSessionStatusRef.current = 'no-session';
           setInitialSessionStatus('no-session');
-          setIsPublicLoginOpen(false);
+          setPublicLoginPortal(null);
         }
       }
     });
@@ -493,7 +494,7 @@ export default function App() {
     const spktAccount = isSpktRole(resolvedRole);
     initialSessionStatusRef.current = 'session';
     setInitialSessionStatus('session');
-    setIsPublicLoginOpen(false);
+    setPublicLoginPortal(null);
     setUser(authUser);
     setCurrentUserProfile(profile);
     setUserRole(resolvedRole);
@@ -1615,8 +1616,11 @@ export default function App() {
   // Public landing is available only after a successful root-session check.
   if (!user) {
     const isRootPath = typeof window !== 'undefined' && window.location.pathname === '/';
-    if (isRootPath && initialSessionStatus === 'no-session' && !isPublicLoginOpen) {
-      return <PublicServiceLanding onOpenLogin={() => setIsPublicLoginOpen(true)} galleryItems={publicContent.gallery} newsItems={publicContent.news} units={publicContent.units} />;
+    if (isRootPath && initialSessionStatus === 'no-session' && !publicLoginPortal) {
+      return <PublicServiceLanding onOpenLogin={(portal = 'personnel') => setPublicLoginPortal(portal)} galleryItems={publicContent.gallery} newsItems={publicContent.news} units={publicContent.units} />;
+    }
+    if (publicLoginPortal === 'spkt') {
+      return <SpktLoginPage onLoginSuccess={handleLoginSuccess} onBackHome={() => setPublicLoginPortal(null)} onOpenPersonnelLogin={() => setPublicLoginPortal('personnel')} />;
     }
     return <LoginPage onLoginSuccess={handleLoginSuccess} />;
   }
