@@ -44,7 +44,7 @@ export default function OfficialDocPreview({
   const previewContainerRef = useRef(null);
   const iframeRef = useRef(null);
   const lastUploadedKeyRef = useRef(null);
-  const isProcessingRef = useRef(false);
+  const requestSeqRef = useRef(0);
   const activeTempPathRef = useRef(null);
 
   const currentCase = selectedCase || caseData;
@@ -62,16 +62,22 @@ export default function OfficialDocPreview({
     || '';
 
   // Kunci dependensi primitif berbasis string JSON untuk mencegah infinite upload/render loop
-  const renderKey = useMemo(() => JSON.stringify({
-    templateId: template?.id || template?.code || template?.file_path || '',
-    caseId: currentCase?.id || currentCase?.nomor_lp || currentCase?.no_lp || '',
-    activeSuspectId: activeSuspect?.id || activeSuspect?.nama || '',
-    activeVictimId: activeVictim?.id || activeVictim?.nama || '',
-    docDate: effectiveDocDate,
-    formValues,
-    personnelList: effectivePersonnelList,
-    suspectsList
-  }), [
+  const renderKey = useMemo(() => {
+    try {
+      return JSON.stringify({
+        templateId: template?.id || template?.code || template?.file_path || '',
+        caseId: currentCase?.id || currentCase?.nomor_lp || currentCase?.no_lp || '',
+        activeSuspectId: activeSuspect?.id || activeSuspect?.nama || '',
+        activeVictimId: activeVictim?.id || activeVictim?.nama || '',
+        docDate: effectiveDocDate,
+        formValues,
+        personnelList: effectivePersonnelList,
+        suspectsList
+      });
+    } catch {
+      return `${template?.code || ''}_${currentCase?.id || ''}_${activeSuspect?.id || ''}_${effectiveDocDate}_fallback`;
+    }
+  }, [
     template?.id,
     template?.code,
     template?.file_path,
@@ -150,6 +156,7 @@ export default function OfficialDocPreview({
       if (previewContainerRef.current) {
         previewContainerRef.current.innerHTML = '';
       }
+      lastUploadedKeyRef.current = null;
       setGeneratedDocxBlob(null);
       setViewerUrl(null);
       setUseLocalFallback(false);
@@ -158,19 +165,26 @@ export default function OfficialDocPreview({
       return;
     }
 
-    // Cegah infinite upload loop: hanya jalankan 1 kali untuk setiap renderKey
-    if (lastUploadedKeyRef.current === renderKey || isProcessingRef.current === true) {
+    // Jika renderKey sama dengan yang sudah berhasil dirender, pastikan loading tidak tertahan
+    if (lastUploadedKeyRef.current === renderKey) {
+      setIsLoading(false);
       return;
     }
 
     let isMounted = true;
-    isProcessingRef.current = true;
+    const reqId = ++requestSeqRef.current;
+    const isStale = () => !isMounted || requestSeqRef.current !== reqId;
+    const isIsolatedLocalSource = typeof template?.file_path === 'string' && (
+      /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(template.file_path) ||
+      /^\/local-docx\//i.test(template.file_path)
+    );
+
     setIsLoading(true);
     setErrorMsg(null);
 
     async function processAndUploadPreview() {
       try {
-        // 1. Injeksi variabel perkara ke template .docx asli dari Supabase Storage
+        // Tahap 1-7: Fetch master, baca arsip, susun konteks, render Docxtemplater, buat Blob
         const syncedFormValues = effectiveDocDate
           ? {
               ...formValues,
@@ -195,7 +209,7 @@ export default function OfficialDocPreview({
           personnelList: effectivePersonnelList
         });
 
-        if (!isMounted) return;
+        if (isStale()) return;
 
         if (!res?.hasPhysicalFile || !res?.blob) {
           throw new Error(
@@ -208,69 +222,71 @@ export default function OfficialDocPreview({
         setGeneratedDocxBlob(res.blob);
         setGeneratedFilename(docxFilename);
 
-        // Siapkan juga render lokal di background untuk cetak langsung & fallback instan
+        // Tahap 8a: Render lokal via docx-preview untuk cetak langsung & fallback instan
         try {
           await renderLocalDocxFallback(res.blob);
         } catch (localRenderErr) {
           console.warn('Local docx-preview preparation notice:', localRenderErr);
         }
 
-        if (!isMounted) return;
+        if (isStale()) return;
 
-        // 2. Unggah Blob .docx ke folder sementara di bucket 'templates' untuk Microsoft Office Online Viewer
+        // Tahap 8b: Untuk sumber master lokal terisolasi (harness uji), JANGAN unggah ke bucket publik atau panggil penampil eksternal
         let officeEmbedSuccess = false;
-        try {
-          const tempPath = `temp-previews/preview_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.docx`;
-          const { error: uploadError } = await supabase.storage
-            .from('templates')
-            .upload(tempPath, res.blob, {
-              contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-              upsert: true
-            });
-
-          if (uploadError) {
-            throw uploadError;
-          }
-
-          if (!isMounted) {
-            removeTempPreviewFile(tempPath);
-            return;
-          }
-
-          // Bersihkan file sementara sebelumnya jika ada
-          if (activeTempPathRef.current && activeTempPathRef.current !== tempPath) {
-            removeTempPreviewFile(activeTempPathRef.current);
-          }
-          activeTempPathRef.current = tempPath;
-
-          // Ambil Signed URL (600 detik) atau Public URL dari bucket 'templates'
-          let fileUrl = null;
-          const { data: signedData, error: signedErr } = await supabase.storage
-            .from('templates')
-            .createSignedUrl(tempPath, 600);
-
-          if (!signedErr && signedData?.signedUrl) {
-            fileUrl = signedData.signedUrl;
-          } else {
-            const { data: publicData } = supabase.storage
+        if (!isIsolatedLocalSource) {
+          try {
+            const tempPath = `temp-previews/preview_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.docx`;
+            const { error: uploadError } = await supabase.storage
               .from('templates')
-              .getPublicUrl(tempPath);
-            fileUrl = publicData?.publicUrl || null;
-          }
+              .upload(tempPath, res.blob, {
+                contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                upsert: true
+              });
 
-          if (fileUrl) {
-            const officeViewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`;
-            setViewerUrl(officeViewerUrl);
-            setUseLocalFallback(false);
-            officeEmbedSuccess = true;
+            if (uploadError) {
+              throw uploadError;
+            }
+
+            if (isStale()) {
+              removeTempPreviewFile(tempPath);
+              return;
+            }
+
+            // Bersihkan file sementara sebelumnya jika ada
+            if (activeTempPathRef.current && activeTempPathRef.current !== tempPath) {
+              removeTempPreviewFile(activeTempPathRef.current);
+            }
+            activeTempPathRef.current = tempPath;
+
+            // Ambil Signed URL (600 detik) atau Public URL dari bucket 'templates'
+            let fileUrl = null;
+            const { data: signedData, error: signedErr } = await supabase.storage
+              .from('templates')
+              .createSignedUrl(tempPath, 600);
+
+            if (!signedErr && signedData?.signedUrl) {
+              fileUrl = signedData.signedUrl;
+            } else {
+              const { data: publicData } = supabase.storage
+                .from('templates')
+                .getPublicUrl(tempPath);
+              fileUrl = publicData?.publicUrl || null;
+            }
+
+            if (fileUrl) {
+              const officeViewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`;
+              setViewerUrl(officeViewerUrl);
+              setUseLocalFallback(false);
+              officeEmbedSuccess = true;
+            }
+          } catch (uploadOrUrlErr) {
+            console.warn('Upload pratinjau sementara ke bucket templates gagal, beralih ke fallback docx-preview lokal:', uploadOrUrlErr);
           }
-        } catch (uploadOrUrlErr) {
-          console.warn('Upload pratinjau sementara ke bucket templates gagal, beralih ke fallback docx-preview lokal:', uploadOrUrlErr);
         }
 
-        if (!isMounted) return;
+        if (isStale()) return;
 
-        // 3. Fallback otomatis ke docx-preview lokal jika upload atau koneksi gagal
+        // Fallback otomatis ke docx-preview lokal jika sumber lokal atau upload gagal
         if (!officeEmbedSuccess) {
           setViewerUrl(null);
           setUseLocalFallback(true);
@@ -279,13 +295,13 @@ export default function OfficialDocPreview({
         lastUploadedKeyRef.current = renderKey;
         setIsRendered(true);
       } catch (err) {
-        if (!isMounted) return;
+        if (isStale()) return;
         console.error('Official .docx preview error:', err);
+        lastUploadedKeyRef.current = null;
         setIsRendered(false);
         setErrorMsg(err.message || 'Gagal memuat pratinjau dokumen .docx asli dari Supabase Storage.');
       } finally {
-        isProcessingRef.current = false;
-        if (isMounted) {
+        if (!isStale()) {
           setIsLoading(false);
         }
       }
@@ -295,7 +311,6 @@ export default function OfficialDocPreview({
 
     return () => {
       isMounted = false;
-      isProcessingRef.current = false;
     };
   }, [renderKey]);
 
