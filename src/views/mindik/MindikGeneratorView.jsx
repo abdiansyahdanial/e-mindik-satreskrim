@@ -61,6 +61,11 @@ import {
   isIndividualSuspectTemplate,
   isFamilyNotificationTemplate,
   getIssuedDocumentForSuspect,
+  getSuspectTapStatus,
+  ensurePermanentSuspectId,
+  extractRawUuidFromSuspectId,
+  hasExplicitTerlaporArray,
+  hydrateCaseTerlaporList,
   checkMissingAtasanSigner,
   validateSuspectTapRules,
   COLLECTIVE_MULTI_SUSPECT_TEMPLATES,
@@ -1114,29 +1119,35 @@ export default function MindikGeneratorView({
       ...(Array.isArray(currentCase.saksi) ? currentCase.saksi : [])
     ];
 
-    // 3. Tersangka (prioritaskan record lengkap dari public.case_suspects)
+    // 3. Tersangka (prioritaskan record lengkap dari public.case_suspects + references.tersangka_list)
     const rawTersangka = [
       ...caseSuspects.filter(s => s && (s.status === 'tersangka' || !s.status)),
       ...(Array.isArray(currentCase.tersangka_list) ? currentCase.tersangka_list : []),
       ...(Array.isArray(refs.tersangka_list) ? refs.tersangka_list : [])
-    ];
+    ].map((item) => (item && typeof item === 'object' ? { ...item, id: ensurePermanentSuspectId(item.id) } : item));
 
-    // 4. Terlapor (Calon Tersangka) — prioritaskan case_suspects + terlapor_list;
-    //    gunakan legacy currentCase.person / terlapor_name HANYA jika data terstruktur kosong
-    const structuredSuspectsForTerlapor = caseSuspects.filter(
-      s => s && (s.nama || s.name) && s.status !== 'saksi' && s.status !== 'pelapor'
-    );
-    const rawTerlapor = [
-      ...caseSuspects.filter(s => s && s.status === 'terlapor'),
-      ...(Array.isArray(currentCase.terlapor_list) ? currentCase.terlapor_list : []),
-      ...(Array.isArray(refs.terlapor_list) ? refs.terlapor_list : [])
-    ];
-    if (structuredSuspectsForTerlapor.length === 0 && rawTerlapor.length === 0) {
-      if (currentCase.person && currentCase.person.nama && currentCase.person.status !== 'saksi' && currentCase.person.status !== 'pelapor') {
+    // 4. Terlapor (Calon Tersangka) — jika perkara sudah memiliki terlapor_list eksplisit (termasuk []),
+    //    hormati ketat dan JANGAN bangkitkan kembali dari person / nama_terlapor / terlapor_name / case_suspects lama.
+    const explicitTerlaporExists = hasExplicitTerlaporArray(currentCase);
+    const rawTerlapor = explicitTerlaporExists
+      ? hydrateCaseTerlaporList(currentCase, [])
+      : [
+          ...caseSuspects.filter(s => s && s.status === 'terlapor'),
+          ...(Array.isArray(currentCase.terlapor_list) ? currentCase.terlapor_list : []),
+          ...(Array.isArray(refs.terlapor_list) ? refs.terlapor_list : [])
+        ];
+    if (!explicitTerlaporExists && rawTersangka.length === 0 && rawTerlapor.length === 0) {
+      if (
+        currentCase.person &&
+        currentCase.person.nama &&
+        String(currentCase.person.nama).trim().toLowerCase() !== 'dalam penyelidikan' &&
+        currentCase.person.status !== 'saksi' &&
+        currentCase.person.status !== 'pelapor'
+      ) {
         rawTerlapor.push(currentCase.person);
       }
-      const terlaporSingleName = currentCase.nama_terlapor || currentCase.terlapor_name || currentCase.terlapor || '';
-      if (terlaporSingleName && terlaporSingleName !== '-') {
+      const terlaporSingleName = String(currentCase.nama_terlapor || currentCase.terlapor_name || currentCase.terlapor || '').trim();
+      if (terlaporSingleName && terlaporSingleName !== '-' && terlaporSingleName.toLowerCase() !== 'dalam penyelidikan') {
         rawTerlapor.push({
           nama: terlaporSingleName,
           alamat: currentCase.locus || '',
@@ -3153,6 +3164,17 @@ export default function MindikGeneratorView({
 
   const verifyS383FinalActionDetailed = async () => {
     const context = { ...s383ContextRef.current };
+    const tapCheckNow = validateSuspectTapRules({
+      template: currentTemplate,
+      activeCase: currentCase,
+      archivedDocs: activeCaseDocs,
+      targetSuspects: targetSuspectsForTapGuard,
+      enforceMissingTap: !unlockAllPrerequisites
+    });
+    if (tapCheckNow.blocked) {
+      setFeedbackNotice({ type: 'error', message: tapCheckNow.message });
+      return { ok: false, reason: tapCheckNow.message };
+    }
     if (!isBaHakSubjectFlowCode(context.templateCode)) return { ok: true, reason: '' };
     const isCurrent = () => {
       const now = s383ContextRef.current;
@@ -3314,7 +3336,7 @@ export default function MindikGeneratorView({
       !isEmergencySuspectUnlock &&
       currentlySelectedSubjs.length > 0 &&
       currentlySelectedSubjs.every((subj) =>
-        Boolean(getIssuedDocumentForSuspect(activeCaseDocs, rawTplCodeForLock || activeCanonicalCode, subj, rawTplTitleForLock))
+        Boolean(getIssuedDocumentForSuspect(activeCaseDocs, rawTplCodeForLock || activeCanonicalCode, subj, rawTplTitleForLock, currentCase))
       );
 
     const shouldAutoSelect =
@@ -3347,7 +3369,7 @@ export default function MindikGeneratorView({
       let chosenTargets = [];
       if (isIndividualSuspectTemplateActive && !isEmergencySuspectUnlock) {
         const unlockedPool = poolTargets.filter(
-          (subj) => !getIssuedDocumentForSuspect(activeCaseDocs, rawTplCodeForLock || activeCanonicalCode, subj, rawTplTitleForLock)
+          (subj) => !getIssuedDocumentForSuspect(activeCaseDocs, rawTplCodeForLock || activeCanonicalCode, subj, rawTplTitleForLock, currentCase)
         );
         chosenTargets = unlockedPool.slice(0, 1);
       } else {
@@ -3428,7 +3450,33 @@ export default function MindikGeneratorView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPreviewModalOpen, isCaseDetailModalOpen, isTeamModalOpen]);
 
-  // Evaluasi Rantai Formil KUHAP untuk Template Aktif
+  // Subjek target efektif untuk evaluasi guard TAP_TSK per-tersangka
+  const targetSuspectsForTapGuard = useMemo(() => {
+    if (s383IsWitnessFlow) {
+      return baHakActiveRole === 'Tersangka' && s383Witness ? [s383Witness] : [];
+    }
+    if (selectedTargetSubjects.length > 0) {
+      return selectedTargetSubjects;
+    }
+    if (activeSuspect) {
+      return [activeSuspect];
+    }
+    if (isIndividualSuspectTemplateActive) {
+      return [];
+    }
+    return allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : (caseSuspects || []);
+  }, [
+    s383IsWitnessFlow,
+    baHakActiveRole,
+    s383Witness,
+    selectedTargetSubjects,
+    activeSuspect,
+    isIndividualSuspectTemplateActive,
+    allCaseSubjects.tersangka,
+    caseSuspects
+  ]);
+
+  // Evaluasi Rantai Formil KUHAP untuk Template Aktif (termasuk kepemilikan TAP_TSK per-tersangka)
   const activeChainStatus = useMemo(() => {
     if (!currentTemplate || !currentCase) {
       return { allowed: false, unlocked: false, reason: 'Pilih template dokumen terlebih dahulu.', isLocked: true };
@@ -3447,11 +3495,30 @@ export default function MindikGeneratorView({
         isLocked: false
       };
     }
+    if (res?.allowed && targetSuspectsForTapGuard.length > 0) {
+      const perSuspectTapGate = validateSuspectTapRules({
+        template: currentTemplate,
+        activeCase: currentCase,
+        archivedDocs: activeCaseDocs,
+        targetSuspects: targetSuspectsForTapGuard,
+        enforceMissingTap: true
+      });
+      if (perSuspectTapGate.blocked && perSuspectTapGate.reasonCode === 'MISSING_SUSPECT_TAP_TSK') {
+        return {
+          ...res,
+          allowed: false,
+          unlocked: false,
+          isLocked: true,
+          badge: 'Menunggu S.Tap.Tsk',
+          reason: perSuspectTapGate.message
+        };
+      }
+    }
     return {
       ...res,
       reason: sanitizedReason
     };
-  }, [currentTemplate, currentCase, selectedCase, activeCaseDocs, unlockAllPrerequisites]);
+  }, [currentTemplate, currentCase, selectedCase, activeCaseDocs, unlockAllPrerequisites, targetSuspectsForTapGuard]);
 
   // Handle Input Perubahan Field Form
   const handleInputChange = (key, value, opts = {}) => {
@@ -4031,9 +4098,8 @@ export default function MindikGeneratorView({
       template: currentTemplate,
       activeCase: currentCase,
       archivedDocs: activeCaseDocs,
-      targetSuspects: selectedTargetSubjects.length > 0
-        ? selectedTargetSubjects
-        : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
+      targetSuspects: targetSuspectsForTapGuard,
+      enforceMissingTap: !unlockAllPrerequisites
     });
     if (tapGuardSave.blocked) {
       setFeedbackNotice({ type: 'error', message: tapGuardSave.message });
@@ -4096,14 +4162,18 @@ export default function MindikGeneratorView({
       if (isTapTsk) {
         try {
           const cleanDate = docDate;
-          const targetSubjectsToPromote = selectedTargetsForDoc;
+          // 1 arsip TAP_TSK wajib terikat tegas ke 1 tersangka aktif saja
+          const targetSubjectsToPromote = selectedTargetsForDoc.slice(0, 1);
 
           for (const subj of targetSubjectsToPromote) {
             if (!subj || !subj.nama) continue;
+            const permanentSubjId = ensurePermanentSuspectId(subj.id);
+            const rawUuidForDb = extractRawUuidFromSuspectId(permanentSubjId);
 
             // 1. Cek apakah sudah ada baris di tabel case_suspects
             const existingRow = caseSuspects.find(
-              (cs) => (subj.id && String(cs.id) === String(subj.id)) ||
+              (cs) => (permanentSubjId && String(cs.id) === String(permanentSubjId)) ||
+                (rawUuidForDb && String(cs.id).toLowerCase() === rawUuidForDb) ||
                 (cs.nama && cs.nama.trim().toLowerCase() === subj.nama.trim().toLowerCase())
             );
 
@@ -4118,12 +4188,14 @@ export default function MindikGeneratorView({
                   tgl_sp_tap_tsk: cleanDate
                 })
                 .eq('id', existingRow.id);
-              resolvedTargetSuspectIds.push(existingRow.id);
+              const boundId = existingRow.id || permanentSubjId;
+              resolvedTargetSuspectIds.push(boundId);
               resolvedTargetSuspectNames.push(existingRow.nama || subj.nama);
-              promotedOrUpdatedTargets.push({ ...existingRow, nama: existingRow.nama || subj.nama });
+              promotedOrUpdatedTargets.push({ ...subj, ...existingRow, id: boundId, nama: existingRow.nama || subj.nama });
             } else {
-              // Promosikan Terlapor (Calon Tersangka) baru ke tabel case_suspects dengan status 'tersangka'
+              // Promosikan Terlapor (Calon Tersangka) baru ke tabel case_suspects dengan UUID permanen
               const { data: insertedRows } = await supabase.from('case_suspects').insert([{
+                ...(rawUuidForDb ? { id: rawUuidForDb } : {}),
                 case_id: currentCase.id,
                 nama: subj.nama,
                 nik: subj.nik || '-',
@@ -4143,10 +4215,11 @@ export default function MindikGeneratorView({
                 tgl_sp_tap_tsk: cleanDate,
                 created_at: new Date().toISOString()
               }]).select();
-              const inserted = Array.isArray(insertedRows) && insertedRows[0] ? insertedRows[0] : subj;
-              if (inserted?.id) resolvedTargetSuspectIds.push(inserted.id);
+              const inserted = Array.isArray(insertedRows) && insertedRows[0] ? insertedRows[0] : { ...subj, id: permanentSubjId };
+              const boundId = inserted?.id || permanentSubjId;
+              resolvedTargetSuspectIds.push(boundId);
               resolvedTargetSuspectNames.push(inserted?.nama || subj.nama);
-              promotedOrUpdatedTargets.push(inserted);
+              promotedOrUpdatedTargets.push({ ...subj, ...inserted, id: boundId });
             }
           }
 
@@ -4160,15 +4233,27 @@ export default function MindikGeneratorView({
             setCaseSuspects(refreshedSuspects);
           }
 
-          // Sinkronkan hanya entry tersangka yang dipromosikan di currentCase.references.tersangka_list
+          // Sinkronkan tersangka yang dipromosikan di currentCase.references.tersangka_list
+          // dan hapus 100% dari terlapor_list agar tidak tercampur di dua daftar.
           const prevTskList = Array.isArray(currentCase.references?.tersangka_list)
             ? [...currentCase.references.tersangka_list]
+            : (Array.isArray(currentCase.tersangka_list) ? [...currentCase.tersangka_list] : []);
+          let nextTerlaporListAfterTap = hasExplicitTerlaporArray(currentCase)
+            ? hydrateCaseTerlaporList(currentCase, [])
             : [];
-          targetSubjectsToPromote.forEach((subj) => {
+
+          promotedOrUpdatedTargets.forEach((subj) => {
             if (!subj || !subj.nama) return;
-            const idx = prevTskList.findIndex(t => t.nama?.trim().toLowerCase() === subj.nama.trim().toLowerCase());
+            const normSubjName = subj.nama.trim().toLowerCase();
+            const permanentId = ensurePermanentSuspectId(subj.id);
+            const idx = prevTskList.findIndex(
+              (t) =>
+                (t.id && String(t.id) === String(permanentId)) ||
+                t.nama?.trim().toLowerCase() === normSubjName
+            );
             const promotedEntry = {
               ...subj,
+              id: idx >= 0 ? ensurePermanentSuspectId(prevTskList[idx].id || permanentId) : permanentId,
               status: 'tersangka',
               nomor_sp_tap: docNo !== '-' ? docNo : null,
               no_sp_tap_tsk: docNo !== '-' ? docNo : null,
@@ -4177,11 +4262,24 @@ export default function MindikGeneratorView({
             };
             if (idx >= 0) prevTskList[idx] = promotedEntry;
             else prevTskList.push(promotedEntry);
+
+            if (nextTerlaporListAfterTap.length > 0) {
+              nextTerlaporListAfterTap = nextTerlaporListAfterTap.filter(
+                (tl) => tl && String(tl.nama || '').trim().toLowerCase() !== normSubjName
+              );
+            }
           });
           currentCase.tersangka_list = prevTskList;
+          if (hasExplicitTerlaporArray(currentCase)) {
+            currentCase.terlapor_list = nextTerlaporListAfterTap;
+            const joinedRemaining = nextTerlaporListAfterTap.map((t) => t.nama).filter(Boolean).join(', ');
+            currentCase.nama_terlapor = joinedRemaining;
+            currentCase.terlapor_name = joinedRemaining;
+          }
           currentCase.references = {
             ...(currentCase.references || {}),
             tersangka_list: prevTskList,
+            ...(hasExplicitTerlaporArray(currentCase) ? { terlapor_list: nextTerlaporListAfterTap } : {}),
             no_sp_tap_tsk: docNo !== '-' ? docNo : (currentCase.references?.no_sp_tap_tsk || null),
             tanggal_sp_tap: cleanDate
           };
@@ -4329,7 +4427,9 @@ export default function MindikGeneratorView({
           ...(isIndividualSuspectDoc ? {
             target_suspect_id: targetSuspectIdFinal,
             target_suspect_name: targetSuspectNameFinal,
-            target_suspect_ids: targetSuspectIdsFinal
+            target_suspect_ids: isTapTsk
+              ? (targetSuspectIdFinal ? [targetSuspectIdFinal] : [])
+              : targetSuspectIdsFinal
           } : {}),
           ...((s383IsWitnessFlow || isIndividualSuspectDoc || isIndividualWitnessDoc || targetSubjectNameFinal) ? {
             target_subject: targetSubjectNameFinal,
@@ -4343,14 +4443,20 @@ export default function MindikGeneratorView({
               ...buildPerson11Tags({ ...s383Witness, _category: baHakActiveRole.toUpperCase() }, 'PIHAK')
             } : {}),
             ...(isSpglSaksiDocSave || isIndividualWitnessDoc ? {
-              NAMA_SAKSI: formValues.NAMA_SAKSI || targetSubjectNameFinal,
-              SAKSI_NAMA: formValues.SAKSI_NAMA || targetSubjectNameFinal,
-              NAMA_DIPANGGIL: formValues.NAMA_DIPANGGIL || targetSubjectNameFinal
+              NAMA_SAKSI: targetSubjectNameFinal || formValues.NAMA_SAKSI || '',
+              SAKSI_NAMA: targetSubjectNameFinal || formValues.SAKSI_NAMA || '',
+              NAMA_DIPANGGIL: targetSubjectNameFinal || formValues.NAMA_DIPANGGIL || ''
             } : {}),
             ...(isSpglTskDocSave || isIndividualSuspectDoc ? {
-              NAMA_TERSANGKA: formValues.NAMA_TERSANGKA || targetSuspectNameFinal,
-              NAMA_TSK: formValues.NAMA_TSK || targetSuspectNameFinal,
-              NAMA_DIPANGGIL: formValues.NAMA_DIPANGGIL || targetSuspectNameFinal
+              NAMA_TERSANGKA: targetSuspectNameFinal || formValues.NAMA_TERSANGKA || '',
+              nama_tersangka: targetSuspectNameFinal || formValues.nama_tersangka || '',
+              TERSANGKA_NAMA: targetSuspectNameFinal || formValues.TERSANGKA_NAMA || '',
+              tersangka_nama: targetSuspectNameFinal || formValues.tersangka_nama || '',
+              NAMA_TSK: targetSuspectNameFinal || formValues.NAMA_TSK || '',
+              nama_tsk: targetSuspectNameFinal || formValues.nama_tsk || '',
+              SUBJEK_NAMA: targetSuspectNameFinal || formValues.SUBJEK_NAMA || '',
+              subjek_nama: targetSuspectNameFinal || formValues.subjek_nama || '',
+              NAMA_DIPANGGIL: targetSuspectNameFinal || formValues.NAMA_DIPANGGIL || ''
             } : {})
           } : {}),
           chain_snapshot: chainSnapshot,
@@ -4732,6 +4838,10 @@ export default function MindikGeneratorView({
         references: updatedRefs,
         updated_at: new Date().toISOString()
       };
+      if (isTapTsk && hasExplicitTerlaporArray(currentCase)) {
+        caseUpdatePayload.nama_terlapor = currentCase.nama_terlapor || '';
+        caseUpdatePayload.terlapor_name = currentCase.terlapor_name || '';
+      }
       if (canonicalCode === 'SPRIN_SIDIK' || canonicalCode === 'SPRIN_SIDIK_MORE_5') {
         caseUpdatePayload.no_sprin_sidik = docNo;
       } else if (
@@ -4819,9 +4929,8 @@ export default function MindikGeneratorView({
       template: currentTemplate,
       activeCase: currentCase,
       archivedDocs: activeCaseDocs,
-      targetSuspects: selectedTargetSubjects.length > 0
-        ? selectedTargetSubjects
-        : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
+      targetSuspects: targetSuspectsForTapGuard,
+      enforceMissingTap: !unlockAllPrerequisites
     });
     if (tapGuardDl.blocked) {
       setFeedbackNotice({ type: 'error', message: tapGuardDl.message });
@@ -4965,9 +5074,8 @@ export default function MindikGeneratorView({
     template: currentTemplate,
     activeCase: currentCase,
     archivedDocs: activeCaseDocs,
-    targetSuspects: selectedTargetSubjects.length > 0
-      ? selectedTargetSubjects
-      : (activeSuspect ? [activeSuspect] : (caseSuspects || []))
+    targetSuspects: targetSuspectsForTapGuard,
+    enforceMissingTap: !unlockAllPrerequisites
   });
 
   const hasValidDocNo = baHakIsNoNumber ? true : isValidOfficialDocNumber(formValues.NOMOR_SURAT);
@@ -5886,7 +5994,8 @@ export default function MindikGeneratorView({
                               activeCaseDocs,
                               rawCodeSubjLock || activeCanonicalCode,
                               subj,
-                              titleSubjLock
+                              titleSubjLock,
+                              currentCase
                             );
                             if (issuedDoc) {
                               issuedMapByUid.set(subj._uid, issuedDoc);
@@ -6047,7 +6156,32 @@ export default function MindikGeneratorView({
                                     >
                                       Terkunci • Sudah Terbit ({issuedNoLabel})
                                     </span>
-                                  ) : (
+                                  ) : subj._category === 'TERSANGKA' ? (() => {
+                                    const chipTapStatus = getSuspectTapStatus(subj, activeCaseDocs, currentCase);
+                                    const chipEst = chipTapStatus.hasActiveTap;
+                                    const chipConflict = chipTapStatus.duplicateTapConflict;
+                                    return (
+                                      <span
+                                        style={{
+                                          fontSize: '9.5px',
+                                          fontWeight: 700,
+                                          padding: '1px 7px',
+                                          borderRadius: '999px',
+                                          background: chipConflict
+                                            ? 'rgba(239, 68, 68, 0.18)'
+                                            : (chipEst ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.16)'),
+                                          border: chipConflict
+                                            ? '1px solid rgba(239, 68, 68, 0.45)'
+                                            : (chipEst ? '1px solid rgba(16, 185, 129, 0.42)' : '1px solid rgba(245, 158, 11, 0.42)'),
+                                          color: chipConflict ? '#FCA5A5' : (chipEst ? '#6EE7B7' : '#FDE68A')
+                                        }}
+                                        title={chipEst ? `${chipTapStatus.tapDocNo}${chipTapStatus.tapDocDate ? ` (${chipTapStatus.tapDocDate})` : ''}` : chipTapStatus.message}
+                                      >
+                                        {chipTapStatus.badgeLabel}
+                                        {chipEst && chipTapStatus.tapDocNo ? ` • ${chipTapStatus.tapDocNo}` : ''}
+                                      </span>
+                                    );
+                                  })() : (
                                     <span style={{
                                       fontSize: '9.5px',
                                       padding: '1px 6px',
@@ -9444,10 +9578,10 @@ export default function MindikGeneratorView({
           </div>
 
           {[
-            { label: 'Pelapor / Korban', items: allCaseSubjects.pelapor },
-            { label: 'Terlapor (Calon Tersangka)', items: allCaseSubjects.terlapor },
-            { label: 'Tersangka Ditetapkan', items: allCaseSubjects.tersangka },
-            { label: 'Saksi-saksi', items: allCaseSubjects.saksi }
+            { label: 'Pelapor / Korban', items: allCaseSubjects.pelapor, isTskGroup: false },
+            { label: 'Terlapor (Calon Tersangka)', items: allCaseSubjects.terlapor, isTskGroup: false },
+            { label: 'Daftar Tersangka', items: allCaseSubjects.tersangka, isTskGroup: true },
+            { label: 'Saksi-saksi', items: allCaseSubjects.saksi, isTskGroup: false }
           ].map((grp) => (
             <div key={grp.label} style={{
               padding: '10px 12px',
@@ -9462,12 +9596,35 @@ export default function MindikGeneratorView({
                 <div style={{ fontSize: '11.5px', color: '#64748B' }}>Belum tercatat pada berkas perkara.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                  {grp.items.map((item, idx) => (
-                    <div key={item._uid || idx} style={{ fontSize: '12px', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-                      <span style={{ fontWeight: 700 }}>{idx + 1}. {item.nama_lengkap || item.nama}</span>
-                      <span style={{ fontSize: '11px', color: '#94A3B8' }}>{item.nik ? `NIK: ${item.nik}` : (item.pekerjaan || '-')}</span>
-                    </div>
-                  ))}
+                  {grp.items.map((item, idx) => {
+                    const rowTapStatus = grp.isTskGroup ? getSuspectTapStatus(item, activeCaseDocs, currentCase) : null;
+                    return (
+                      <div key={item._uid || idx} style={{ fontSize: '12px', color: '#FFFFFF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                        <span style={{ fontWeight: 700 }}>{idx + 1}. {item.nama_lengkap || item.nama}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {rowTapStatus && (
+                            <span style={{
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              background: rowTapStatus.duplicateTapConflict
+                                ? 'rgba(239, 68, 68, 0.18)'
+                                : (rowTapStatus.hasActiveTap ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)'),
+                              border: rowTapStatus.duplicateTapConflict
+                                ? '1px solid rgba(239, 68, 68, 0.45)'
+                                : (rowTapStatus.hasActiveTap ? '1px solid rgba(16, 185, 129, 0.42)' : '1px solid rgba(245, 158, 11, 0.42)'),
+                              color: rowTapStatus.duplicateTapConflict ? '#FCA5A5' : (rowTapStatus.hasActiveTap ? '#6EE7B7' : '#FDE68A')
+                            }}>
+                              {rowTapStatus.badgeLabel}
+                              {rowTapStatus.hasActiveTap && rowTapStatus.tapDocNo ? ` • ${rowTapStatus.tapDocNo}` : ''}
+                            </span>
+                          )}
+                          <span style={{ fontSize: '11px', color: '#94A3B8' }}>{item.nik ? `NIK: ${item.nik}` : (item.pekerjaan || '-')}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

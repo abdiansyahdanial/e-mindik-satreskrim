@@ -190,6 +190,419 @@ export function enrichSubjectWithPool(subj = {}, pool = []) {
 }
 
 /**
+ * Prefix ID permanen untuk entitas Tersangka agar unik dan tidak pernah bergantung
+ * pada urutan indeks array (0, 1, tsk-1, dsb.).
+ */
+export const SUSPECT_ID_PREFIX = 'suspect-v1-';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const POSITIONAL_SUBJECT_ID_REGEX = /^(?:\d+|(?:subjek|terlapor|tersangka|saksi|pelapor|korban|tsk|ter|sub|vic)[-_]\d+)$/i;
+
+function generateUuidV4Fallback() {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === 'x' ? r : ((r & 0x3) | 0x8);
+    return v.toString(16);
+  });
+}
+
+export function isUuidString(val) {
+  return UUID_REGEX.test(String(val || '').trim());
+}
+
+export function isPositionalSubjectId(val) {
+  const s = String(val || '').trim();
+  if (!s || s === 'null' || s === 'undefined') return true;
+  return POSITIONAL_SUBJECT_ID_REGEX.test(s);
+}
+
+/**
+ * Menghasilkan ID permanen unik per tersangka berformat `suspect-v1-<uuid>`.
+ */
+export function createSuspectId() {
+  return `${SUSPECT_ID_PREFIX}${generateUuidV4Fallback()}`;
+}
+
+/**
+ * Mempertahankan ID tersangka eksisting yang sudah valid & non-posisional,
+ * atau membuat ID permanen baru (`suspect-v1-<uuid>`) jika kosong/posisional.
+ */
+export function ensurePermanentSuspectId(existingId) {
+  const clean = String(existingId || '').trim();
+  if (clean && !isPositionalSubjectId(clean)) {
+    return clean;
+  }
+  return createSuspectId();
+}
+
+/**
+ * Mengekstrak UUID murni dari ID tersangka (`suspect-v1-<uuid>` atau `<uuid>`)
+ * agar aman disimpan pada kolom `public.case_suspects.id` bertipe UUID.
+ */
+export function extractRawUuidFromSuspectId(id) {
+  const clean = String(id || '').trim();
+  if (!clean) return null;
+  if (UUID_REGEX.test(clean)) return clean.toLowerCase();
+  if (clean.toLowerCase().startsWith(SUSPECT_ID_PREFIX)) {
+    const raw = clean.slice(SUSPECT_ID_PREFIX.length).trim();
+    if (UUID_REGEX.test(raw)) return raw.toLowerCase();
+  }
+  return null;
+}
+
+/**
+ * Kanonikalisasi ID tersangka untuk perbandingan Prioritas 1 (ID eksak):
+ * menyamakan `suspect-v1-<uuid>` dengan `<uuid>` yang sama persis,
+ * sementara ID tersangka berbeda tidak pernah cocok satu sama lain.
+ */
+export function canonicalizeSuspectId(id) {
+  const clean = String(id || '').trim();
+  if (!clean || clean === 'null' || clean === 'undefined') return '';
+  const rawUuid = extractRawUuidFromSuspectId(clean);
+  if (rawUuid) return rawUuid;
+  return clean;
+}
+
+/**
+ * Mengecek apakah perkara sudah memiliki array terlapor_list eksplisit
+ * (termasuk array kosong `[]` setelah seluruh terlapor dihapus/dialihkan).
+ */
+export function hasExplicitTerlaporArray(caseObj = {}) {
+  if (!caseObj || typeof caseObj !== 'object') return false;
+  const refs = caseObj.references && typeof caseObj.references === 'object' ? caseObj.references : {};
+  return Array.isArray(refs.terlapor_list) || Array.isArray(caseObj.terlapor_list);
+}
+
+/**
+ * Memuat daftar Terlapor perkara secara konsisten tanpa membangkitkan kembali
+ * terlapor yang telah dihapus atau dialihkan dari kolom scalar lama.
+ */
+export function hydrateCaseTerlaporList(caseObj = {}, dbSuspects = []) {
+  if (!caseObj || typeof caseObj !== 'object') return [];
+  const refs = caseObj.references && typeof caseObj.references === 'object' ? caseObj.references : {};
+
+  // Jika references.terlapor_list (otoritatif) atau caseObj.terlapor_list berupa array eksplisit
+  // (termasuk []), JANGAN PERNAH menghidupkan kembali dari nama_terlapor/terlapor_name/person/case_suspects.
+  if (Array.isArray(refs.terlapor_list)) {
+    return refs.terlapor_list.filter((t) => t && typeof t === 'object' && String(t.nama || t.name || '').trim());
+  }
+  if (Array.isArray(caseObj.terlapor_list)) {
+    return caseObj.terlapor_list.filter((t) => t && typeof t === 'object' && String(t.nama || t.name || '').trim());
+  }
+
+  // Kompatibilitas perkara lama yang belum pernah memiliki terlapor_list eksplisit
+  const safeDb = Array.isArray(dbSuspects) ? dbSuspects : [];
+  const dbTerlapor = safeDb.filter((s) => s && s.status === 'terlapor' && String(s.nama || s.name || '').trim());
+  if (dbTerlapor.length > 0) return dbTerlapor;
+
+  const hasExplicitTersangka =
+    (Array.isArray(refs.tersangka_list) && refs.tersangka_list.length > 0) ||
+    (Array.isArray(caseObj.tersangka_list) && caseObj.tersangka_list.length > 0) ||
+    safeDb.some((s) => s && (s.status === 'tersangka' || !s.status) && String(s.nama || s.name || '').trim());
+  if (hasExplicitTersangka) return [];
+
+  const legacyName = String(
+    caseObj.nama_terlapor || caseObj.terlapor_name || caseObj.reported_name || caseObj.terlapor || ''
+  ).trim();
+  if (
+    legacyName &&
+    legacyName !== '-' &&
+    legacyName.toLowerCase() !== 'dalam penyelidikan'
+  ) {
+    return [{
+      id: `ter-${Date.now()}-1`,
+      nama: legacyName,
+      alamat: caseObj.locus || '',
+      status: 'terlapor'
+    }];
+  }
+  if (
+    caseObj.person &&
+    typeof caseObj.person === 'object' &&
+    String(caseObj.person.nama || '').trim() &&
+    String(caseObj.person.nama).trim().toLowerCase() !== 'dalam penyelidikan' &&
+    caseObj.person.status !== 'saksi' &&
+    caseObj.person.status !== 'pelapor'
+  ) {
+    return [{ ...caseObj.person, status: 'terlapor' }];
+  }
+  return [];
+}
+
+/**
+ * Memuat daftar Tersangka perkara secara konsisten dengan mempertahankan ID permanen
+ * dan mencegah duplikasi antar sumber `references.tersangka_list`, `tersangka_list`, dan `case_suspects`.
+ */
+export function hydrateCaseTersangkaList(caseObj = {}, dbSuspects = []) {
+  if (!caseObj || typeof caseObj !== 'object') return [];
+  const refs = caseObj.references && typeof caseObj.references === 'object' ? caseObj.references : {};
+  const primaryList = Array.isArray(refs.tersangka_list)
+    ? refs.tersangka_list
+    : (Array.isArray(caseObj.tersangka_list) ? caseObj.tersangka_list : null);
+
+  const safeDb = Array.isArray(dbSuspects)
+    ? dbSuspects.filter((s) => s && (s.status === 'tersangka' || !s.status) && String(s.nama || s.name || '').trim())
+    : [];
+
+  const merged = [];
+  const seenIds = new Set();
+  const seenNiks = new Set();
+  const seenNames = new Set();
+
+  const normN = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const normNik = (v) => {
+    const s = String(v || '').trim();
+    return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s.toLowerCase();
+  };
+
+  const pushEntry = (raw) => {
+    if (!raw || typeof raw !== 'object') return;
+    const nama = String(raw.nama || raw.name || '').trim();
+    if (!nama || nama === '-') return;
+    const permId = ensurePermanentSuspectId(raw.id);
+    const canonId = canonicalizeSuspectId(permId);
+    const nikKey = normNik(raw.nik || raw.no_identitas);
+    const nameKey = normN(nama);
+    if (
+      (canonId && seenIds.has(canonId)) ||
+      (nikKey && seenNiks.has(nikKey)) ||
+      (nameKey && seenNames.has(nameKey))
+    ) {
+      return;
+    }
+    if (canonId) seenIds.add(canonId);
+    if (nikKey) seenNiks.add(nikKey);
+    if (nameKey) seenNames.add(nameKey);
+    merged.push({
+      ...raw,
+      id: permId,
+      nama,
+      status: 'tersangka'
+    });
+  };
+
+  if (Array.isArray(primaryList)) {
+    primaryList.forEach(pushEntry);
+    // Hanya tambahkan dari dbSuspects bila primaryList memang tidak punya array eksplisit
+    if (primaryList.length === 0 && !Array.isArray(refs.tersangka_list) && safeDb.length > 0) {
+      safeDb.forEach(pushEntry);
+    }
+  } else {
+    safeDb.forEach(pushEntry);
+  }
+
+  return merged;
+}
+
+/**
+ * Mengalihkan 1 entri Terlapor secara penuh ke Daftar Tersangka:
+ * - Menyalin seluruh biodata (termasuk is_lansia & is_disabilitas)
+ * - Memberikan ID permanen unik `suspect-v1-<uuid>`
+ * - Menetapkan status awal menunggu `S.Tap.Tsk` (tanpa nomor TAP)
+ * - Menghapus Terlapor tersebut 100% dari `terlaporList` (0 salinan tersisa)
+ */
+export function transferTerlaporToTersangkaState(terlaporList = [], tersangkaList = [], targetItemOrIndex) {
+  const safeTerlapor = Array.isArray(terlaporList) ? [...terlaporList] : [];
+  const safeTersangka = Array.isArray(tersangkaList) ? [...tersangkaList] : [];
+
+  let targetIdx = -1;
+  if (typeof targetItemOrIndex === 'number') {
+    targetIdx = targetItemOrIndex;
+  } else if (targetItemOrIndex && typeof targetItemOrIndex === 'object') {
+    targetIdx = safeTerlapor.findIndex((item) =>
+      item === targetItemOrIndex ||
+      (item?.id && targetItemOrIndex.id && String(item.id) === String(targetItemOrIndex.id)) ||
+      (item?.nama && targetItemOrIndex.nama && String(item.nama).trim().toLowerCase() === String(targetItemOrIndex.nama).trim().toLowerCase())
+    );
+  }
+
+  const sourceItem = targetIdx >= 0 ? safeTerlapor[targetIdx] : (typeof targetItemOrIndex === 'object' ? targetItemOrIndex : null);
+  const sourceName = String(sourceItem?.nama || sourceItem?.name || '').trim();
+  if (!sourceItem || !sourceName) {
+    return {
+      ok: false,
+      error: 'Mohon isi Nama Lengkap Terlapor terlebih dahulu sebelum mengalihkan ke Daftar Tersangka.',
+      nextTerlaporList: safeTerlapor,
+      nextTersangkaList: safeTersangka,
+      transferredSuspect: null,
+      alreadyExisted: false
+    };
+  }
+
+  const normName = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const normNik = (v) => {
+    const s = String(v || '').trim();
+    return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s.toLowerCase();
+  };
+  const srcNameKey = normName(sourceName);
+  const srcNikKey = normNik(sourceItem.nik);
+
+  // Hapus 100% dari daftar Terlapor (baik target baru maupun bila sudah ada di daftar Tersangka)
+  const nextTerlaporList = safeTerlapor.filter((item, idx) => {
+    if (targetIdx >= 0 && idx === targetIdx) return false;
+    if (sourceItem.id && item?.id && String(item.id) === String(sourceItem.id)) return false;
+    if (srcNameKey && normName(item?.nama || item?.name) === srcNameKey) return false;
+    return true;
+  });
+
+  const existingTskIdx = safeTersangka.findIndex((tsk) => {
+    const tNik = normNik(tsk?.nik);
+    if (srcNikKey && tNik && srcNikKey === tNik) return true;
+    return normName(tsk?.nama || tsk?.name) === srcNameKey;
+  });
+
+  if (existingTskIdx >= 0) {
+    const existing = safeTersangka[existingTskIdx];
+    const updatedExisting = {
+      ...sourceItem,
+      ...existing,
+      id: ensurePermanentSuspectId(existing.id),
+      is_lansia: Boolean(existing.is_lansia || sourceItem.is_lansia),
+      is_disabilitas: Boolean(existing.is_disabilitas || sourceItem.is_disabilitas),
+      status: 'tersangka'
+    };
+    const nextTersangkaList = safeTersangka.map((item, idx) => (idx === existingTskIdx ? updatedExisting : item));
+    return {
+      ok: true,
+      error: '',
+      nextTerlaporList,
+      nextTersangkaList,
+      transferredSuspect: updatedExisting,
+      alreadyExisted: true
+    };
+  }
+
+  const transferredSuspect = {
+    ...sourceItem,
+    id: createSuspectId(),
+    nama: sourceName,
+    alias: String(sourceItem.alias || '').trim(),
+    nik: String(sourceItem.nik || '').trim(),
+    tempat_lahir: String(sourceItem.tempat_lahir || 'Kolaka Timur').trim(),
+    tanggal_lahir: sourceItem.tanggal_lahir || sourceItem.tgl_lahir || '',
+    tgl_lahir: sourceItem.tanggal_lahir || sourceItem.tgl_lahir || '',
+    ttl: sourceItem.ttl || '',
+    umur: sourceItem.umur ? String(sourceItem.umur).trim() : '',
+    jenis_kelamin: sourceItem.jenis_kelamin || 'Laki-laki',
+    is_lansia: Boolean(sourceItem.is_lansia),
+    is_disabilitas: Boolean(sourceItem.is_disabilitas),
+    kewarganegaraan: sourceItem.kewarganegaraan || 'Indonesia',
+    agama: sourceItem.agama || 'Islam',
+    pekerjaan: sourceItem.pekerjaan || '',
+    pendidikan: sourceItem.pendidikan || 'SMA',
+    status_pernikahan: sourceItem.status_pernikahan || sourceItem.status_kawin || 'Kawin',
+    status_kawin: sourceItem.status_pernikahan || sourceItem.status_kawin || 'Kawin',
+    alamat: sourceItem.alamat || '',
+    no_hp: sourceItem.no_hp || sourceItem.kontak || '',
+    kontak: sourceItem.no_hp || sourceItem.kontak || '',
+    status: 'tersangka',
+    tap_status: 'menunggu_tap_tsk',
+    nomor_sp_tap: null,
+    no_sp_tap_tsk: null,
+    tanggal_sp_tap: null,
+    tgl_sp_tap_tsk: null
+  };
+
+  return {
+    ok: true,
+    error: '',
+    nextTerlaporList,
+    nextTersangkaList: [...safeTersangka, transferredSuspect],
+    transferredSuspect,
+    alreadyExisted: false
+  };
+}
+
+/**
+ * Menyusun payload pembersihan Terlapor & Tersangka sebelum simpan ke DB:
+ * - Menjamin setiap Tersangka punya ID permanen (`suspect-v1-<uuid>` atau ID eksisting non-posisional)
+ * - Jika `terlaporList` kosong `[]`, memaksa kolom scalar `nama_terlapor` & `terlapor_name` menjadi `""`
+ *   (tidak pernah jatuh kembali ke nilai lama atau `"Dalam Penyelidikan"`).
+ */
+export function buildCaseSubjectsSavePayload({
+  terlaporList = [],
+  tersangkaList = [],
+  locus = ''
+} = {}) {
+  const cleanLocus = String(locus || '').trim();
+  const cleanOne = (s, idx, roleStatus) => {
+    const tglLahir = s.tanggal_lahir || s.tgl_lahir || null;
+    const tempatLahir = String(s.tempat_lahir || 'Kolaka Timur').trim();
+    const idFinal = roleStatus === 'tersangka'
+      ? ensurePermanentSuspectId(s.id)
+      : (String(s.id || '').trim() || `ter-${Date.now()}-${idx + 1}`);
+    return {
+      ...s,
+      id: idFinal,
+      nama: String(s.nama || '').trim(),
+      alias: String(s.alias || '').trim(),
+      nik: String(s.nik || '').trim() || '-',
+      tempat_lahir: tempatLahir,
+      tanggal_lahir: tglLahir,
+      tgl_lahir: tglLahir,
+      ttl: s.ttl || ((tempatLahir && tglLahir) ? `${tempatLahir}, ${tglLahir}` : ''),
+      umur: s.umur ? String(s.umur).trim() : null,
+      jenis_kelamin: s.jenis_kelamin || 'Laki-laki',
+      is_lansia: Boolean(s.is_lansia),
+      is_disabilitas: Boolean(s.is_disabilitas),
+      kewarganegaraan: String(s.kewarganegaraan || '').trim() || 'Indonesia',
+      pekerjaan: String(s.pekerjaan || '').trim() || 'Wiraswasta',
+      pendidikan: String(s.pendidikan || '').trim() || 'SMA',
+      agama: s.agama || 'Islam',
+      status_pernikahan: s.status_pernikahan || s.status_kawin || 'Kawin',
+      status_kawin: s.status_pernikahan || s.status_kawin || 'Kawin',
+      alamat: String(s.alamat || '').trim() || cleanLocus,
+      no_hp: String(s.no_hp || s.kontak || '').trim(),
+      kontak: String(s.no_hp || s.kontak || '').trim(),
+      status: roleStatus,
+      nomor_sp_tap: s.nomor_sp_tap || s.no_sp_tap_tsk || null,
+      no_sp_tap_tsk: s.no_sp_tap_tsk || s.nomor_sp_tap || null,
+      tanggal_sp_tap: s.tanggal_sp_tap || s.tgl_sp_tap_tsk || null,
+      tgl_sp_tap_tsk: s.tgl_sp_tap_tsk || s.tanggal_sp_tap || null
+    };
+  };
+
+  const cleanedTerlapor = (Array.isArray(terlaporList) ? terlaporList : [])
+    .filter((t) => t && String(t.nama || '').trim())
+    .map((t, idx) => cleanOne(t, idx, 'terlapor'));
+
+  const cleanedTersangka = (Array.isArray(tersangkaList) ? tersangkaList : [])
+    .filter((t) => t && String(t.nama || '').trim())
+    .map((t, idx) => cleanOne(t, idx, 'tersangka'));
+
+  // Jika terlapor_list kosong [], scalar nama_terlapor / terlapor_name WAJIB "" (bukan nama lama!)
+  const namaTerlaporJoined = cleanedTerlapor.map((t) => t.nama).filter(Boolean).join(', ');
+  const leadPerson = cleanedTersangka[0] || cleanedTerlapor[0] || null;
+  const personSnapshot = leadPerson
+    ? {
+        id: leadPerson.id,
+        nama: leadPerson.nama,
+        nik: leadPerson.nik || '-',
+        gender: leadPerson.jenis_kelamin || 'Laki-laki',
+        alamat: leadPerson.alamat || cleanLocus,
+        pob_dob: leadPerson.ttl || `${leadPerson.tempat_lahir || 'Kolaka Timur'}, ${leadPerson.tgl_lahir || ''}`,
+        umur: leadPerson.umur || '',
+        pekerjaan: leadPerson.pekerjaan || 'Wiraswasta',
+        agama: leadPerson.agama || 'Islam',
+        status: leadPerson.status
+      }
+    : {};
+
+  return {
+    cleanedTerlapor,
+    cleanedTersangka,
+    nama_terlapor: namaTerlaporJoined,
+    terlapor_name: namaTerlaporJoined,
+    terlapor_list: cleanedTerlapor,
+    tersangka_list: cleanedTersangka,
+    person: personSnapshot
+  };
+}
+
+/**
  * Deduplikasi subjek hukum tunggal lintas sumber (case_suspects, terlapor_list, terlapor_name, person).
  * - Identitas unik per orang berdasarkan `nik` (jika valid bukan `-`) ATAU `nama` ternormalisasi.
  * - Menggabungkan seluruh field non-kosong menjadi 1 objek tunggal tanpa saling menimpa dgn kosong.
@@ -211,9 +624,10 @@ export function deduplicateSubjectRecords(records = [], roleLabel = 'Subjek') {
     }
     return true;
   };
-  const isSyntheticId = (idVal) => !idVal || /^(subjek|terlapor|tersangka|saksi|pelapor|korban)_\d+$/i.test(String(idVal));
+  const isSyntheticId = (idVal) => isPositionalSubjectId(idVal);
 
   const rawMergedList = [];
+  const byId = new Map();
   const byNik = new Map();
   const byName = new Map();
 
@@ -235,9 +649,12 @@ export function deduplicateSubjectRecords(records = [], roleLabel = 'Subjek') {
     const nameKey = normNameKey(cleanRaw.nama);
     if (!nameKey || nameKey === '-') return;
     const nikKey = normNikKey(cleanRaw.nik || cleanRaw.no_identitas || cleanRaw.nomor_identitas || cleanRaw.no_ktp);
+    const canonIdKey = !isSyntheticId(cleanRaw.id) ? canonicalizeSuspectId(cleanRaw.id) : '';
 
     let existingIdx = -1;
-    if (nikKey && byNik.has(nikKey)) {
+    if (canonIdKey && byId.has(canonIdKey)) {
+      existingIdx = byId.get(canonIdKey);
+    } else if (nikKey && byNik.has(nikKey)) {
       existingIdx = byNik.get(nikKey);
     } else if (byName.has(nameKey)) {
       existingIdx = byName.get(nameKey);
@@ -252,7 +669,7 @@ export function deduplicateSubjectRecords(records = [], roleLabel = 'Subjek') {
         }
       });
 
-      // Pertahankan ID riil database (misal UUID dari public.case_suspects)
+      // Pertahankan ID permanen (suspect-v1-... atau UUID riil) atas ID posisional
       if (isSyntheticId(target.id) && !isSyntheticId(cleanRaw.id)) {
         target.id = cleanRaw.id;
       }
@@ -266,6 +683,7 @@ export function deduplicateSubjectRecords(records = [], roleLabel = 'Subjek') {
         target.status = nextStatus;
       }
 
+      if (canonIdKey) byId.set(canonIdKey, existingIdx);
       if (nikKey) byNik.set(nikKey, existingIdx);
       if (nameKey) byName.set(nameKey, existingIdx);
       const mergedNik = normNikKey(target.nik || target.no_identitas);
@@ -273,6 +691,7 @@ export function deduplicateSubjectRecords(records = [], roleLabel = 'Subjek') {
     } else {
       const targetIdx = rawMergedList.length;
       rawMergedList.push(cleanRaw);
+      if (canonIdKey) byId.set(canonIdKey, targetIdx);
       if (nikKey) byNik.set(nikKey, targetIdx);
       byName.set(nameKey, targetIdx);
     }
@@ -294,32 +713,43 @@ export function deduplicateSubjectRecords(records = [], roleLabel = 'Subjek') {
  */
 export function resolveCaseTerlaporFallback(suspectsArr = [], activeCase = {}, refsObj = {}) {
   const safeSuspects = Array.isArray(suspectsArr) ? suspectsArr : [];
-  const pureTerlapor = safeSuspects.filter((s) => s && s.status === 'terlapor');
-  const structuredTerlapor = [
-    ...pureTerlapor,
-    ...(Array.isArray(activeCase?.terlapor_list) ? activeCase.terlapor_list : []),
-    ...(Array.isArray(refsObj?.terlapor_list) ? refsObj.terlapor_list : [])
-  ].filter((s) => s && (s.nama || s.name));
+  const mergedCase = {
+    ...(activeCase && typeof activeCase === 'object' ? activeCase : {}),
+    references: {
+      ...(activeCase?.references && typeof activeCase.references === 'object' ? activeCase.references : {}),
+      ...(refsObj && typeof refsObj === 'object' ? refsObj : {})
+    }
+  };
 
-  const structuredPool = structuredTerlapor.length > 0
-    ? structuredTerlapor
-    : safeSuspects.filter((s) => s && (s.nama || s.name) && s.status !== 'saksi' && s.status !== 'pelapor');
+  // Jika perkara sudah memiliki array terlapor_list eksplisit (termasuk [] setelah hapus/alih),
+  // hormati secara ketat dan JANGAN pernah membangkitkan terlapor dari nama_terlapor/person lama!
+  if (hasExplicitTerlaporArray(mergedCase)) {
+    const explicitTerlapor = hydrateCaseTerlaporList(mergedCase, []);
+    return deduplicateSubjectRecords(explicitTerlapor, 'Terlapor');
+  }
 
-  if (structuredPool.length > 0) {
-    return deduplicateSubjectRecords(structuredPool, 'Terlapor');
+  const pureTerlapor = safeSuspects.filter((s) => s && s.status === 'terlapor' && String(s.nama || s.name || '').trim());
+  if (pureTerlapor.length > 0) {
+    return deduplicateSubjectRecords(pureTerlapor, 'Terlapor');
+  }
+
+  const structuredOther = safeSuspects.filter((s) => s && (s.nama || s.name) && s.status !== 'saksi' && s.status !== 'pelapor');
+  if (structuredOther.length > 0) {
+    return deduplicateSubjectRecords(structuredOther, 'Terlapor');
   }
 
   const legacyList = [];
   if (
     activeCase?.person &&
     activeCase.person.nama &&
+    String(activeCase.person.nama).trim().toLowerCase() !== 'dalam penyelidikan' &&
     activeCase.person.status !== 'saksi' &&
     activeCase.person.status !== 'pelapor'
   ) {
     legacyList.push(activeCase.person);
   }
-  const legacyName = String(activeCase?.nama_terlapor || activeCase?.terlapor_name || activeCase?.terlapor || '').trim();
-  if (legacyName && legacyName !== '-') {
+  const legacyName = String(activeCase?.nama_terlapor || activeCase?.terlapor_name || activeCase?.reported_name || activeCase?.terlapor || '').trim();
+  if (legacyName && legacyName !== '-' && legacyName.toLowerCase() !== 'dalam penyelidikan') {
     legacyList.push({ nama: legacyName, status: 'terlapor' });
   }
   return deduplicateSubjectRecords(legacyList, 'Terlapor');
@@ -697,6 +1127,7 @@ export function extractArchivedDocNumberAndDate(doc = {}) {
   };
 
   const mv = {
+    ...parseMetaObj(doc.form_data),
     ...parseMetaObj(doc.form_values),
     ...parseMetaObj(doc.metadata),
     ...parseMetaObj(doc.meta_values)
@@ -815,58 +1246,175 @@ export function assignDecomposedDateTags(targetObj, rawDateValue, prefixes = [])
   });
 }
 
-export function extractDocTargetSuspectInfo(metaObj = {}) {
+export function extractDocTargetSuspectInfo(metaObj = {}, doc = null) {
   const mv = metaObj && typeof metaObj === 'object' ? metaObj : {};
+  const d = doc && typeof doc === 'object' ? doc : {};
+  const explicitIds = [];
+  const canonicalExplicitIds = [];
   const ids = [];
+  const explicitNames = [];
+  const legacyNames = [];
   const names = [];
+  const niks = [];
 
-  const pushId = (val) => {
+  const normNameStr = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const pushExplicitId = (val) => {
     if (val === undefined || val === null) return;
     const s = String(val).trim();
-    if (s && s !== 'null' && s !== 'undefined' && !ids.includes(s)) ids.push(s);
+    if (!s || s === 'null' || s === 'undefined' || s === '-') return;
+    if (!explicitIds.includes(s)) explicitIds.push(s);
+    if (!ids.includes(s)) ids.push(s);
+    const canon = canonicalizeSuspectId(s);
+    if (canon && !canonicalExplicitIds.includes(canon)) canonicalExplicitIds.push(canon);
   };
-  const pushName = (val) => {
+  const pushExplicitName = (val) => {
+    if (val === undefined || val === null) return;
+    const s = normNameStr(val);
+    if (!s || s === '-' || s === 'null' || s === 'undefined') return;
+    if (!explicitNames.includes(s)) explicitNames.push(s);
+    if (!names.includes(s)) names.push(s);
+  };
+  const pushLegacyName = (val) => {
+    if (val === undefined || val === null) return;
+    const s = normNameStr(val);
+    if (!s || s === '-' || s === 'null' || s === 'undefined') return;
+    if (!legacyNames.includes(s)) legacyNames.push(s);
+    if (!names.includes(s)) names.push(s);
+  };
+  const pushNik = (val) => {
     if (val === undefined || val === null) return;
     const s = String(val).trim().toLowerCase();
-    if (s && s !== '-' && s !== 'null' && s !== 'undefined' && !names.includes(s)) names.push(s);
+    if (!s || s === '-' || s === 'null' || s === 'undefined') return;
+    if (!niks.includes(s)) niks.push(s);
   };
 
-  pushId(mv.target_suspect_id);
-  pushId(mv.target_subject_id);
-  pushId(mv.target_subject);
-  if (Array.isArray(mv.target_suspect_ids)) {
-    mv.target_suspect_ids.forEach(pushId);
+  // Prioritas 1: ID target eksplisit (doc root & metadata/form_data).
+  // CATATAN: Jangan pernah memasukkan mv.target_subject (nama orang) ke daftar ID!
+  pushExplicitId(d.target_subject_id);
+  pushExplicitId(d.target_suspect_id);
+  pushExplicitId(d.suspect_id);
+  pushExplicitId(mv.target_subject_id);
+  pushExplicitId(mv.target_suspect_id);
+  pushExplicitId(mv.suspect_id);
+  if (Array.isArray(mv.target_suspect_ids) && mv.target_suspect_ids.length === 1) {
+    pushExplicitId(mv.target_suspect_ids[0]);
+  } else if (Array.isArray(mv.target_suspect_ids) && mv.target_suspect_ids.length > 1) {
+    mv.target_suspect_ids.forEach((v) => {
+      const s = String(v || '').trim();
+      if (s && s !== 'null' && s !== 'undefined' && !ids.includes(s)) ids.push(s);
+    });
   }
-  if (Array.isArray(mv.target_subject_ids)) {
-    mv.target_subject_ids.forEach(pushId);
+  if (Array.isArray(mv.target_subject_ids) && mv.target_subject_ids.length === 1) {
+    pushExplicitId(mv.target_subject_ids[0]);
+  } else if (Array.isArray(mv.target_subject_ids) && mv.target_subject_ids.length > 1) {
+    mv.target_subject_ids.forEach((v) => {
+      const s = String(v || '').trim();
+      if (s && s !== 'null' && s !== 'undefined' && !ids.includes(s)) ids.push(s);
+    });
   }
-  pushName(mv.target_suspect_name);
-  pushName(mv.target_subject_name);
-  pushName(mv.target_subject);
-  pushName(mv.TERSANGKA_NAMA);
-  pushName(mv.tersangka_nama);
-  pushName(mv.SUBJEK_NAMA);
-  pushName(mv.subjek_nama);
-  pushName(mv.NAMA_TERSANGKA);
-  pushName(mv.nama_tersangka);
-  pushName(mv.NAMA_TSK);
-  pushName(mv.nama_tsk);
-  pushName(mv.NAMA_SAKSI);
-  pushName(mv.nama_saksi);
-  pushName(mv.SAKSI_NAMA);
-  pushName(mv.saksi_nama);
-  pushName(mv.NAMA_DIPANGGIL);
-  pushName(mv.nama_dipanggil);
+
+  // Nama target eksplisit (untuk kompatibilitas arsip lama tanpa target_subject_id)
+  pushExplicitName(d.target_subject_name);
+  pushExplicitName(d.target_suspect_name);
+  pushExplicitName(d.target_subject);
+  pushExplicitName(mv.target_subject_name);
+  pushExplicitName(mv.target_suspect_name);
+  pushExplicitName(mv.target_subject);
 
   if (mv.suspect_data && !Array.isArray(mv.suspect_data) && typeof mv.suspect_data === 'object') {
-    pushId(mv.suspect_data.id);
-    pushName(mv.suspect_data.nama_lengkap || mv.suspect_data.nama);
+    pushExplicitId(mv.suspect_data.id);
+    pushExplicitName(mv.suspect_data.nama_lengkap || mv.suspect_data.nama || mv.suspect_data.name);
+    pushNik(mv.suspect_data.nik || mv.suspect_data.no_identitas);
   } else if (Array.isArray(mv.suspect_data) && mv.suspect_data.length === 1 && mv.suspect_data[0]) {
-    pushId(mv.suspect_data[0].id);
-    pushName(mv.suspect_data[0].nama_lengkap || mv.suspect_data[0].nama);
+    pushExplicitId(mv.suspect_data[0].id);
+    pushExplicitName(mv.suspect_data[0].nama_lengkap || mv.suspect_data[0].nama || mv.suspect_data[0].name);
+    pushNik(mv.suspect_data[0].nik || mv.suspect_data[0].no_identitas);
   }
 
-  return { ids, names };
+  // Nama & NIK legacy pada form_data/meta_values (dipakai HANYA bila arsip tidak memiliki ID target eksplisit)
+  pushLegacyName(mv.TERSANGKA_NAMA);
+  pushLegacyName(mv.tersangka_nama);
+  pushLegacyName(mv.SUBJEK_NAMA);
+  pushLegacyName(mv.subjek_nama);
+  pushLegacyName(mv.NAMA_TERSANGKA);
+  pushLegacyName(mv.nama_tersangka);
+  pushLegacyName(mv.NAMA_TSK);
+  pushLegacyName(mv.nama_tsk);
+  pushLegacyName(mv.NAMA_SAKSI);
+  pushLegacyName(mv.nama_saksi);
+  pushLegacyName(mv.SAKSI_NAMA);
+  pushLegacyName(mv.saksi_nama);
+  pushLegacyName(mv.NAMA_DIPANGGIL);
+  pushLegacyName(mv.nama_dipanggil);
+
+  pushNik(d.target_suspect_nik);
+  pushNik(mv.target_suspect_nik);
+  pushNik(mv.target_subject_nik);
+  pushNik(mv.NIK_TERSANGKA);
+  pushNik(mv.nik_tersangka);
+  pushNik(mv.NIK_TSK);
+  pushNik(mv.NIK);
+  pushNik(mv.nik);
+
+  return {
+    ids,
+    explicitIds,
+    canonicalExplicitIds,
+    names,
+    explicitNames,
+    legacyNames,
+    niks
+  };
+}
+
+/**
+ * Pencocokan kepemilikan arsip dokumen per tersangka secara deterministik & eksklusif:
+ * 1) Prioritas 1 (ID Eksak): Jika arsip sudah memiliki `target_subject_id` / `target_suspect_id`,
+ *    cocok HANYA bila ID eksak (kanonik) sesuai dengan `suspect.id`. Arsip ber-ID milik Tersangka B
+ *    TIDAK PERNAH dikaitkan ke Tersangka A walau ada field nama usang di metadata.
+ * 2) Prioritas 2 (Kompatibilitas Arsip Lama Tanpa `target_subject_id`): Hanya jika arsip benar-benar
+ *    tidak memiliki ID target eksplisit, cocokkan ketat berdasarkan NIK eksak atau kesamaan nama eksak
+ *    (trim + lowercase + collapse spaces) antara target nama arsip dan nama tersangka.
+ * 3) Larangan Fallback Buta: Jika tidak ada kecocokan ketat, kembalikan `false`.
+ */
+export function doesArchiveDocMatchSuspect(doc = {}, metaObj = {}, suspectRecord = null) {
+  if (!doc || typeof doc !== 'object' || !suspectRecord) return false;
+  const normalizeName = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const sIdRaw = (typeof suspectRecord === 'object' && suspectRecord.id)
+    ? String(suspectRecord.id).trim()
+    : '';
+  const sCanonId = canonicalizeSuspectId(sIdRaw);
+  const sName = normalizeName(
+    typeof suspectRecord === 'string'
+      ? suspectRecord
+      : (suspectRecord.nama || suspectRecord.nama_lengkap || suspectRecord.name || '')
+  );
+  const rawNik = (typeof suspectRecord === 'object' && (suspectRecord.nik || suspectRecord.no_identitas))
+    ? String(suspectRecord.nik || suspectRecord.no_identitas).trim().toLowerCase()
+    : '';
+  const sNik = (rawNik && rawNik !== '-' && rawNik !== 'null' && rawNik !== 'undefined') ? rawNik : '';
+
+  if (!sCanonId && !sName && !sNik) return false;
+
+  const target = extractDocTargetSuspectInfo(metaObj, doc);
+
+  // Prioritas 1: Arsip memiliki ID target eksplisit -> wajib cocok ID eksak, dilarang jatuh ke nama!
+  if (target.canonicalExplicitIds.length > 0) {
+    if (!sCanonId) return false;
+    return target.canonicalExplicitIds.includes(sCanonId);
+  }
+
+  // Prioritas 2: Arsip lama tanpa ID target eksplisit -> cocokkan NIK eksak atau nama eksak
+  if (sNik && target.niks.length > 0 && target.niks.includes(sNik)) {
+    return true;
+  }
+  const namesToMatch = target.explicitNames.length > 0 ? target.explicitNames : target.legacyNames;
+  if (sName && namesToMatch.length > 0) {
+    return namesToMatch.includes(sName);
+  }
+
+  // Prioritas 3: Larangan fallback buta
+  return false;
 }
 
 /**
@@ -1296,48 +1844,12 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
   );
   if (!sId && !sName) return empty;
 
-  const extractTarget = (doc, mv) => {
-    const t = extractDocTargetSuspectInfo(mv);
-    const ids = new Set(t.ids);
-    const names = new Set(t.names.map(normalizeName).filter(Boolean));
-    [doc.target_suspect_id, doc.suspect_id, doc.target_subject_id].forEach((v) => {
-      const clean = String(v || '').trim();
-      if (clean && clean !== 'null' && clean !== 'undefined') ids.add(clean);
-    });
-    [
-      doc.target_subject,
-      doc.target_suspect_name,
-      mv.target_subject,
-      mv.target_subject_name,
-      mv.target_suspect_name,
-      mv.NAMA_TERSANGKA,
-      mv.nama_tersangka,
-      mv.TERSANGKA_NAMA,
-      mv.tersangka_nama,
-      mv.NAMA_TSK,
-      mv.nama_tsk,
-      mv.SUBJEK_NAMA,
-      mv.subjek_nama
-    ].forEach((v) => {
-      const clean = normalizeName(v);
-      if (clean && clean !== '-' && clean !== 'null' && clean !== 'undefined') names.add(clean);
-    });
-    return { ids: Array.from(ids), names: Array.from(names) };
-  };
-
-  const matchesSuspect = (target) => {
-    if (sId && target.ids.includes(sId)) return true;
-    if (sName && target.names.includes(sName)) return true;
-    return false;
-  };
-
   let latestRevocationTs = -Infinity;
   for (const doc of scopedDocs) {
     if (!isTapRevocationDoc(doc)) continue;
     const ext = extractArchivedDocNumberAndDate(doc);
     if (!isValidOfficialDocNumber(ext.docNo)) continue;
-    const target = extractTarget(doc, ext.metaObj || {});
-    if (matchesSuspect(target)) {
+    if (doesArchiveDocMatchSuspect(doc, ext.metaObj || {}, suspectRecord)) {
       const ts = new Date(doc.created_at || ext.rawDocDate || 0).getTime();
       if (Number.isFinite(ts) && ts > latestRevocationTs) {
         latestRevocationTs = ts;
@@ -1355,7 +1867,7 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
     .map((doc) => {
       const ext = extractArchivedDocNumberAndDate(doc);
       const mv = ext.metaObj || {};
-      const target = extractTarget(doc, mv);
+      const target = extractDocTargetSuspectInfo(mv, doc);
       const ts = new Date(doc.created_at || ext.rawDocDate || 0).getTime();
       return {
         doc,
@@ -1367,7 +1879,7 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
         ts: Number.isFinite(ts) ? ts : 0
       };
     })
-    .filter((entry) => isValidOfficialDocNumber(entry.docNo) && matchesSuspect(entry.target))
+    .filter((entry) => isValidOfficialDocNumber(entry.docNo) && doesArchiveDocMatchSuspect(entry.doc, entry.metaObj, suspectRecord))
     .filter((entry) => latestRevocationTs === -Infinity || entry.ts > latestRevocationTs)
     .sort((a, b) => a.ts - b.ts);
 
@@ -1408,6 +1920,59 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
     duplicateConflictMessage: duplicateTapConflict
       ? `Terdeteksi anomali data: ditemukan ${dedupedActive.length} arsip Penetapan Tersangka (TAP_TSK) aktif untuk tersangka yang sama (${dupListText}). Bersihkan arsip TAP_TSK duplikat pada Arsip Perkara sebelum menerbitkan dokumen turunan.`
       : ''
+  };
+}
+
+/**
+ * Sumber kebenaran tunggal siklus status Tersangka berbasis arsip TAP_TSK aktif:
+ * - 0 arsip TAP_TSK untuk tersangka ini -> `Menunggu S.Tap.Tsk`
+ * - Tepat 1 arsip TAP_TSK aktif -> `Tersangka Resmi (Terbit S.Tap.Tsk)` beserta nomor & tanggal
+ * - >= 2 arsip TAP_TSK aktif pada tersangka yang sama -> `DUPLICATE_TAP_CONFLICT`
+ */
+export function getSuspectTapStatus(suspectRecord = null, archivedDocs = [], activeCase = null) {
+  const inspection = inspectSuspectActiveTapDocs(archivedDocs, suspectRecord, activeCase);
+  if (inspection.duplicateTapConflict) {
+    return {
+      statusCode: 'DUPLICATE_TAP_CONFLICT',
+      isEstablished: false,
+      hasActiveTap: false,
+      duplicateTapConflict: true,
+      badgeLabel: 'Konflik Duplikat S.Tap.Tsk',
+      tapDocNo: '',
+      tapDocDate: '',
+      tapDoc: null,
+      duplicateTapDocs: inspection.duplicates,
+      message: inspection.duplicateConflictMessage
+    };
+  }
+  if (inspection.existingTap) {
+    return {
+      statusCode: 'ESTABLISHED',
+      isEstablished: true,
+      hasActiveTap: true,
+      duplicateTapConflict: false,
+      badgeLabel: 'Tersangka Resmi (Terbit S.Tap.Tsk)',
+      tapDocNo: inspection.existingTap.docNo,
+      tapDocDate: inspection.existingTap.formattedDocDate || inspection.existingTap.rawDocDate || '',
+      tapDoc: inspection.existingTap.doc,
+      duplicateTapDocs: [],
+      message: ''
+    };
+  }
+  const namaLabel = typeof suspectRecord === 'string'
+    ? suspectRecord
+    : (suspectRecord?.nama || suspectRecord?.nama_lengkap || suspectRecord?.name || 'Tersangka');
+  return {
+    statusCode: 'WAITING_TAP_TSK',
+    isEstablished: false,
+    hasActiveTap: false,
+    duplicateTapConflict: false,
+    badgeLabel: 'Menunggu S.Tap.Tsk',
+    tapDocNo: '',
+    tapDocDate: '',
+    tapDoc: null,
+    duplicateTapDocs: [],
+    message: `Tersangka "${namaLabel}" masih berstatus Menunggu S.Tap.Tsk. Buat dan simpan Surat Ketetapan Penetapan Tersangka (TAP_TSK) untuk tersangka ini terlebih dahulu.`
   };
 }
 
@@ -1453,24 +2018,14 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
     .map((doc) => {
       const ext = extractArchivedDocNumberAndDate(doc);
       const mv = ext.metaObj || {};
-      const target = extractDocTargetSuspectInfo(mv);
-      const ids = new Set(target.ids);
-      const names = new Set(target.names);
-      [doc.target_suspect_id, doc.suspect_id, doc.target_subject_id].forEach((idVal) => {
-        const cleanId = String(idVal || '').trim();
-        if (cleanId && cleanId !== 'null' && cleanId !== 'undefined') ids.add(cleanId);
-      });
-      [doc.target_suspect_name, doc.target_subject].forEach((nVal) => {
-        const cleanN = String(nVal || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        if (cleanN && cleanN !== '-' && cleanN !== 'null' && cleanN !== 'undefined') names.add(cleanN);
-      });
+      const target = extractDocTargetSuspectInfo(mv, doc);
       return {
         doc,
         docNo: ext.docNo,
         rawDocDate: ext.rawDocDate,
         formattedDocDate: ext.formattedDocDate,
         metaObj: mv,
-        target: { ids: Array.from(ids), names: Array.from(names) }
+        target
       };
     })
     .filter((entry) => isValidOfficialDocNumber(entry.docNo))
@@ -1479,17 +2034,16 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
   const results = new Array(validSuspects.length).fill(null);
   const claimedDocIndices = new Set();
 
-  // Pass 1: Prioritas Lapis 1 (ID di meta_values) -> Lapis 2 (Nama di meta_values) -> Lapis 3 (Kolom row tersangka)
+  // Pass 1: Pencocokan deterministik Prioritas 1 (ID eksak eksklusif) -> Prioritas 2 (arsip lama tanpa ID: NIK/nama eksak)
   validSuspects.forEach((s, idx) => {
     if (!s || typeof s !== 'object') {
       results[idx] = { docNo: '', rawDocDate: '', formattedDocDate: '', metaObj: {} };
       return;
     }
-    const sId = s.id ? String(s.id).trim() : '';
-    const sName = String(s.nama || s.nama_lengkap || '').trim().toLowerCase();
 
     // Aturan keras TAP_TSK: 1 tersangka maksimal 1 TAP_TSK aktif per perkara.
     // Bila terdeteksi >1 arsip TAP_TSK aktif untuk tersangka yang sama, tandai konflik & JANGAN mengisi otomatis.
+    // Bila 0 arsip cocok untuk tersangka ini, JANGAN mencuri arsip milik tersangka lain atau melakukan fallback buta.
     if (docCategory === 'TAP_TSK') {
       const tapInspection = inspectSuspectActiveTapDocs(archivedDocs, s, activeCase);
       if (tapInspection.duplicateTapConflict) {
@@ -1522,59 +2076,59 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
         };
         return;
       }
-    }
-
-    // Lapis 1: Cocok target_suspect_id / suspect_data.id
-    if (sId) {
-      const idMatches = [];
-      for (let k = matchingDocs.length - 1; k >= 0; k--) {
-        if (matchingDocs[k].target.ids.includes(sId)) {
-          idMatches.push(k);
+      // Hanya fallback ke kolom row public.case_suspects bila perkara belum punya arsip TAP_TSK sama sekali (legacy)
+      if (matchingDocs.length === 0) {
+        const rowTapNo = pickVal(s.nomor_sp_tap, s.no_sp_tap_tsk, s.no_sp_tap, s.nomor_sptap, s.no_sptap_tsk);
+        const rowTapDate = pickVal(s.tanggal_sp_tap, s.tgl_sp_tap_tsk, s.tgl_sp_tap, s.tanggal_sptap, s.tgl_sptap_tsk);
+        if (rowTapNo && isValidOfficialDocNumber(rowTapNo)) {
+          results[idx] = {
+            docNo: rowTapNo,
+            rawDocDate: rowTapDate,
+            formattedDocDate: rowTapDate ? formatTanggalIndonesia(rowTapDate) : '',
+            metaObj: {},
+            ambiguous: false,
+            duplicateTapConflict: false,
+            duplicateTapDocs: []
+          };
+          return;
         }
       }
-      if (idMatches.length > 0) {
-        const k = idMatches[0];
-        claimedDocIndices.add(k);
-        results[idx] = {
-          docNo: matchingDocs[k].docNo,
-          rawDocDate: matchingDocs[k].rawDocDate,
-          formattedDocDate: matchingDocs[k].formattedDocDate,
-          metaObj: matchingDocs[k].metaObj || {},
-          ambiguous: idMatches.length > 1
-        };
-        return;
-      }
+      results[idx] = {
+        docNo: '',
+        rawDocDate: '',
+        formattedDocDate: '',
+        metaObj: {},
+        ambiguous: false,
+        duplicateTapConflict: false,
+        duplicateTapDocs: []
+      };
+      return;
     }
 
-    // Lapis 2: Cocok target_suspect_name / TERSANGKA_NAMA / SUBJEK_NAMA
-    if (sName) {
-      const nameMatches = [];
-      for (let k = matchingDocs.length - 1; k >= 0; k--) {
-        if (matchingDocs[k].target.names.includes(sName)) {
-          nameMatches.push(k);
-        }
+    // Non-TAP_TSK: gunakan pencocokan eksklusif Prioritas 1 (ID) -> Prioritas 2 (arsip lama tanpa ID: NIK/nama)
+    const strictMatches = [];
+    for (let k = matchingDocs.length - 1; k >= 0; k--) {
+      if (doesArchiveDocMatchSuspect(matchingDocs[k].doc, matchingDocs[k].metaObj, s)) {
+        strictMatches.push(k);
       }
-      if (nameMatches.length > 0) {
-        const k = nameMatches[0];
-        claimedDocIndices.add(k);
-        results[idx] = {
-          docNo: matchingDocs[k].docNo,
-          rawDocDate: matchingDocs[k].rawDocDate,
-          formattedDocDate: matchingDocs[k].formattedDocDate,
-          metaObj: matchingDocs[k].metaObj || {},
-          ambiguous: nameMatches.length > 1
-        };
-        return;
-      }
+    }
+    if (strictMatches.length > 0) {
+      const k = strictMatches[0];
+      claimedDocIndices.add(k);
+      results[idx] = {
+        docNo: matchingDocs[k].docNo,
+        rawDocDate: matchingDocs[k].rawDocDate,
+        formattedDocDate: matchingDocs[k].formattedDocDate,
+        metaObj: matchingDocs[k].metaObj || {},
+        ambiguous: strictMatches.length > 1
+      };
+      return;
     }
 
     // Lapis 3: Kolom langsung milik baris public.case_suspects tersangka ini
     let rowNo = '';
     let rowDate = '';
-    if (docCategory === 'TAP_TSK') {
-      rowNo = pickVal(s.nomor_sp_tap, s.no_sp_tap_tsk, s.no_sp_tap, s.nomor_sptap, s.no_sptap_tsk);
-      rowDate = pickVal(s.tanggal_sp_tap, s.tgl_sp_tap_tsk, s.tgl_sp_tap, s.tanggal_sptap, s.tgl_sptap_tsk);
-    } else if (docCategory === 'SPRIN_KAP') {
+    if (docCategory === 'SPRIN_KAP') {
       rowNo = pickVal(s.no_sprin_kap, s.nomor_sprin_kap);
       rowDate = pickVal(s.tgl_sprin_kap, s.tanggal_sprin_kap);
     } else if (docCategory === 'SPRIN_HAN') {
@@ -1605,17 +2159,18 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
     }
   });
 
-  // Pass 2 (Lapis 4): Fallback arsip lama berurutan kronologis (HANYA dokumen tanpa klaim target lain)
+  // Pass 2: Larangan fallback buta untuk TAP_TSK dan perkara multi-tersangka (>1 tersangka).
+  // Hanya izinkan fallback arsip tunggal tanpa target sama sekali pada perkara 1 tersangka non-TAP.
   validSuspects.forEach((s, idx) => {
     if (results[idx] !== null) return;
-    const candidate = matchingDocs[idx];
-    const isUnclaimedLegacy = candidate &&
-      !claimedDocIndices.has(idx) &&
-      candidate.target.ids.length === 0 &&
+    const candidate = (docCategory !== 'TAP_TSK' && validSuspects.length === 1) ? matchingDocs[0] : null;
+    const isUnclaimedSingleLegacy = candidate &&
+      !claimedDocIndices.has(0) &&
+      candidate.target.explicitIds.length === 0 &&
       candidate.target.names.length === 0;
 
-    if (isUnclaimedLegacy) {
-      claimedDocIndices.add(idx);
+    if (isUnclaimedSingleLegacy) {
+      claimedDocIndices.add(0);
       results[idx] = {
         docNo: candidate.docNo,
         rawDocDate: candidate.rawDocDate,

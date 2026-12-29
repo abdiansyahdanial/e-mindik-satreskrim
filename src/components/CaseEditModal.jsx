@@ -3,8 +3,19 @@ import { X, Edit3, Check, Shield, AlertCircle, Award, Users, Plus, Trash2, Info,
 import { supabase } from '../supabaseClient';
 import { mockPersonnel } from '../data/mockPersonnel';
 import { createWitnessId } from '../services/witnessIdentity';
+import {
+  createSuspectId,
+  ensurePermanentSuspectId,
+  extractRawUuidFromSuspectId,
+  hasExplicitTerlaporArray,
+  hydrateCaseTerlaporList,
+  hydrateCaseTersangkaList,
+  transferTerlaporToTersangkaState,
+  buildCaseSubjectsSavePayload,
+  getSuspectTapStatus
+} from '../services/mindikCoreUtils';
 
-export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess, personnel = [] }) {
+export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess, personnel = [], documents = [] }) {
   const activePersonnel = personnel.length > 0 ? personnel : mockPersonnel;
 
   const [formData, setFormData] = useState({
@@ -85,7 +96,9 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
     }
     return {
       ...s,
-      id: s.id || `${prefix}-${idx + 1}`,
+      id: prefix === 'tsk'
+        ? ensurePermanentSuspectId(s.id)
+        : (prefix === 'saksi' ? (s.id || createWitnessId()) : (s.id || `${prefix}-${idx + 1}`)),
       nama: s.nama || '',
       alias: s.alias || '',
       nik: s.nik || '',
@@ -241,27 +254,26 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
       ).map((s, i) => normalizeLoadedSubject(s, i, 'saksi'));
       setSaksiList(initialSaksi);
 
-      // 3. Hydrate Terlapor & Tersangka (dari case object + sinkronisasi tabel case_suspects)
-      const localTerlapor = (Array.isArray(activeCase.terlapor_list) && activeCase.terlapor_list.length > 0
-        ? activeCase.terlapor_list
-        : (Array.isArray(refs.terlapor_list) ? refs.terlapor_list : [])
-      ).map((t, i) => normalizeLoadedSubject(t, i, 'ter'));
+      // 3. Hydrate Terlapor & Tersangka (hormati array eksplisit termasuk [], jangan bangkitkan dari scalar lama)
+      const explicitTerlaporExists = hasExplicitTerlaporArray(activeCase);
+      const explicitTersangkaExists =
+        Array.isArray(refs.tersangka_list) || Array.isArray(activeCase.tersangka_list);
 
-      const localTersangka = (Array.isArray(activeCase.tersangka_list) && activeCase.tersangka_list.length > 0
-        ? activeCase.tersangka_list
-        : (Array.isArray(refs.tersangka_list) ? refs.tersangka_list : [])
-      ).map((t, i) => normalizeLoadedSubject(t, i, 'tsk'));
-
-      setTerlaporList(
-        localTerlapor.length > 0
-          ? localTerlapor
-          : (activeCase.nama_terlapor || activeCase.terlapor_name
-              ? [normalizeLoadedSubject({ nama: activeCase.nama_terlapor || activeCase.terlapor_name, alamat: activeCase.locus || '' }, 0, 'ter')]
-              : [])
+      const localTerlapor = hydrateCaseTerlaporList(activeCase, []).map((t, i) =>
+        normalizeLoadedSubject(t, i, 'ter')
       );
-      setTersangkaList(localTersangka);
+      const localTersangka = hydrateCaseTersangkaList(activeCase, []).map((t, i) =>
+        normalizeLoadedSubject(t, i, 'tsk')
+      );
 
-      // Ambil juga data dari tabel case_suspects di Supabase agar sinkron
+      setTerlaporList(localTerlapor);
+      setTersangkaList(localTersangka);
+      if (explicitTerlaporExists) {
+        const joinedActiveTerlapor = localTerlapor.map((t) => t.nama).filter(Boolean).join(', ');
+        setFormData((prev) => ({ ...prev, nama_terlapor: joinedActiveTerlapor }));
+      }
+
+      // Ambil juga data dari tabel case_suspects hanya jika perkara belum punya daftar eksplisit di references
       if (activeCase.id) {
         supabase
           .from('case_suspects')
@@ -276,10 +288,10 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
                 .filter((row) => row.status === 'tersangka' || !row.status)
                 .map((row, idx) => normalizeLoadedSubject(row, idx, 'tsk'));
 
-              if (dbTerlapor.length > 0 && localTerlapor.length === 0) {
+              if (!explicitTerlaporExists && dbTerlapor.length > 0 && localTerlapor.length === 0) {
                 setTerlaporList(dbTerlapor);
               }
-              if (dbTersangka.length > 0 && localTersangka.length === 0) {
+              if (!explicitTersangkaExists && dbTersangka.length > 0 && localTersangka.length === 0) {
                 setTersangkaList(dbTersangka);
               }
             }
@@ -294,7 +306,9 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
   if (!isOpen || !caseItem) return null;
 
   const createEmptySubject = (prefix, defaultName = '') => ({
-    id: prefix === 'saksi' ? createWitnessId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: prefix === 'saksi'
+      ? createWitnessId()
+      : (prefix === 'tsk' ? createSuspectId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
     nama: defaultName,
     alias: '',
     nik: '',
@@ -362,33 +376,83 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
 
   // 3. Handlers Terlapor (Calon Tersangka)
   const handleAddTerlapor = () => setTerlaporList((prev) => [...prev, createEmptySubject('ter', '')]);
-  const handleUpdateTerlapor = (idx, prop, val) => updateSubjectInState(setTerlaporList, idx, prop, val);
-  const handleRemoveTerlapor = (idx) => setTerlaporList((prev) => prev.filter((_, i) => i !== idx));
+  const handleUpdateTerlapor = (idx, prop, val) => {
+    setTerlaporList((prev) => {
+      const next = prev.map((item, i) => {
+        if (i !== idx) return item;
+        const updated = { ...item, [prop]: val };
+        if (prop === 'tanggal_lahir' || prop === 'tgl_lahir') {
+          updated.tanggal_lahir = val;
+          updated.tgl_lahir = val;
+          const autoAge = computeAgeFromDob(val);
+          if (autoAge) updated.umur = autoAge;
+          if (updated.tempat_lahir && val) updated.ttl = `${updated.tempat_lahir}, ${val}`;
+        }
+        if (prop === 'tempat_lahir' && (updated.tanggal_lahir || updated.tgl_lahir)) {
+          updated.ttl = `${val}, ${updated.tanggal_lahir || updated.tgl_lahir}`;
+        }
+        if (prop === 'no_hp' || prop === 'kontak') {
+          updated.no_hp = val;
+          updated.kontak = val;
+        }
+        if (prop === 'status_pernikahan' || prop === 'status_kawin') {
+          updated.status_pernikahan = val;
+          updated.status_kawin = val;
+        }
+        return updated;
+      });
+      if (prop === 'nama') {
+        const joined = next.map((t) => t?.nama?.trim()).filter(Boolean).join(', ');
+        setFormData((f) => ({ ...f, nama_terlapor: joined }));
+      }
+      return next;
+    });
+  };
+  const handleRemoveTerlapor = (idx) => {
+    setTerlaporList((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      const joined = next.map((t) => t?.nama?.trim()).filter(Boolean).join(', ');
+      setFormData((f) => ({ ...f, nama_terlapor: joined }));
+      return next;
+    });
+  };
 
   // 4. Handlers Tersangka
-  const handleAddTersangka = () => setTersangkaList((prev) => [...prev, { ...createEmptySubject('tsk', ''), status: 'tersangka' }]);
+  const handleAddTersangka = () =>
+    setTersangkaList((prev) => [
+      ...prev,
+      {
+        ...createEmptySubject('tsk', ''),
+        status: 'tersangka',
+        tap_status: 'menunggu_tap_tsk',
+        nomor_sp_tap: null,
+        no_sp_tap_tsk: null,
+        tanggal_sp_tap: null,
+        tgl_sp_tap_tsk: null,
+      },
+    ]);
   const handleUpdateTersangka = (idx, prop, val) => updateSubjectInState(setTersangkaList, idx, prop, val);
   const handleRemoveTersangka = (idx) => setTersangkaList((prev) => prev.filter((_, i) => i !== idx));
 
-  // Quick-Action: Tetapkan Terlapor menjadi Tersangka tanpa mengetik ulang
-  const handlePromoteTerlaporToTersangka = (terlaporItem) => {
-    if (!terlaporItem || !terlaporItem.nama?.trim()) {
-      setErrorMessage('Mohon isi Nama Lengkap Terlapor terlebih dahulu sebelum menetapkan sebagai Tersangka.');
-      return;
-    }
-    const alreadyExists = tersangkaList.some(
-      (tsk) => tsk.nama?.trim().toLowerCase() === terlaporItem.nama.trim().toLowerCase()
+  // Quick-Action: Alihkan penuh Terlapor ke Daftar Tersangka (hapus 100% dari Terlapor, status awal Menunggu S.Tap.Tsk)
+  const handlePromoteTerlaporToTersangka = (terlaporItem, idx) => {
+    const res = transferTerlaporToTersangkaState(
+      terlaporList,
+      tersangkaList,
+      typeof idx === 'number' ? idx : terlaporItem
     );
-    if (alreadyExists) {
-      setActiveSubjectTab('tersangka');
+    if (!res.ok) {
+      setErrorMessage(res.error);
       return;
     }
-    const promoted = {
-      ...terlaporItem,
-      id: `tsk-${Date.now()}-${tersangkaList.length + 1}`,
-      status: 'tersangka',
-    };
-    setTersangkaList((prev) => [...prev, promoted]);
+    setTerlaporList(res.nextTerlaporList);
+    setTersangkaList(res.nextTersangkaList);
+    const joinedRemainingTerlapor = res.nextTerlaporList
+      .map((t) => t?.nama?.trim())
+      .filter(Boolean)
+      .join(', ');
+    setFormData((prev) => ({ ...prev, nama_terlapor: joinedRemainingTerlapor }));
+    setErrorMessage(null);
     setActiveSubjectTab('tersangka');
   };
 
@@ -531,17 +595,16 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
     const cleanedSaksi = saksiList
       .filter((s) => s && s.nama?.trim())
       .map((s, idx) => cleanSubject(s, idx, `Saksi ${idx + 1}`, 'saksi'));
-    const cleanedTerlapor = terlaporList
-      .filter((t) => t && t.nama?.trim())
-      .map((t, idx) => cleanSubject(t, idx, `Terlapor ${idx + 1}`, 'terlapor'));
-    const cleanedTersangka = tersangkaList
-      .filter((t) => t && t.nama?.trim())
-      .map((t, idx) => cleanSubject(t, idx, `Tersangka ${idx + 1}`, 'tersangka'));
+    const subjectsSave = buildCaseSubjectsSavePayload({
+      terlaporList,
+      tersangkaList,
+      locus: formData.locus.trim(),
+    });
+    const cleanedTerlapor = subjectsSave.cleanedTerlapor;
+    const cleanedTersangka = subjectsSave.cleanedTersangka;
 
-    const namaTerlaporJoined =
-      cleanedTerlapor.map((t) => t.nama).filter(Boolean).join(', ') ||
-      formData.nama_terlapor.trim() ||
-      'Dalam Penyelidikan';
+    // Jika terlaporList kosong [], scalar nama_terlapor / terlapor_name WAJIB "" (tidak pernah membangkitkan nama lama)
+    const namaTerlaporJoined = subjectsSave.nama_terlapor;
 
     // Simpan ke references JSONB yang terbukti aman di Supabase
     const existingReferences = (caseItem.references && typeof caseItem.references === 'object') ? caseItem.references : {};
@@ -612,6 +675,8 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
       penyidik_penangan_jabatan: selectedPenyidik.jabatan,
 
       investigators: investigatorsList,
+      person: subjectsSave.person,
+      terlapor_list: cleanedTerlapor,
       references: updatedReferences,
 
       // Kompatibilitas skema lama
@@ -650,39 +715,53 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
           jabatan: selectedPenyidik.jabatan,
         },
       });
-      const { error } = await supabase
+      let { error } = await supabase
         .from('cases')
         .update(payloadUpdate)
         .eq('id', caseItem.id);
 
+      // Fallback bila kolom top-level `terlapor_list` tidak tersedia pada skema DB tertentu
+      if (error && String(error.message || '').toLowerCase().includes('terlapor_list')) {
+        const { terlapor_list: _omitTerlaporCol, ...fallbackPayload } = payloadUpdate;
+        const retryRes = await supabase
+          .from('cases')
+          .update(fallbackPayload)
+          .eq('id', caseItem.id);
+        error = retryRes.error;
+      }
+
       if (error) throw error;
 
-      // Sinkronkan juga daftar Terlapor dan Tersangka ke tabel case_suspects
+      // Sinkronkan juga daftar Terlapor dan Tersangka ke tabel case_suspects dengan mempertahankan UUID permanen
       try {
         await supabase.from('case_suspects').delete().eq('case_id', caseItem.id);
         const allCaseSuspects = [...cleanedTerlapor, ...cleanedTersangka];
         if (allCaseSuspects.length > 0) {
-          const suspectsRows = allCaseSuspects.map((s) => ({
-            case_id: caseItem.id,
-            nama: s.nama,
-            nik: s.nik || '-',
-            jenis_kelamin: s.jenis_kelamin || 'Laki-laki',
-            tempat_lahir: s.tempat_lahir || 'Kolaka Timur',
-            tgl_lahir: s.tanggal_lahir || s.tgl_lahir || null,
-            umur: s.umur ? String(s.umur) : null,
-            agama: s.agama || 'Islam',
-            pekerjaan: s.pekerjaan || 'Wiraswasta',
-            kewarganegaraan: s.kewarganegaraan || 'Indonesia',
-            pendidikan: s.pendidikan || 'SMA',
-            status_pernikahan: s.status_pernikahan || 'Kawin',
-            alamat: s.alamat || formData.locus.trim() || '',
-            status: s.status === 'tersangka' ? 'tersangka' : 'terlapor',
-            no_sp_tap_tsk: s.no_sp_tap_tsk || s.nomor_sp_tap || null,
-            nomor_sp_tap: s.nomor_sp_tap || s.no_sp_tap_tsk || null,
-            tanggal_sp_tap: s.tanggal_sp_tap || s.tgl_sp_tap_tsk || null,
-            tgl_sp_tap_tsk: s.tgl_sp_tap_tsk || s.tanggal_sp_tap || null,
-            created_at: new Date().toISOString(),
-          }));
+          const suspectsRows = allCaseSuspects.map((s) => {
+            const stableUuid = extractRawUuidFromSuspectId(s.id);
+            return {
+              ...(stableUuid ? { id: stableUuid } : {}),
+              case_id: caseItem.id,
+              nama: s.nama,
+              nik: s.nik || '-',
+              jenis_kelamin: s.jenis_kelamin || 'Laki-laki',
+              tempat_lahir: s.tempat_lahir || 'Kolaka Timur',
+              tgl_lahir: s.tanggal_lahir || s.tgl_lahir || null,
+              umur: s.umur ? String(s.umur) : null,
+              agama: s.agama || 'Islam',
+              pekerjaan: s.pekerjaan || 'Wiraswasta',
+              kewarganegaraan: s.kewarganegaraan || 'Indonesia',
+              pendidikan: s.pendidikan || 'SMA',
+              status_pernikahan: s.status_pernikahan || 'Kawin',
+              alamat: s.alamat || formData.locus.trim() || '',
+              status: s.status === 'tersangka' ? 'tersangka' : 'terlapor',
+              no_sp_tap_tsk: s.no_sp_tap_tsk || s.nomor_sp_tap || null,
+              nomor_sp_tap: s.nomor_sp_tap || s.no_sp_tap_tsk || null,
+              tanggal_sp_tap: s.tanggal_sp_tap || s.tgl_sp_tap_tsk || null,
+              tgl_sp_tap_tsk: s.tgl_sp_tap_tsk || s.tanggal_sp_tap || null,
+              created_at: new Date().toISOString(),
+            };
+          });
           await supabase.from('case_suspects').insert(suspectsRows);
         }
       } catch (syncErr) {
@@ -1082,7 +1161,7 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
                     onAdd: handleAddTersangka,
                     onUpdate: handleUpdateTersangka,
                     onRemove: handleRemoveTersangka,
-                    emptyText: 'Belum ada Tersangka resmi. Klik tombol "Tetapkan Jadi Tersangka" pada kartu Terlapor atau otomatis saat menerbitkan SP.Tap Tersangka.',
+                    emptyText: 'Belum ada Tersangka terdaftar. Klik tombol "Alihkan ke Daftar Tersangka" pada kartu Terlapor atau tambah langsung di sini (status awal: Menunggu S.Tap.Tsk hingga arsip TAP_TSK terbit).',
                     addLabel: '+ Tambah Tersangka Baru',
                     canPromote: false,
                   },
@@ -1168,12 +1247,39 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
                                     Utama / Terpilih
                                   </span>
                                 )}
+                                {activeSubjectTab === 'tersangka' && (() => {
+                                  const tapStatus = getSuspectTapStatus(subj, documents, caseItem);
+                                  const isEst = tapStatus.hasActiveTap;
+                                  const isConflict = tapStatus.duplicateTapConflict;
+                                  return (
+                                    <span
+                                      style={{
+                                        fontSize: '10px',
+                                        padding: '2px 8px',
+                                        borderRadius: '999px',
+                                        fontWeight: 700,
+                                        background: isConflict
+                                          ? 'rgba(239, 68, 68, 0.18)'
+                                          : (isEst ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.16)'),
+                                        color: isConflict ? '#FCA5A5' : (isEst ? '#6EE7B7' : '#FDE68A'),
+                                        border: isConflict
+                                          ? '1px solid rgba(239, 68, 68, 0.45)'
+                                          : (isEst ? '1px solid rgba(16, 185, 129, 0.42)' : '1px solid rgba(245, 158, 11, 0.42)'),
+                                      }}
+                                      title={isEst ? `${tapStatus.tapDocNo}${tapStatus.tapDocDate ? ` (${tapStatus.tapDocDate})` : ''}` : tapStatus.message}
+                                    >
+                                      {tapStatus.badgeLabel}
+                                      {isEst && tapStatus.tapDocNo ? ` • ${tapStatus.tapDocNo}` : ''}
+                                      {isEst && tapStatus.tapDocDate ? ` (${tapStatus.tapDocDate})` : ''}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {tabConfig.canPromote && (
                                   <button
                                     type="button"
-                                    onClick={() => handlePromoteTerlaporToTersangka(subj)}
+                                    onClick={() => handlePromoteTerlaporToTersangka(subj, idx)}
                                     style={{
                                       padding: '4px 10px',
                                       fontSize: '11px',
@@ -1187,10 +1293,10 @@ export default function CaseEditModal({ isOpen, caseItem, onClose, onSaveSuccess
                                       border: '1px solid #FF2A2A',
                                       cursor: 'pointer',
                                     }}
-                                    title="Salin seluruh biodata Terlapor ini ke Daftar Tersangka tanpa mengetik ulang"
+                                    title="Pindahkan seluruh biodata Terlapor ini ke Daftar Tersangka (status awal: Menunggu S.Tap.Tsk)"
                                   >
                                     <UserCheck size={13} color="#FF2A2A" />
-                                    <span>Tetapkan Jadi Tersangka</span>
+                                    <span>Alihkan ke Daftar Tersangka</span>
                                   </button>
                                 )}
                                 <button
