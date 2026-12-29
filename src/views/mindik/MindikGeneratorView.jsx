@@ -5092,7 +5092,7 @@ export default function MindikGeneratorView({
             doc_no: ''
           }
         : (isDocNoNumber ? { NOMOR_SURAT: '', nomor_surat: '', DOC_NO: '', doc_no: '' } : {});
-      await generateAndDownloadDocx({
+      const dlRes = await generateAndDownloadDocx({
         template: currentTemplate,
         activeCase: s383CaseForRender,
         activeSuspect: s383IsWitnessFlow
@@ -5121,11 +5121,12 @@ export default function MindikGeneratorView({
       );
       triggerDocGeneratedEffects(canonicalNow);
       const autoCfg = PARENT_TO_AUTO_OPEN_BRANCH[canonicalNow];
+      const downloadedLabel = dlRes?.filename ? `'${dlRes.filename}'` : '.docx';
       setFeedbackNotice({
         type: 'success',
         message: autoCfg?.message
-          ? `Arsip tersimpan & berkas .docx terunduh. ${autoCfg.message}`
-          : 'Arsip berhasil disimpan & berkas .docx terunduh.'
+          ? `Arsip tersimpan & berkas ${downloadedLabel} terunduh. ${autoCfg.message}`
+          : `Arsip berhasil disimpan & berkas ${downloadedLabel} terunduh.`
       });
     } catch (err) {
       console.error('[MindikGeneratorView] Gagal membuat file docx:', err);
