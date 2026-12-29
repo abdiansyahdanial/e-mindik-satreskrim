@@ -1,0 +1,64 @@
+@font-face {
+  font-family: SatBarlow;
+  src: url('../assets/sat-loading/BarlowCondensed_700Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+.sat-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  overflow: auto;
+  padding: 24px 18px;
+  color: #fff5ee;
+  background: radial-gradient(ellipse at 50% 36%, #442128 0%, transparent 49%),
+    linear-gradient(129deg, #101218 32%, #211318 79%, #30191f);
+}
+.sat-loading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(125deg, transparent 19%, #b7535214 19.2%, transparent 19.5%),
+    linear-gradient(125deg, transparent 76%, #b7535214 76.2%, transparent 76.5%);
+}
+.sat-loading-inner { position:relative; width:min(100%,332px); text-align:center }
+.sat-orbit {
+  width:min(100%,clamp(151px,31vh,231px));
+  margin:0 auto clamp(16px,3vh,27px);
+  background:radial-gradient(circle,#a63c4350,transparent 68%);
+}
+.sat-orbit svg { display:block; width:100%; height:auto }
+.sat-loading-title {
+  font:700 min(13vw,clamp(33px,6vh,53px))/1 SatBarlow,sans-serif;
+  letter-spacing:.09em;
+  text-indent:.09em;
+}
+.sat-loading-subtitle {
+  font:400 .73rem/1.25 SatInter,sans-serif;
+  text-transform:uppercase;
+  color:#f0c9b4;
+  margin:7px 0 22px;
+  letter-spacing:.22em;
+}
+.sat-loading-inner > img { display:block; width:min(72%,217px); height:auto; margin:auto }
+.sat-loading-status {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+  margin-top:clamp(19px,4.3vh,39px);
+  font:600 clamp(9px,2.65vw,11px)/1.45 ui-monospace,monospace;
+  letter-spacing:.085em;
+  text-transform:uppercase;
+  color:#f4d7cf;
+}
+.sat-loading-track { height:3px; margin-top:10px; border-radius:5px; background:#ffffff25; overflow:hidden }
+.sat-loading-track > div {
+  height:100%;
+  transform-origin:left center;
+  background:linear-gradient(90deg,#8d2a35,#e65c5f 75%,#ffc5a3);
+}

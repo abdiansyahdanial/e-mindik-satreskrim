@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from './supabaseClient';
+import SatLoading from './views/SatLoading';
 import LoginPage from './views/LoginPage';
 import SpktLoginPage from './views/SpktLoginPage';
 import PublicServiceLanding from './views/PublicServiceLanding';
@@ -36,7 +37,7 @@ import {
   syncLocalDataToSupabase
 } from './services/localDataSyncService';
 import { isSpktRole } from './utils/rbacHelper';
-import { CheckCircle2, RefreshCw } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 
 export default function App() {
   const spotlightRef = useRef(null);
@@ -56,7 +57,17 @@ export default function App() {
   const [currentUserProfile, setCurrentUserProfile] = useState(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [initialSessionStatus, setInitialSessionStatus] = useState('checking');
+  const [showStartup, setShowStartup] = useState(true);
+  const [pendingPortal, setPendingPortal] = useState(null);
   const [publicLoginPortal, setPublicLoginPortal] = useState(null);
+  const finishLoading = React.useCallback((portal) => {
+    if (portal) {
+      setPendingPortal(null);
+      setPublicLoginPortal(portal);
+    } else {
+      setShowStartup(false);
+    }
+  }, []);
   const [publicContent, setPublicContent] = useState({ gallery: [], news: [], units: [] });
   const initialSessionStatusRef = useRef('checking');
   const isSpktUser = isSpktRole(userRole);
@@ -1596,28 +1607,24 @@ export default function App() {
     return <MobileUploadView />;
   }
 
-  // Loading state during auth check
-  if (isAuthChecking) {
-    return (
-      <div style={{
-        height: '100vh',
-        width: '100vw',
-        backgroundColor: '#0B0E14',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: '#FF2A2A'
-      }}>
-        <RefreshCw size={28} className="animate-spin" />
-      </div>
-    );
+  if (showStartup || isAuthChecking) {
+    return <SatLoading onFinish={finishLoading} />;
   }
 
   // Public landing is available only after a successful root-session check.
   if (!user) {
     const isRootPath = typeof window !== 'undefined' && window.location.pathname === '/';
     if (isRootPath && initialSessionStatus === 'no-session' && !publicLoginPortal) {
-      return <PublicServiceLanding onOpenLogin={(portal = 'personnel') => setPublicLoginPortal(portal)} galleryItems={publicContent.gallery} newsItems={publicContent.news} units={publicContent.units} />;
+      if (pendingPortal) {
+        return (
+          <SatLoading
+            portal={pendingPortal}
+            onFinish={finishLoading}
+            onCancel={setPendingPortal}
+          />
+        );
+      }
+      return <PublicServiceLanding onOpenLogin={setPendingPortal} galleryItems={publicContent.gallery} newsItems={publicContent.news} units={publicContent.units} />;
     }
     if (publicLoginPortal === 'spkt') {
       return <SpktLoginPage onLoginSuccess={handleLoginSuccess} onBackHome={() => setPublicLoginPortal(null)} onOpenPersonnelLogin={() => setPublicLoginPortal('personnel')} />;

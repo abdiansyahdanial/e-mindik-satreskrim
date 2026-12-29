@@ -10,21 +10,27 @@
 .sat-public h1,.sat-public h2,.sat-public h3,.sat-public p{margin:0}
 .sat-public a:focus-visible,.sat-public button:focus-visible,.sat-public summary:focus-visible{outline:2px solid #ff8b8e;outline-offset:4px}
 .sat-top{background:linear-gradient(90deg,#4b1115,#691c22 65%,#320b10);font-size:12px}
-.sat-top-in,.sat-nav-in{max-width:1640px;padding:0 var(--gutter);margin:auto;display:flex;align-items:center;gap:20px}
+.sat-top-in{max-width:1640px;padding:0 var(--gutter);margin:auto;display:flex;align-items:center;gap:20px}
 .sat-top-in{height:36px;color:#f4dce0}
 .sat-top-in .sat-address{margin-right:auto}
 .sat-top-in a,.sat-top-in button{white-space:nowrap}
 .sat-top-in button{background:transparent;border:1px solid #ffffff30;border-radius:6px;font-weight:700;padding:2px 10px;font-size:11px}
 .sat-nav{position:sticky;top:0;background:#0a0c12f5;z-index:15;border-bottom:1px solid #ffffff15}
-.sat-nav-in{height:76px;justify-content:space-between}
-.sat-brand{display:flex;align-items:center;gap:11px;flex:none}
-.sat-brand img{width:38px;height:51px;object-fit:contain}
-.sat-brand strong{font:700 19px/1.15 SatSpace,Arial,sans-serif;letter-spacing:.025em;display:block}
-.sat-brand small{font-size:10px;font-weight:700;letter-spacing:.15em;color:#eab1b7;display:block}
-.sat-links{display:flex;align-items:center;gap:clamp(18px,2vw,34px);font-size:14px;white-space:nowrap}
+.sat-nav-in{
+  width:min(90%,1760px);margin:auto;padding:10px 0;min-height:82px;
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);
+  gap:8px clamp(22px,3.4vw,58px);
+}
+.sat-brand{display:flex;align-items:center;gap:10px;justify-self:start;line-height:1.05;white-space:nowrap}
+.sat-brand img{width:42px;height:54px;object-fit:contain}
+.sat-brand strong{display:block;font:700 23px/1 SatBarlow,sans-serif;letter-spacing:.05em}
+.sat-brand small{display:block;margin-top:5px;font-size:9px;letter-spacing:.11em;color:#f1c3b9}
+.sat-links{display:flex;align-items:center;justify-content:center;gap:clamp(15px,1.8vw,28px);font-size:.81rem;line-height:1.2;white-space:nowrap}
+.sat-nav-actions{display:flex;align-items:center;justify-self:end;gap:14px}
+.sat-nav-actions img{width:clamp(135px,10.9vw,161px);height:auto}
 .sat-links a{color:#d2d5df}
 .sat-links a:hover{color:#ff6c70}
-.sat-login{border:1px solid #f64b4b55;border-radius:9px;background:linear-gradient(135deg,#f0433e,#b91f29);font-size:13px!important;font-weight:700!important;padding:11px 18px;white-space:nowrap;box-shadow:0 5px 22px #b92b2a36}
+.sat-login{border:1px solid #f64b4b55;border-radius:9px;background:linear-gradient(135deg,#f0433e,#b91f29);font-size:13px!important;font-weight:700!important;padding:10px 14px;white-space:nowrap;box-shadow:0 5px 22px #b92b2a36}
 .sat-hero{--h:max(610px,calc(100svh - 112px));height:var(--h);position:relative;overflow:hidden;background:#08090d;isolation:isolate;scroll-margin-top:76px}
 .sat-scene{position:absolute;top:50%;left:50%;width:max(100%,calc(var(--h)*1.777));aspect-ratio:1672/941;transform:translate(-50%,-50%);isolation:isolate;overflow:hidden}
 .sat-mako{width:100%;height:100%;display:block;object-fit:cover}
@@ -41,8 +47,41 @@
 .sat-hero-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#06070c22,transparent 20%,transparent 52%,#07090d55 69%,#08090d 100%),linear-gradient(103deg,#07090d22,transparent 45%)}
 .sat-hero-fade{position:absolute;inset:80% 0 0;backdrop-filter:blur(7px);mask-image:linear-gradient(transparent,#000);pointer-events:none}
 .sat-hero-copy{position:absolute;left:var(--gutter);bottom:7.5%;z-index:3;max-width:85%;text-shadow:0 2px 20px #0009}
-.sat-hero-copy .sat-kicker{font-size:13px;letter-spacing:.24em;color:#ffd1d1;font-weight:700}
-.sat-hero-copy h1{font:700 clamp(38px,4.3vw,70px)/1.04 SatSpace,Arial,sans-serif;letter-spacing:-.04em;margin:11px 0 15px;text-transform:none!important}
+.sat-public .sat-hero-copy h1{
+  font:700 clamp(46px,5.35vw,76px)/1 SatBarlow,sans-serif;
+  letter-spacing:.045em;color:#fff0da;text-shadow:0 2px 7px #000b;
+}
+@supports(-webkit-text-stroke:1px currentColor){
+  .sat-public .sat-hero-copy h1{
+    color:transparent;-webkit-text-stroke:clamp(1px,.13vw,1.8px) #ffe5c3;text-shadow:none;
+    filter:drop-shadow(0 -1px 0 #fff5eb41) drop-shadow(0 2px 0 #683f38) drop-shadow(0 4px 6px #000b);
+  }
+}
+.sat-hero-subtitle{
+  display:flex;align-items:center;gap:12px;margin:12px 0 15px;color:#ffe0a6;
+  font:700 clamp(18px,2vw,27px)/1 SatBarlow,sans-serif;letter-spacing:.08em;text-shadow:0 2px 14px #000;
+}
+.sat-hero-subtitle::before{content:"";width:28px;height:2px;background:#f4bf6c}
+@media(max-width:1250px){
+  .sat-nav-in{grid-template-columns:minmax(0,1fr) auto;column-gap:16px}
+  .sat-links{grid-area:2/1/3/-1;gap:5px clamp(14px,3vw,29px);padding:2px 0 6px}
+}
+@media(max-width:620px){
+  .sat-nav-in{width:92%;min-height:66px;column-gap:6px}
+  .sat-brand{gap:5px}
+  .sat-brand img{width:26px;height:36px}
+  .sat-brand strong{font-size:17px}
+  .sat-brand small{font-size:6px;letter-spacing:.05em}
+  .sat-nav-actions{gap:7px}
+  .sat-nav-actions img{width:clamp(70px,22vw,116px)}
+  .sat-nav-actions .sat-login{font-size:.61rem!important;min-height:34px;padding:5px 7px;line-height:1.1}
+  .sat-links{flex-wrap:wrap;font-size:.72rem;gap:5px clamp(9px,3vw,18px)}
+  .sat-public .sat-hero-copy h1{font-size:clamp(41px,11vw,57px)}
+  .sat-hero-subtitle{letter-spacing:.055em}
+}
+@media(max-width:385px){
+  .sat-links{display:grid;grid-template-columns:repeat(3,max-content);column-gap:22px;text-align:center}
+}
 .sat-hero-copy p{font-size:clamp(15px,1.3vw,19px);color:#f1f1f3}
 .sat-hero-actions{display:flex;align-items:center;gap:12px;margin-top:23px}
 .sat-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#16171ccf;border:1px solid #ffffff36;border-radius:9px;padding:10px 16px;font-size:13px;font-weight:700;color:#fff}
@@ -90,12 +129,12 @@
 .sat-footer-in{display:grid;grid-template-columns:1fr 1.3fr;gap:28px;max-width:1300px;margin:auto}
 .sat-footer p{color:#b0b5c4;font-size:13px;margin:7px 0}
 .sat-footer a{color:#ffaaaa;font-weight:700;font-size:13px}
-.sat-menu{display:none;position:relative}
-.sat-menu summary{list-style:none;background:#171a24;border:1px solid #ffffff20;border-radius:8px;padding:7px 12px}
-.sat-menu div{background:#10131b;position:absolute;right:0;top:40px;min-width:150px;border-radius:10px;padding:10px;border:1px solid #ffffff25}
-.sat-menu a{display:block;padding:8px}
-@media(max-width:960px){.sat-top-in .sat-address{display:none}.sat-top-in{justify-content:flex-end;gap:12px}.sat-links{display:none}.sat-menu{display:block;margin-left:auto}.sat-nav-in{gap:12px}.sat-gallery{grid-template-columns:1.4fr 1fr}.sat-gallery-placeholder:last-child{display:none}}
-@media(max-width:700px){.sat-public{--gutter:18px}.sat-nav-in{height:65px;gap:8px}.sat-top-in{height:30px;font-size:10px}.sat-brand img{width:28px;height:38px}.sat-brand{gap:7px}.sat-brand strong{font-size:15px}.sat-brand small{font-size:8px}.sat-login{font-size:11px!important;padding:9px 10px}.sat-menu summary{font-size:11px;padding:6px}.sat-hero{height:570px;--h:570px}.sat-scene{top:0;left:50%;width:max(100%,calc(350px*1.777));transform:translateX(-50%)}.sat-hero-shade{background:linear-gradient(180deg,transparent 20%,#08090d25 40%,#08090d 73%)}.sat-hero-fade{display:none}.sat-hero-copy{bottom:11%;max-width:calc(100% - 36px)}.sat-hero-copy h1{font-size:36px}.sat-weather{right:18px;top:13px}.sat-weather summary{font-size:11px;padding:7px 10px}.sat-hero-copy .sat-kicker{font-size:11px}.sat-hero-copy p{font-size:15px}.sat-hero-actions{margin-top:17px}.sat-section{padding:30px 0}.sat-row{margin-bottom:16px}.sat-gallery,.sat-services,.sat-news,.sat-footer-in{grid-template-columns:1fr}.sat-gallery-placeholder{display:none}.sat-gallery-card{aspect-ratio:16/9}.sat-service{min-height:0;padding:19px}.sat-article-img{aspect-ratio:16/8}.sat-footer{padding:26px var(--gutter)}}
+
+
+
+
+@media(max-width:960px){.sat-top-in .sat-address{display:none}.sat-top-in{justify-content:flex-end;gap:12px}.sat-gallery{grid-template-columns:1.4fr 1fr}.sat-gallery-placeholder:last-child{display:none}}
+@media(max-width:700px){.sat-public{--gutter:18px}.sat-top-in{height:30px;font-size:10px}.sat-hero{height:570px;--h:570px}.sat-scene{top:0;left:50%;width:max(100%,calc(350px*1.777));transform:translateX(-50%)}.sat-hero-shade{background:linear-gradient(180deg,transparent 20%,#08090d25 40%,#08090d 73%)}.sat-hero-fade{display:none}.sat-hero-copy{bottom:11%;max-width:calc(100% - 36px)}.sat-weather{right:18px;top:13px}.sat-weather summary{font-size:11px;padding:7px 10px}.sat-hero-copy p{font-size:15px}.sat-hero-actions{margin-top:17px}.sat-section{padding:30px 0}.sat-row{margin-bottom:16px}.sat-gallery,.sat-services,.sat-news,.sat-footer-in{grid-template-columns:1fr}.sat-gallery-placeholder{display:none}.sat-gallery-card{aspect-ratio:16/9}.sat-service{min-height:0;padding:19px}.sat-article-img{aspect-ratio:16/8}.sat-footer{padding:26px var(--gutter)}}
 @media(prefers-reduced-motion:reduce){.sat-rain{animation:none!important}}
 .sat-gallery-card{height:clamp(165px,15vw,230px);aspect-ratio:auto}
 .sat-gallery-controls{display:flex;align-items:center;gap:8px}

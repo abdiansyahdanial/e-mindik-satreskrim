@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import "./PublicServiceLanding.css";
+import community from "../assets/sat-loading/Polisi-Bersama-Masyarakat-Transparan.png";
 import brand from "../assets/sat-public-v7/logo-navbar-v3.png";
 import mako from "../assets/sat-public-v7/mako-v3.webp";
 import sign from "../assets/sat-public-v7/papan-neon-v3.svg";
@@ -112,7 +113,7 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  function handleClick(event){
   const el=event.target.closest("[data-scroll],[data-action]");
   if(el?.dataset.action==="login"||el?.dataset.action==="spkt-login"){event.preventDefault();const login=onOpenLogin||onLogin;if(typeof login==="function")login(el.dataset.action==="spkt-login"?"spkt":"personnel");return;}
-  if(el?.dataset.scroll){event.preventDefault();root.current?.querySelector("#"+el.dataset.scroll)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});root.current?.querySelector(".sat-menu")?.removeAttribute("open");}
+  if(el?.dataset.scroll){event.preventDefault();root.current?.querySelector("#"+el.dataset.scroll)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}
   if(!event.target.closest(".sat-weather"))root.current?.querySelector(".sat-weather")?.removeAttribute("open");
   if(!event.target.closest(".sat-weather-control"))setWeatherControlOpen(false);
  }
@@ -127,8 +128,10 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  <header className="sat-nav"><div className="sat-nav-in">
  <a className="sat-brand" href="#beranda" data-scroll="beranda"><img {...protectLogo} src={brand} alt="Logo Satreskrim"/><div><strong>SATRESKRIM</strong><small>POLRES KOLAKA TIMUR</small></div></a>
  <nav className="sat-links" aria-label="Menu utama"><a href="#beranda" data-scroll="beranda">Beranda</a><a href="#galeri" data-scroll="galeri">Galeri</a><a href="#struktur" data-scroll="struktur">Struktur Unit</a><a href="#layanan" data-scroll="layanan">Layanan</a><a href="#berita" data-scroll="berita">Berita</a><a href="#kontak" data-scroll="kontak">Kontak</a></nav>
- <details className="sat-menu"><summary>Menu</summary><div><a href="#beranda" data-scroll="beranda">Beranda</a><a href="#galeri" data-scroll="galeri">Galeri</a><a href="#layanan" data-scroll="layanan">Layanan</a><a href="#berita" data-scroll="berita">Berita</a><a href="#kontak" data-scroll="kontak">Kontak</a></div></details>
- <button className="sat-login" type="button" data-action="login">⇥ &nbsp;Login Personel</button>
+ <div className="sat-nav-actions">
+   <img {...protectLogo} src={community} alt="Polisi Bersama Masyarakat"/>
+   <button className="sat-login" type="button" data-action="login">Login Personel</button>
+ </div>
  </div></header>
  <section className={"sat-hero"+(weatherMode!=="auto"?" fx-test":"")+(!inView||isHidden?" fx-paused":"")} id="beranda" ref={hero} data-effect={visualState.effect} data-density={visualState.density} style={{"--wind-angle":Math.min(23,9+wind*.35)+"deg","--wind-drift":-Math.min(230,100+wind*3)+"px"}}>
  <div className={"sat-scene"+(cloudy&&!rain&&light==="day"?" weather-cloud":"")} data-light={light} data-sky={visualState.sky}>
@@ -139,7 +142,7 @@ export default function PublicServiceLanding({onOpenLogin,onLogin,sp2hpUrl="http
  <WeatherEffects key={visualState.effect} rain={rain} thunder={thunder} effect={visualState.effect}/>
  <div className="sat-hero-shade"></div><div className="sat-hero-fade"></div>
  <details className="sat-weather"><summary>{weatherLabel}</summary><div className="sat-popover"><strong>Prakiraan cuaca · Rate-rate, Tirawuta</strong><p>{weatherDetail}</p><p>{weatherTime}</p><p>Animasi merupakan ilustrasi kondisi prakiraan, bukan deteksi petir saat ini.</p><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.11.01.1002" target="_blank" rel="noopener noreferrer">Sumber BMKG ↗</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></div></details>
- <div className="sat-hero-copy"><span className="sat-kicker">SATRESKRIM</span><h1>Polres Kolaka Timur</h1><p>Informasi Layanan Kepolisian</p><div className="sat-hero-actions"><a className="sat-button" href="#layanan" data-scroll="layanan">Layanan kepolisian ↘</a><button className="sat-button sat-dumas" type="button" data-action="spkt-login">Portal Input Dumas SPKT</button></div></div>
+ <div className="sat-hero-copy"><h1>SATRESKRIM</h1><div className="sat-hero-subtitle">Polres Kolaka Timur</div><p>Informasi Layanan Kepolisian</p><div className="sat-hero-actions"><a className="sat-button" href="#layanan" data-scroll="layanan">Layanan kepolisian ↘</a><button className="sat-button sat-dumas" type="button" data-action="spkt-login">Portal Input Dumas SPKT</button></div></div>
  </section>
  <main className="sat-main">
  <section className="sat-section" id="galeri">
