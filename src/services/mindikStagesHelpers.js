@@ -20,7 +20,9 @@ import {
   formatNomorSuratHeader,
   formatTanggalSuratHeader,
   formatJabatanPenyidikTitleCase,
-  formatPangkatSingkat
+  formatPangkatSingkat,
+  hydrateCaseTersangkaList,
+  canonicalizeSuspectId
 } from './mindikCoreUtils.js';
 
 /**
@@ -5514,6 +5516,137 @@ function normalizePihak9Fields(raw = {}, fallback = {}) {
 }
 
 /**
+ * Menentukan peran aktual pihak yang menguasai barang bukti (`Tersangka` / `Korban` / `Saksi`)
+ * berdasarkan status terkini pada `activeCase`:
+ * 1. Jika pihak cocok (berdasarkan `id`, `nik` eksak, atau nama ternormalisasi trim + lowercase + collapse spaces)
+ *    dengan daftar Tersangka (`hydrateCaseTersangkaList(activeCase)`), WAJIB mengembalikan `'Tersangka'`.
+ * 2. Jika bukan Tersangka, gunakan `baMeta.peran_pihak_sita` yang valid (`Tersangka` / `Korban` / `Saksi`).
+ * 3. Jika belum valid/kosong, cocokkan dengan daftar Pelapor/Korban atau Saksi pada `activeCase`.
+ * 4. Fallback terakhir `'Saksi'`.
+ */
+export function resolveActualPeranPihakSita(baMeta = {}, activeCase = null) {
+  const normalizePeranLabel = (raw) => {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    if (s === 'tersangka') return 'Tersangka';
+    if (s === 'korban' || s === 'pelapor' || s === 'pelapor / korban' || s === 'pelapor/korban') return 'Korban';
+    if (s === 'saksi') return 'Saksi';
+    return '';
+  };
+
+  const normalizeName = (raw) => {
+    const s = String(raw || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+  };
+
+  const normalizeNikExact = (raw) => {
+    const s = String(raw || '').trim();
+    return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+  };
+
+  const normalizeId = (raw) => canonicalizeSuspectId(raw);
+
+  const safeMeta = baMeta && typeof baMeta === 'object' ? baMeta : {};
+  const pihakObj = safeMeta.pihak_sita && typeof safeMeta.pihak_sita === 'object' ? safeMeta.pihak_sita : {};
+
+  const targetId = normalizeId(
+    pihakObj.id ||
+    pihakObj.subject_id ||
+    safeMeta.pihak_sita_id ||
+    safeMeta.PIHAK_SITA_ID ||
+    safeMeta.ID_PIHAK_SITA ||
+    safeMeta.id_pihak_sita ||
+    ''
+  );
+  const targetNik = normalizeNikExact(
+    pihakObj.nik ||
+    pihakObj.no_identitas ||
+    safeMeta.nik_pihak_sita ||
+    safeMeta.NIK_PIHAK_SITA ||
+    safeMeta.nik ||
+    ''
+  );
+  const targetName = normalizeName(
+    pihakObj.nama ||
+    pihakObj.nama_lengkap ||
+    pihakObj.name ||
+    safeMeta.nama_pihak_sita ||
+    safeMeta.NAMA_PIHAK_SITA ||
+    safeMeta.nama ||
+    ''
+  );
+
+  const matchesPerson = (entry) => {
+    if (!entry) return false;
+    if (typeof entry === 'string') {
+      return Boolean(targetName && normalizeName(entry) === targetName);
+    }
+    if (typeof entry !== 'object') return false;
+    const entryId = normalizeId(entry.id || entry.suspect_id || entry.subject_id || '');
+    if (targetId && entryId && targetId === entryId) return true;
+    const entryNik = normalizeNikExact(entry.nik || entry.no_identitas || '');
+    if (targetNik && entryNik && targetNik === entryNik) return true;
+    const entryName = normalizeName(entry.nama || entry.nama_lengkap || entry.name || '');
+    if (targetName && entryName && targetName === entryName) return true;
+    return false;
+  };
+
+  const caseObj = activeCase && typeof activeCase === 'object' ? activeCase : null;
+  const dbSuspects = Array.isArray(caseObj?.case_suspects) ? caseObj.case_suspects : [];
+
+  // 1. Cek kecocokan terhadap daftar Tersangka aktual pada activeCase
+  if (caseObj && (targetId || targetNik || targetName)) {
+    const tersangkaList = hydrateCaseTersangkaList(caseObj, dbSuspects);
+    if (tersangkaList.some(matchesPerson)) {
+      return 'Tersangka';
+    }
+  }
+
+  // 2. Jika bukan Tersangka, hormati baMeta.peran_pihak_sita yang valid
+  const explicitPeran = normalizePeranLabel(
+    safeMeta.peran_pihak_sita || safeMeta.PERAN_PIHAK_SITA || ''
+  );
+  if (explicitPeran) {
+    return explicitPeran;
+  }
+
+  // 3. Jika belum ada peran valid, cocokkan terhadap daftar Pelapor/Korban dan Saksi pada activeCase
+  if (caseObj && (targetId || targetNik || targetName)) {
+    const refs = caseObj.references && typeof caseObj.references === 'object' ? caseObj.references : {};
+    const pelaporCandidates = [
+      ...dbSuspects.filter((s) => s && (s.status === 'pelapor' || s.status === 'korban')),
+      ...(Array.isArray(caseObj.pelapor_list) ? caseObj.pelapor_list : []),
+      ...(Array.isArray(refs.pelapor_list) ? refs.pelapor_list : []),
+      ...(Array.isArray(caseObj.victims) ? caseObj.victims : []),
+      ...(Array.isArray(refs.victims) ? refs.victims : [])
+    ];
+    const scalarPelaporName = caseObj.nama_pelapor || caseObj.pelapor_name || caseObj.pelapor;
+    if (scalarPelaporName) {
+      pelaporCandidates.push({
+        nama: scalarPelaporName,
+        nik: caseObj.pelapor_nik || refs.pelapor_nik || ''
+      });
+    }
+    if (pelaporCandidates.some(matchesPerson)) {
+      return 'Korban';
+    }
+
+    const saksiCandidates = [
+      ...dbSuspects.filter((s) => s && s.status === 'saksi'),
+      ...(Array.isArray(caseObj.saksi_list) ? caseObj.saksi_list : []),
+      ...(Array.isArray(refs.saksi_list) ? refs.saksi_list : []),
+      ...(Array.isArray(caseObj.saksi) ? caseObj.saksi : [])
+    ];
+    if (saksiCandidates.some(matchesPerson)) {
+      return 'Saksi';
+    }
+  }
+
+  // 4. Fallback terakhir
+  return 'Saksi';
+}
+
+/**
  * Mengekstrak dan menormalisasi seluruh arsip `BA_PENYITAAN` (S-17.2) milik perkara aktif.
  */
 export function extractCaseBaSitaList(caseDocs = [], activeCase = null) {
@@ -5548,7 +5681,8 @@ export function extractCaseBaSitaList(caseDocs = [], activeCase = null) {
     const jamBaSita = formatJamPolri(pm.jam_ba_sita || mv.JAM_BA_SITA || mv.JAM_BA_SITA_TIME || '10.00') || '10.00';
     const lokasiSita = String(pm.lokasi_sita || mv.LOKASI_SITA || mv.lokasi_sita || '').trim();
     const tempatSurat = String(pm.tempat_surat || mv.TEMPAT_SURAT || mv.tempat_surat || 'Tirawuta').trim();
-    const peranPihak = String(pm.peran_pihak_sita || mv.PERAN_PIHAK_SITA || mv.peran_pihak_sita || 'Saksi').trim() || 'Saksi';
+    const rawPeranPihak = String(pm.peran_pihak_sita || mv.PERAN_PIHAK_SITA || mv.peran_pihak_sita || '').trim();
+    const pihakSitaId = String(pm.pihak_sita?.id || pm.pihak_sita_id || mv.PIHAK_SITA_ID || mv.ID_PIHAK_SITA || '').trim();
 
     const pihakSita = normalizePihak9Fields(
       pm.pihak_sita && typeof pm.pihak_sita === 'object' ? pm.pihak_sita : {},
@@ -5563,6 +5697,15 @@ export function extractCaseBaSitaList(caseDocs = [], activeCase = null) {
         agama: mv.AGAMA_PIHAK_SITA || mv.agama_pihak_sita || 'Islam',
         alamat: mv.ALAMAT_PIHAK_SITA || mv.alamat_pihak_sita || ''
       }
+    );
+    if (pihakSitaId) pihakSita.id = pihakSitaId;
+    const peranPihak = resolveActualPeranPihakSita(
+      {
+        peran_pihak_sita: rawPeranPihak,
+        pihak_sita: pihakSita,
+        pihak_sita_id: pihakSitaId
+      },
+      activeCase
     );
 
     const saksi1 = {
@@ -5686,6 +5829,19 @@ export function buildPenyitaanArchiveMeta({
     const tanggalSitaLengkap = formatTanggalIndonesia(tanggalSitaIso) || '';
     const jamBaSita = formatJamPolri(formValues.JAM_BA_SITA || formValues.JAM_BA_SITA_TIME || '10.00') || '10.00';
     const barangBuktiSita = normalizeSitaEvidenceArray(formValues.BARANG_BUKTI_SITA ?? formValues.barang_bukti_sita ?? []);
+    const pihakSitaId = String(formValues.PIHAK_SITA_ID || formValues.ID_PIHAK_SITA || '').trim();
+    const pihakSita = normalizePihak9Fields({
+      nama: formValues.NAMA_PIHAK_SITA,
+      nik: formValues.NIK_PIHAK_SITA,
+      jenis_kelamin: formValues.JK_PIHAK_SITA,
+      ttl: formValues.TTL_PIHAK_SITA,
+      pekerjaan: formValues.PEKERJAAN_PIHAK_SITA,
+      kewarganegaraan: formValues.KEWARGANEGARAAN_PIHAK_SITA,
+      pendidikan: formValues.PENDIDIKAN_PIHAK_SITA,
+      agama: formValues.AGAMA_PIHAK_SITA,
+      alamat: formValues.ALAMAT_PIHAK_SITA
+    });
+    if (pihakSitaId) pihakSita.id = pihakSitaId;
     return {
       ba_sita_id: String(docId || formValues.BA_SITA_ID || `ba-sita-${Date.now()}`),
       tanggal_sita_iso: tanggalSitaIso,
@@ -5694,17 +5850,8 @@ export function buildPenyitaanArchiveMeta({
       lokasi_sita: String(formValues.LOKASI_SITA || '').trim(),
       tempat_surat: String(formValues.TEMPAT_SURAT || 'Tirawuta').trim(),
       peran_pihak_sita: String(formValues.PERAN_PIHAK_SITA || 'Saksi').trim() || 'Saksi',
-      pihak_sita: normalizePihak9Fields({
-        nama: formValues.NAMA_PIHAK_SITA,
-        nik: formValues.NIK_PIHAK_SITA,
-        jenis_kelamin: formValues.JK_PIHAK_SITA,
-        ttl: formValues.TTL_PIHAK_SITA,
-        pekerjaan: formValues.PEKERJAAN_PIHAK_SITA,
-        kewarganegaraan: formValues.KEWARGANEGARAAN_PIHAK_SITA,
-        pendidikan: formValues.PENDIDIKAN_PIHAK_SITA,
-        agama: formValues.AGAMA_PIHAK_SITA,
-        alamat: formValues.ALAMAT_PIHAK_SITA
-      }),
+      pihak_sita_id: pihakSitaId,
+      pihak_sita: pihakSita,
       saksi_1: {
         tipe: String(formValues.SAKSI_1_TIPE || 'sipil').toLowerCase(),
         personel_id: String(formValues.SAKSI_1_PERSONEL_ID || ''),
@@ -6051,7 +6198,16 @@ export function resolvePenyitaanS17TagValues({
       TANGGAL_SURAT: stpDateText,
       TANGGAL_SITA_LENGKAP: sourceBa?.tanggal_sita_lengkap || stpDateText,
       LOKASI_SITA: sourceBa?.lokasi_sita || pickFirstClean(cleanInput.LOKASI_SITA),
-      PERAN_PIHAK_SITA: sourceBa?.peran_pihak_sita || 'Saksi',
+      PERAN_PIHAK_SITA: sourceBa
+        ? resolveActualPeranPihakSita(sourceBa, activeCase)
+        : resolveActualPeranPihakSita(
+            {
+              peran_pihak_sita: cleanInput.PERAN_PIHAK_SITA || cleanInput.peran_pihak_sita || '',
+              pihak_sita: pihak,
+              pihak_sita_id: cleanInput.PIHAK_SITA_ID || cleanInput.ID_PIHAK_SITA || ''
+            },
+            activeCase
+          ),
       NAMA_PIHAK_SITA: pihak.nama,
       NIK_PIHAK_SITA: pihak.nik,
       JK_PIHAK_SITA: pihak.jenis_kelamin,
@@ -6087,34 +6243,37 @@ export function resolvePenyitaanS17TagValues({
 
   const gabunganLokasiSita = formatGabunganLokasiSita(selectedBas.map((ba) => ba.lokasi_sita));
 
-  const daftarBaSita = selectedBas.map((ba, idx) => ({
-    NO_URUT_BA: idx + 1,
-    no_urut_ba: idx + 1,
-    ba_sita_id: ba.ba_sita_id,
-    PERAN_PIHAK_SITA: ba.peran_pihak_sita || 'Saksi',
-    peran_pihak_sita: ba.peran_pihak_sita || 'Saksi',
-    NAMA_PIHAK_SITA: ba.pihak_sita.nama,
-    NIK_PIHAK_SITA: ba.pihak_sita.nik,
-    JK_PIHAK_SITA: ba.pihak_sita.jenis_kelamin,
-    TTL_PIHAK_SITA: ba.pihak_sita.ttl,
-    PEKERJAAN_PIHAK_SITA: ba.pihak_sita.pekerjaan,
-    KEWARGANEGARAAN_PIHAK_SITA: ba.pihak_sita.kewarganegaraan,
-    PENDIDIKAN_PIHAK_SITA: ba.pihak_sita.pendidikan,
-    AGAMA_PIHAK_SITA: ba.pihak_sita.agama,
-    ALAMAT_PIHAK_SITA: ba.pihak_sita.alamat,
-    TANGGAL_BA_SITA: ba.tanggal_sita_lengkap,
-    tanggal_ba_sita: ba.tanggal_sita_lengkap,
-    LOKASI_SITA: ba.lokasi_sita,
-    BARANG_BUKTI_SITA: (ba.barang_bukti_sita.length > 0
-      ? ba.barang_bukti_sita
-      : ['........................................']
-    ).map((uraian, bbIdx) => ({
-      NO_BB: bbIdx + 1,
-      no_bb: bbIdx + 1,
-      URAIAN_BARANG: stripLeadingEvidenceNumber(uraian),
-      uraian_barang: stripLeadingEvidenceNumber(uraian)
-    }))
-  }));
+  const daftarBaSita = selectedBas.map((ba, idx) => {
+    const actualPeran = resolveActualPeranPihakSita(ba, activeCase);
+    return {
+      NO_URUT_BA: idx + 1,
+      no_urut_ba: idx + 1,
+      ba_sita_id: ba.ba_sita_id,
+      PERAN_PIHAK_SITA: actualPeran,
+      peran_pihak_sita: actualPeran,
+      NAMA_PIHAK_SITA: ba.pihak_sita.nama,
+      NIK_PIHAK_SITA: ba.pihak_sita.nik,
+      JK_PIHAK_SITA: ba.pihak_sita.jenis_kelamin,
+      TTL_PIHAK_SITA: ba.pihak_sita.ttl,
+      PEKERJAAN_PIHAK_SITA: ba.pihak_sita.pekerjaan,
+      KEWARGANEGARAAN_PIHAK_SITA: ba.pihak_sita.kewarganegaraan,
+      PENDIDIKAN_PIHAK_SITA: ba.pihak_sita.pendidikan,
+      AGAMA_PIHAK_SITA: ba.pihak_sita.agama,
+      ALAMAT_PIHAK_SITA: ba.pihak_sita.alamat,
+      TANGGAL_BA_SITA: ba.tanggal_sita_lengkap,
+      tanggal_ba_sita: ba.tanggal_sita_lengkap,
+      LOKASI_SITA: ba.lokasi_sita,
+      BARANG_BUKTI_SITA: (ba.barang_bukti_sita.length > 0
+        ? ba.barang_bukti_sita
+        : ['........................................']
+      ).map((uraian, bbIdx) => ({
+        NO_BB: bbIdx + 1,
+        no_bb: bbIdx + 1,
+        URAIAN_BARANG: stripLeadingEvidenceNumber(uraian),
+        uraian_barang: stripLeadingEvidenceNumber(uraian)
+      }))
+    };
+  });
 
   const fallbackSaksiDasar = selectedBas[0]?.pihak_sita || {};
   const saksiDasar = normalizePihak9Fields(
