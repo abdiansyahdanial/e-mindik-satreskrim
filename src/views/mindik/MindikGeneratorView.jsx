@@ -138,7 +138,9 @@ import SpdpVarianFormPanel from '../../components/mindik/SpdpVarianFormPanel';
 import RjSp3FormPanel from '../../components/mindik/RjSp3FormPanel';
 import PenyitaanFormPanel from '../../components/mindik/PenyitaanFormPanel';
 import {
-  MINDIK_PRESETS
+  MINDIK_PRESETS,
+  MINDIK_PRESET_TITLES,
+  convertPresetToDynamicFields
 } from '../../constants/mindikPresets';
 import {
   toCanonicalMindikCode,
@@ -1662,7 +1664,8 @@ export default function MindikGeneratorView({
     }));
   }, [activeSuspect, activeCaseDocs, currentCase]);
 
-  // Template yang aktif dipilih saat ini (pencocokan persis lalu fallback kode kanonik)
+  // Template yang aktif dipilih saat ini (pencocokan persis lalu fallback kode kanonik,
+  // serta fallback preset virtual otomatis untuk modul S-17 bila belum diunggah di Template Studio)
   const baseCurrentTemplate = useMemo(() => {
     if (!selectedTemplateCode) return null;
     const rawUpper = selectedTemplateCode.toUpperCase().trim();
@@ -1671,9 +1674,26 @@ export default function MindikGeneratorView({
       (t.code || t.template_code || '').toUpperCase().trim() === rawUpper
     );
     if (exact) return exact;
-    return (allTemplates || []).find(t =>
+    const byCanon = (allTemplates || []).find(t =>
       toCanonicalMindikCode(t.code || t.template_code || '', t.title || t.name || '') === targetCanonical
-    ) || null;
+    );
+    if (byCanon) return byCanon;
+    if (getPenyitaanS17Config(targetCanonical).isPenyitaanS17Doc) {
+      const presetTitle = MINDIK_PRESET_TITLES[targetCanonical] || targetCanonical;
+      return {
+        id: `virtual_${targetCanonical}`,
+        code: targetCanonical,
+        template_code: targetCanonical,
+        title: presetTitle,
+        name: presetTitle,
+        category: targetCanonical === 'PERMOHONAN_PERSETUJUAN_SITA' ? 'SURAT' : 'BERITA ACARA',
+        file_path: null,
+        file_url: null,
+        isVirtualPreset: true,
+        dynamic_fields: convertPresetToDynamicFields(MINDIK_PRESETS[targetCanonical] || [])
+      };
+    }
+    return null;
   }, [selectedTemplateCode, allTemplates]);
 
   // Jumlah tersangka aktif/terpilih untuk Hybrid Auto-Routing varian 1_TSK s.d. 6_TSK
@@ -2896,19 +2916,96 @@ export default function MindikGeneratorView({
           }
         }
 
+        // Inisialisasi state bersih & bebas bocor untuk Modul Penyitaan S-17 (S-17.2, S-17.1, S-17.3)
+        const penyitaanTplInitCfg = getPenyitaanS17Config(
+          rawUpperCode || canonicalCode,
+          currentTemplate.title || currentTemplate.name || ''
+        );
+        if (penyitaanTplInitCfg.isPenyitaanS17Doc) {
+          const defaultOfficer =
+            directoryInvestigatorsList.find(
+              (inv) =>
+                (currentCase?.penyidik_1_nrp && inv.nrp && String(inv.nrp) === String(currentCase.penyidik_1_nrp)) ||
+                (currentCase?.penyidik_1_nama && inv.nama && inv.nama.toLowerCase() === String(currentCase.penyidik_1_nama).trim().toLowerCase())
+            ) ||
+            directoryInvestigatorsList[0] ||
+            null;
+          if (!String(nextValues.PENYIDIK_PENANGAN_NAMA || '').trim() && defaultOfficer?.nama) {
+            nextValues.PENYIDIK_PENANGAN_ID = String(defaultOfficer.id || '');
+            nextValues.PENYIDIK_PENANGAN_NAMA = defaultOfficer.nama;
+            nextValues.PENYIDIK_PENANGAN_PANGKAT = defaultOfficer.pangkatSingkat || defaultOfficer.pangkat || '';
+            nextValues.PENYIDIK_PENANGAN_NRP = defaultOfficer.nrp || '';
+            nextValues.PENYIDIK_PENANGAN_JABATAN = resolveJabatanPenyidikByPangkat(
+              defaultOfficer.pangkatSingkat || defaultOfficer.pangkat,
+              defaultOfficer.jabatan
+            );
+          }
+          if (!String(nextValues.PENYIDIK_PENANGAN_NO_HP || '').trim() && defaultOfficer?.phone) {
+            nextValues.PENYIDIK_PENANGAN_NO_HP = defaultOfficer.phone;
+          }
+          if (penyitaanTplInitCfg.isBaPenyitaan && isNewTplState) {
+            delete nextValues.SOURCE_BA_SITA_ID;
+            delete nextValues.SELECTED_BA_SITA_IDS;
+            nextValues.TANGGAL_SITA_ISO = finalIsoDate;
+            nextValues.JAM_BA_SITA = nextValues.JAM_BA_SITA || '10.00';
+            nextValues.TEMPAT_SURAT = currentCase?.sprin_loc || 'Tirawuta';
+            nextValues.LOKASI_SITA = currentCase?.locus || '';
+            nextValues.PERAN_PIHAK_SITA = 'Saksi';
+            nextValues.NAMA_PIHAK_SITA = '';
+            nextValues.NIK_PIHAK_SITA = '';
+            nextValues.JK_PIHAK_SITA = 'Laki-laki';
+            nextValues.TTL_PIHAK_SITA = '';
+            nextValues.PEKERJAAN_PIHAK_SITA = '';
+            nextValues.KEWARGANEGARAAN_PIHAK_SITA = 'Indonesia';
+            nextValues.PENDIDIKAN_PIHAK_SITA = '';
+            nextValues.AGAMA_PIHAK_SITA = 'Islam';
+            nextValues.ALAMAT_PIHAK_SITA = '';
+            nextValues.BARANG_BUKTI_SITA = [''];
+            nextValues.SAKSI_1_TIPE = 'polri';
+            nextValues.SAKSI_1_PERSONEL_ID = '';
+            nextValues.NAMA_SAKSI_1 = '';
+            nextValues.PEKERJAAN_SAKSI_1 = 'Polri';
+            nextValues.ALAMAT_SAKSI_1 = 'Aspolres Kolaka Timur';
+            nextValues.SAKSI_2_TIPE = 'polri';
+            nextValues.SAKSI_2_PERSONEL_ID = '';
+            nextValues.NAMA_SAKSI_2 = '';
+            nextValues.PEKERJAAN_SAKSI_2 = 'Polri';
+            nextValues.ALAMAT_SAKSI_2 = 'Aspolres Kolaka Timur';
+          } else if (penyitaanTplInitCfg.isStp && isNewTplState) {
+            delete nextValues.SELECTED_BA_SITA_IDS;
+            delete nextValues.SOURCE_BA_SITA_ID;
+            nextValues.TEMPAT_SURAT = nextValues.TEMPAT_SURAT || currentCase?.sprin_loc || 'Tirawuta';
+          } else if (penyitaanTplInitCfg.isPersetujuanKpn && isNewTplState) {
+            delete nextValues.SOURCE_BA_SITA_ID;
+            delete nextValues.SELECTED_BA_SITA_IDS;
+            nextValues.TANGGAL_RESUME = finalIsoDate;
+            const curTjSitaKpn = String(nextValues.TUJUAN_SURAT || '').trim();
+            if (!curTjSitaKpn || /^(\.{2,}|\u2026+|-)$/.test(curTjSitaKpn)) {
+              nextValues.TUJUAN_SURAT = 'KETUA PENGADILAN NEGERI KOLAKA';
+              nextValues.tujuan_surat = 'KETUA PENGADILAN NEGERI KOLAKA';
+            }
+            const curAlSitaKpn = String(nextValues.ALAMAT_TUJUAN || '').trim();
+            if (!curAlSitaKpn || /^(\.{2,}|\u2026+|-|tempat)$/i.test(curAlSitaKpn)) {
+              nextValues.ALAMAT_TUJUAN = 'Kolaka';
+              nextValues.alamat_tujuan = 'Kolaka';
+            }
+          }
+        }
+
         // Reset terkontrol NOMOR_SURAT saat template/perkara berganti,
-        // atau perbarui jika arsip sah baru dimuat & input saat ini masih kosong/placeholder.
+        // atau perbarui jika arsip resmi baru dimuat & input saat ini masih kosong/placeholder.
+        const isNoNumInit = isBaHakNoNumInit || isPenyitaanNoNumInit;
         if (
-          isBaHakNoNumInit ||
+          isNoNumInit ||
           isNewTplState ||
           (!isValidOfficialDocNumber(prev.NOMOR_SURAT) && isValidOfficialDocNumber(targetNumber))
         ) {
-          nextValues.NOMOR_SURAT = isBaHakNoNumInit ? '' : targetNumber;
-          nextValues.nomor_surat = isBaHakNoNumInit ? '' : targetNumber;
-          nextValues.DOC_NO = isBaHakNoNumInit ? '' : targetNumber;
-          nextValues.doc_no = isBaHakNoNumInit ? '' : targetNumber;
-          nextValues.NO_SURAT = isBaHakNoNumInit ? '' : targetNumber;
-          nextValues.no_surat = isBaHakNoNumInit ? '' : targetNumber;
+          nextValues.NOMOR_SURAT = isNoNumInit ? '' : targetNumber;
+          nextValues.nomor_surat = isNoNumInit ? '' : targetNumber;
+          nextValues.DOC_NO = isNoNumInit ? '' : targetNumber;
+          nextValues.doc_no = isNoNumInit ? '' : targetNumber;
+          nextValues.NO_SURAT = isNoNumInit ? '' : targetNumber;
+          nextValues.no_surat = isNoNumInit ? '' : targetNumber;
         }
 
         // Inisialisasi default field dinamis dari template jika belum terisi dari chainedCtx
@@ -2992,12 +3089,18 @@ export default function MindikGeneratorView({
   const penyitaanValidationMessage = useMemo(() => {
     if (!activePenyitaanCfg.isPenyitaanS17Doc) return '';
     if (activePenyitaanCfg.isBaPenyitaan) {
+      if (!String(formValues.NAMA_PIHAK_SITA || '').trim()) {
+        return 'Nama Pihak yang Menguasai belum diisi.';
+      }
       const rawBb = formValues.BARANG_BUKTI_SITA;
       const items = Array.isArray(rawBb)
         ? rawBb.map((x) => stripLeadingEvidenceNumber(typeof x === 'object' ? (x?.URAIAN_BARANG || x?.uraian || '') : x)).filter(Boolean)
         : (typeof rawBb === 'string' ? rawBb.split(/\r?\n/).map(stripLeadingEvidenceNumber).filter(Boolean) : []);
       if (items.length === 0) {
-        return 'Isi minimal 1 uraian barang bukti pada BA Penyitaan sebelum menyimpan atau mengunduh.';
+        return 'Minimal 1 barang bukti harus diisi.';
+      }
+      if (!String(formValues.NAMA_SAKSI_1 || '').trim() || !String(formValues.NAMA_SAKSI_2 || '').trim()) {
+        return 'Saksi 1 & Saksi 2 wajib diisi.';
       }
     }
     if (activePenyitaanCfg.isStp) {
@@ -3009,13 +3112,25 @@ export default function MindikGeneratorView({
     if (activePenyitaanCfg.isPersetujuanKpn) {
       const selIds = Array.isArray(formValues.SELECTED_BA_SITA_IDS) ? formValues.SELECTED_BA_SITA_IDS : [];
       const baListNow = extractCaseBaSitaList(activeCaseDocs, currentCase);
+      if (baListNow.length === 0) {
+        return 'Belum ada arsip BA Penyitaan (S-17.2). Buat minimal 1 BA Penyitaan terlebih dahulu.';
+      }
       const validMatched = baListNow.filter((b) => selIds.includes(b.ba_sita_id) || (b.doc_id && selIds.includes(b.doc_id)));
       if (validMatched.length === 0) {
-        return 'Centang minimal 1 arsip BA Penyitaan sebelum menyimpan atau mengunduh Surat Permohonan Persetujuan Penyitaan.';
+        return 'Pilih minimal 1 arsip BA Penyitaan.';
       }
     }
     return '';
-  }, [activePenyitaanCfg, formValues.BARANG_BUKTI_SITA, formValues.SELECTED_BA_SITA_IDS, activeCaseDocs, currentCase]);
+  }, [
+    activePenyitaanCfg,
+    formValues.NAMA_PIHAK_SITA,
+    formValues.BARANG_BUKTI_SITA,
+    formValues.NAMA_SAKSI_1,
+    formValues.NAMA_SAKSI_2,
+    formValues.SELECTED_BA_SITA_IDS,
+    activeCaseDocs,
+    currentCase
+  ]);
   const s383IsWitnessFlow = isBaHakSubjectFlowCode(activeCanonicalCode);
   const s383IsWomen = isBaHakAdditionalCode(activeCanonicalCode);
   const baHakActiveRole = getDefaultRoleForBaHakCode(activeCanonicalCode) || baHakSelectedRole || 'Saksi';
@@ -5158,6 +5273,11 @@ export default function MindikGeneratorView({
   const hasValidDocDate = Boolean(formValues.TANGGAL_SURAT);
   const effectiveChainAllowed = unlockAllPrerequisites || activeChainStatus.allowed;
   const sanitizedChainReason = activeChainStatus.reason || 'Syarat formil KUHAP belum terpenuhi.';
+  const hasPhysicalTemplateFile = Boolean(currentTemplate?.file_path || currentTemplate?.file_url);
+  const missingPhysicalTemplateMessage =
+    activePenyitaanCfg.isPenyitaanS17Doc && !hasPhysicalTemplateFile
+      ? `Template .docx ${activeCanonicalCode || 'S-17'} belum diunggah di Template Studio.`
+      : '';
   const canSaveOrDownload = Boolean(
     effectiveChainAllowed &&
     hasValidDocNo &&
@@ -5166,6 +5286,7 @@ export default function MindikGeneratorView({
     !tapRuleCheck.blocked &&
     !penyitaanValidationMessage
   );
+  const canDownloadDocxAction = Boolean(canSaveOrDownload && (!activePenyitaanCfg.isPenyitaanS17Doc || hasPhysicalTemplateFile));
   const actionDisabledTooltip = tapRuleCheck.blocked
     ? tapRuleCheck.message
     : atasanSignerCheck.missing
@@ -5178,7 +5299,31 @@ export default function MindikGeneratorView({
             ? 'Lengkapi Nomor Surat resmi (tidak boleh mengandung ....).'
             : !hasValidDocDate
               ? 'Pilih Tanggal Surat terlebih dahulu.'
-              : '';
+              : missingPhysicalTemplateMessage;
+  const penyitaanBlockingReasons = useMemo(() => {
+    if (!activePenyitaanCfg.isPenyitaanS17Doc) return [];
+    const reasons = [];
+    if (!effectiveChainAllowed) reasons.push(sanitizedChainReason);
+    if (missingPhysicalTemplateMessage) reasons.push(missingPhysicalTemplateMessage);
+    if (penyitaanValidationMessage) reasons.push(penyitaanValidationMessage);
+    if (!hasValidDocNo) reasons.push('Lengkapi Nomor Surat resmi (tanpa placeholder "....").');
+    if (!hasValidDocDate) reasons.push('Pilih Tanggal Surat terlebih dahulu.');
+    if (atasanSignerCheck.missing) reasons.push(atasanSignerCheck.message);
+    if (tapRuleCheck.blocked) reasons.push(tapRuleCheck.message);
+    return reasons;
+  }, [
+    activePenyitaanCfg.isPenyitaanS17Doc,
+    effectiveChainAllowed,
+    sanitizedChainReason,
+    missingPhysicalTemplateMessage,
+    penyitaanValidationMessage,
+    hasValidDocNo,
+    hasValidDocDate,
+    atasanSignerCheck.missing,
+    atasanSignerCheck.message,
+    tapRuleCheck.blocked,
+    tapRuleCheck.message
+  ]);
 
   return (
     <div
@@ -5915,8 +6060,8 @@ export default function MindikGeneratorView({
                   </div>
                 </div>
 
-                {/* Pemilih Subjek Hukum Kontekstual */}
-                {currentSubjectMode === 'none' && !showOptionalSubjectPicker ? (
+                {/* Pemilih Subjek Hukum Kontekstual (disembunyikan pada mode Penyitaan S-17 agar tidak ganda dengan pemilih Pihak Sita) */}
+                {!activePenyitaanCfg.isPenyitaanS17Doc && (currentSubjectMode === 'none' && !showOptionalSubjectPicker ? (
                   <div style={{
                     padding: '9px 13px',
                     borderRadius: '9px',
@@ -6281,7 +6426,7 @@ export default function MindikGeneratorView({
                       );
                     })()}
                   </div>
-                )}
+                ))}
 
                 {/* Dynamic Fields dari Template Studio (Grid 2 Kolom, variabel rujukan otomatis tetap disembunyikan) */}
                 {(() => {
@@ -6502,7 +6647,9 @@ export default function MindikGeneratorView({
                       (PENYITAAN_S17_TAG_KEYS.includes(k) || [
                         'BARANG_BUKTI_SITA', 'DAFTAR_BA_SITA', 'SOURCE_BA_SITA_ID',
                         'SELECTED_BA_SITA_IDS', 'TANGGAL_SITA_ISO', 'TANGGAL_RESUME',
-                        'SAKSI_1_TIPE', 'SAKSI_2_TIPE', 'SAKSI_1_PERSONEL_ID', 'SAKSI_2_PERSONEL_ID'
+                        'SAKSI_1_TIPE', 'SAKSI_2_TIPE', 'SAKSI_1_PERSONEL_ID', 'SAKSI_2_PERSONEL_ID',
+                        'PENYIDIK_PENANGAN_ID', 'PENYIDIK_PENANGAN_NAMA', 'PENYIDIK_PENANGAN_PANGKAT',
+                        'PENYIDIK_PENANGAN_NRP', 'PENYIDIK_PENANGAN_JABATAN', 'PENYIDIK_PENANGAN_NO_HP'
                       ].includes(k))
                     ) {
                       return true;
@@ -6896,6 +7043,7 @@ export default function MindikGeneratorView({
                     !tahap8UiCfg.isTahap8Doc &&
                     !spdpVarianUiCfg.isSpdpVarianDoc &&
                     !rjSp3UiCfg.isRjSp3Doc &&
+                    !penyitaanUiCfg.isPenyitaanS17Doc &&
                     operatorDynamicFields.length === 0
                   ) return null;
 
@@ -9449,6 +9597,32 @@ export default function MindikGeneratorView({
               </button>
             </div>
           )}
+          {activePenyitaanCfg.isPenyitaanS17Doc && penyitaanBlockingReasons.length > 0 && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: '10px',
+                background: 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(245, 158, 11, 0.48)',
+                color: '#FDE68A',
+                fontSize: '11.5px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '9px',
+                lineHeight: 1.45
+              }}
+            >
+              <AlertTriangle size={16} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <strong style={{ color: '#FFFFFF' }}>
+                  Kelengkapan Penyitaan S-17 Belum Terpenuhi:
+                </strong>
+                {penyitaanBlockingReasons.map((reason, idx) => (
+                  <div key={idx}>• {reason}</div>
+                ))}
+              </div>
+            </div>
+          )}
           <div style={{
             position: 'sticky',
             bottom: '12px',
@@ -9484,22 +9658,25 @@ export default function MindikGeneratorView({
                   triggerMtreeClickSpark(e);
                   setIsPreviewModalOpen(true);
                 }}
-                disabled={!effectiveChainAllowed}
-                title={!effectiveChainAllowed ? sanitizedChainReason : 'Pratinjau naskah dinas melalui Microsoft Office Online Viewer'}
+                disabled={!effectiveChainAllowed || Boolean(missingPhysicalTemplateMessage)}
+                title={
+                  missingPhysicalTemplateMessage ||
+                  (!effectiveChainAllowed ? sanitizedChainReason : 'Pratinjau naskah dinas melalui Microsoft Office Online Viewer')
+                }
                     style={{
                       position: 'relative',
                       padding: '9px 14px',
                       borderRadius: '8px',
                       background: '#161D2A',
                       border: '1px solid rgba(148, 163, 184, 0.30)',
-                      color: effectiveChainAllowed ? '#FFFFFF' : '#64748B',
+                      color: (effectiveChainAllowed && !missingPhysicalTemplateMessage) ? '#FFFFFF' : '#64748B',
                       fontSize: '12px',
                       fontWeight: 700,
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '7px',
-                      cursor: effectiveChainAllowed ? 'pointer' : 'not-allowed',
-                      opacity: effectiveChainAllowed ? 1 : 0.55
+                      cursor: (effectiveChainAllowed && !missingPhysicalTemplateMessage) ? 'pointer' : 'not-allowed',
+                      opacity: (effectiveChainAllowed && !missingPhysicalTemplateMessage) ? 1 : 0.55
                     }}
                   >
                     <span className="mtree-spark-clip" aria-hidden="true" />
@@ -9542,23 +9719,23 @@ export default function MindikGeneratorView({
                       triggerMtreeClickSpark(e);
                       handleDownloadDocx();
                     }}
-                    disabled={isGenerating || !canSaveOrDownload}
+                    disabled={isGenerating || !canDownloadDocxAction}
                     title={actionDisabledTooltip || 'Unduh dokumen .docx resmi (otomatis menyimpan arsip jika belum tersimpan)'}
                     style={{
                       position: 'relative',
                       padding: '9px 16px',
                       borderRadius: '8px',
-                      background: canSaveOrDownload ? '#FF2A2A' : '#161D2A',
-                      border: canSaveOrDownload ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)',
-                      color: canSaveOrDownload ? '#FFFFFF' : '#64748B',
+                      background: canDownloadDocxAction ? '#FF2A2A' : '#161D2A',
+                      border: canDownloadDocxAction ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.2)',
+                      color: canDownloadDocxAction ? '#FFFFFF' : '#64748B',
                       fontSize: '12px',
                       fontWeight: 800,
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '7px',
-                      cursor: !isGenerating && canSaveOrDownload ? 'pointer' : 'not-allowed',
-                      boxShadow: canSaveOrDownload ? '0 4px 16px rgba(255, 42, 42, 0.35)' : 'none',
-                      opacity: canSaveOrDownload ? 1 : 0.55
+                      cursor: !isGenerating && canDownloadDocxAction ? 'pointer' : 'not-allowed',
+                      boxShadow: canDownloadDocxAction ? '0 4px 16px rgba(255, 42, 42, 0.35)' : 'none',
+                      opacity: canDownloadDocxAction ? 1 : 0.55
                     }}
                   >
                     <span className="mtree-spark-clip" aria-hidden="true" />

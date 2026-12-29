@@ -15,6 +15,7 @@ import {
   LIFECYCLE_HARNESS_CASE_ID,
   lifecycleHarnessSuspects,
   PENYITAAN_HARNESS_CASE_ID,
+  PENYITAAN_EMPTY_HARNESS_CASE_ID,
   penyitaanHarnessPersonnel,
   penyitaanHarnessWitnesses,
   penyitaanHarnessSuspects,
@@ -203,12 +204,20 @@ const penyitaanTestCase = {
   status: 'active'
 };
 
+const penyitaanEmptyTestCase = {
+  ...penyitaanTestCase,
+  id: PENYITAAN_EMPTY_HARNESS_CASE_ID,
+  no_lp: 'LP/B/S17-0/V/2026/SPKT/Polres Koltim',
+  tindak_pidana: 'Pencurian Sintetis (0 BA Sita)'
+};
+
 function App() {
   const [mode, setMode] = useState('spdp');
   const [spdpCode, setSpdpCode] = useState(spdpCodes[0]);
   const [s383Code, setS383Code] = useState(s383Codes[0]);
   const [lifecycleCode, setLifecycleCode] = useState(lifecycleCodes[0]);
   const [penyitaanCode, setPenyitaanCode] = useState('BA_PENYITAAN');
+  const [penyitaanScenario, setPenyitaanScenario] = useState('multi');
   const [failDocsWrite, setFailDocsWrite] = useState(false);
   const [writeCount, setWriteCount] = useState(0);
 
@@ -235,7 +244,11 @@ function App() {
     : (isLifecycle ? lifecycleTemplates : (isPenyitaan ? penyitaanTemplates : spdpTemplates));
   const activeCase = isS383
     ? s383TestCase
-    : (isLifecycle ? lifecycleTestCase : (isPenyitaan ? penyitaanTestCase : spdpTestCase));
+    : (isLifecycle
+      ? lifecycleTestCase
+      : (isPenyitaan
+        ? (penyitaanScenario === 'empty' ? penyitaanEmptyTestCase : penyitaanTestCase)
+        : spdpTestCase));
   const activeCode = isS383
     ? s383Code
     : (isLifecycle ? lifecycleCode : (isPenyitaan ? penyitaanCode : spdpCode));
@@ -294,9 +307,28 @@ function App() {
           </select>
         </label>
         {isPenyitaan && (
-          <span style={{ fontSize: 12, color: '#94A3B8' }}>
-            1 SP.Sita (SP.Sita/S17-01) + 2 BA Penyitaan (4 Mei &amp; 11 Mei 2026) + 4 Personel Polri terdaftar. Tulis: <strong style={{ color: '#fff' }}>{writeCount}</strong>
-          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setPenyitaanScenario('multi')}
+              style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #475569', background: penyitaanScenario === 'multi' ? '#10B981' : '#1E293B', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Skenario Multi-BA (2 BA)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPenyitaanScenario('empty')}
+              style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #475569', background: penyitaanScenario === 'empty' ? '#F59E0B' : '#1E293B', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Skenario 0 BA Sita
+            </button>
+            <span style={{ fontSize: 12, color: '#94A3B8' }}>
+              {penyitaanScenario === 'empty'
+                ? '1 SP.Sita + 0 BA Penyitaan + 4 Personel Polri'
+                : '1 SP.Sita + 1 SPDP + 2 BA Penyitaan (4 Mei & 11 Mei 2026) + 4 Personel Polri'}{' '}
+              • Tulis: <strong style={{ color: '#fff' }}>{writeCount}</strong>
+            </span>
+          </div>
         )}
         {isLifecycle && (
           <span style={{ fontSize: 12, color: '#94A3B8' }}>
@@ -316,7 +348,7 @@ function App() {
         )}
       </div>
       <MindikGeneratorView
-        key={`${mode}_${activeCode}`}
+        key={`${mode}_${isPenyitaan ? penyitaanScenario : 'std'}_${activeCode}`}
         cases={[activeCase]}
         personnel={isPenyitaan ? penyitaanHarnessPersonnel : []}
         initialCase={activeCase}
