@@ -595,6 +595,27 @@ const CANONICAL_CODE_ALIASES = {
   SPRIN_PENYITAAN: 'SPRIN_SITA_UMUM',
   SURAT_PERINTAH_PENYITAAN: 'SPRIN_SITA_UMUM',
   SPRIN_SITA_UMUM: 'SPRIN_SITA_UMUM',
+  BA_PENYITAAN: 'BA_PENYITAAN',
+  BA_SITA: 'BA_PENYITAAN',
+  BERITA_ACARA_PENYITAAN: 'BA_PENYITAAN',
+  S17_2: 'BA_PENYITAAN',
+  S_17_2: 'BA_PENYITAAN',
+  'S-17.2': 'BA_PENYITAAN',
+  SURAT_TANDA_PENERIMAAN: 'SURAT_TANDA_PENERIMAAN',
+  STP: 'SURAT_TANDA_PENERIMAAN',
+  STP_BARANG_BUKTI: 'SURAT_TANDA_PENERIMAAN',
+  SURAT_TANDA_PENERIMAAN_BARANG_BUKTI: 'SURAT_TANDA_PENERIMAAN',
+  S17_1: 'SURAT_TANDA_PENERIMAAN',
+  S_17_1: 'SURAT_TANDA_PENERIMAAN',
+  'S-17.1': 'SURAT_TANDA_PENERIMAAN',
+  PERMOHONAN_PERSETUJUAN_SITA: 'PERMOHONAN_PERSETUJUAN_SITA',
+  MOHON_PERSETUJUAN_SITA_KPN: 'PERMOHONAN_PERSETUJUAN_SITA',
+  SURAT_PERMOHONAN_PERSETUJUAN_PENYITAAN_KPN: 'PERMOHONAN_PERSETUJUAN_SITA',
+  SURAT_PERMOHONAN_PERSETUJUAN_SITA: 'PERMOHONAN_PERSETUJUAN_SITA',
+  PERSETUJUAN_SITA_KPN: 'PERMOHONAN_PERSETUJUAN_SITA',
+  S17_3: 'PERMOHONAN_PERSETUJUAN_SITA',
+  S_17_3: 'PERMOHONAN_PERSETUJUAN_SITA',
+  'S-17.3': 'PERMOHONAN_PERSETUJUAN_SITA',
   SPRIN_BUNGKUS_SEGEL: 'SPRIN_BUNGKUS_SEGEL',
   SP_SITA_BUNGKUS_SEGEL: 'SPRIN_BUNGKUS_SEGEL',
   '11_SPRIN_DAN_BA_BUNGKUS_DAN_SEGEL_BB': 'SPRIN_BUNGKUS_SEGEL',
@@ -1146,6 +1167,15 @@ export function toCanonicalMindikCode(rawCode = '', title = '') {
       return 'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK';
     }
   }
+  if (cleanTitle.includes('BERITA ACARA PENYITAAN') || (cleanTitle.includes('BA') && cleanTitle.includes('PENYITAAN'))) {
+    return 'BA_PENYITAAN';
+  }
+  if (cleanTitle.includes('SURAT TANDA PENERIMAAN') && !cleanTitle.includes('BERKAS') && !cleanTitle.includes('TAHAP')) {
+    return 'SURAT_TANDA_PENERIMAAN';
+  }
+  if ((cleanTitle.includes('PERSETUJUAN') && (cleanTitle.includes('PENYITAAN') || cleanTitle.includes('SITA')))) {
+    return 'PERMOHONAN_PERSETUJUAN_SITA';
+  }
 
   if (cleanTitle.includes('SPDP') || cleanTitle.includes('PEMBERITAHUAN DIMULAINYA PENYIDIKAN')) {
     if (cleanTitle.includes('LANJUTAN')) {
@@ -1215,9 +1245,27 @@ export function getArchiveRowDocNumber(doc = {}) {
   return '';
 }
 
+export const NO_NUMBER_ARCHIVE_CODES = new Set([
+  'BA_PENYITAAN',
+  'SURAT_TANDA_PENERIMAAN',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA',
+  'BA_PEMULIHAN_HAK'
+]);
+
+export function isNoNumberArchiveCode(rawCode = '', title = '') {
+  const canon = toCanonicalMindikCode(rawCode, title);
+  return NO_NUMBER_ARCHIVE_CODES.has(canon);
+}
+
 /**
- * Mengambil dokumen arsip terbaru yang sah untuk satu atau beberapa kode kanonik.
- * Prioritas #1: dokumen terbaru (created_at terbesar) yang memiliki nomor surat valid.
+ * Mengambil dokumen arsip terbaru yang berlaku untuk satu atau beberapa kode kanonik.
+ * Prioritas #1: dokumen terbaru (created_at terbesar) yang memiliki nomor surat valid,
+ * atau dokumen tanpa nomor (seperti BA_PENYITAAN, SURAT_TANDA_PENERIMAAN, BA Hak S-38.3).
  * Prioritas #2 (jika fallbackToInvalid = true): dokumen terbaru di DB meski belum bernomor resmi.
  */
 export function resolveLatestArchiveDoc(docs = [], canonicalCodes = [], fallbackToInvalid = false) {
@@ -1238,9 +1286,13 @@ export function resolveLatestArchiveDoc(docs = [], canonicalCodes = [], fallback
 
   if (matching.length === 0) return null;
 
-  // Cari dari yang paling baru yang bernomor resmi valid
+  // Cari dari yang paling baru yang bernomor resmi valid (atau kode dokumen tanpa nomor)
   for (let i = matching.length - 1; i >= 0; i--) {
     const row = matching[i];
+    const rowCanon = toCanonicalMindikCode(row.template_code || row.code || row.document_type || '', row.doc_title || row.title || row.document_name || '');
+    if (NO_NUMBER_ARCHIVE_CODES.has(rowCanon)) {
+      return row;
+    }
     const num = getArchiveRowDocNumber(row);
     if (isValidOfficialDocNumber(num)) {
       return row;
@@ -1275,6 +1327,9 @@ export const PREREQUISITE_LABELS = {
   SPRIN_DAN_BA_PENAHANAN_LANJUTAN: 'Sprin & BA Penahanan Lanjutan (S-13)',
   SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK: 'Sprin & BA Penggeledahan Rumah/Bangunan Mendesak (S-15)',
   SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN: 'Permintaan Izin Penggeledahan ke KPN (S-15.5)',
+  SPRIN_SITA_UMUM: 'Surat Perintah Penyitaan Umum (SP.Sita)',
+  BA_PENYITAAN: 'Berita Acara Penyitaan (S-17.2)',
+  SURAT_TANDA_PENERIMAAN: 'Surat Tanda Penerimaan Barang Bukti (S-17.1)',
   PENGANTAR_BP_TAHAP1: 'Surat Pengantar Berkas Perkara Tahap I',
   SP_HENTI_SIDIK: 'Surat Perintah Penghentian Penyidikan (SP3)',
   TAP_HENTI_SIDIK: 'Surat Ketetapan Penghentian Penyidikan (S.Tap)',
@@ -1321,6 +1376,9 @@ export const PREREQUISITE_SATISFIERS = {
   SPRIN_DAN_BA_PENAHANAN_LANJUTAN: ['SPRIN_DAN_BA_PENAHANAN_LANJUTAN', '20_SPRIN_DAN_BA_PENAHANAN_LANJUTAN'],
   SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK: ['SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK', '02_SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK'],
   SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN: ['SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN', '04_SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN'],
+  SPRIN_SITA_UMUM: ['SPRIN_SITA_UMUM', 'SPRIN_SITA', 'SP_SITA', 'SURAT_PERINTAH_PENYITAAN'],
+  BA_PENYITAAN: ['BA_PENYITAAN', 'BA_SITA', 'BERITA_ACARA_PENYITAAN', 'S17_2', 'S-17.2'],
+  SURAT_TANDA_PENERIMAAN: ['SURAT_TANDA_PENERIMAAN', 'STP', 'STP_BARANG_BUKTI', 'S17_1', 'S-17.1'],
   SP_HENTI_SIDIK: [
     'SP_HENTI_SIDIK', 'SPRIN_HENTI_SIDIK', 'SP3',
     'SPRIN_PENGHENTIAN_PENYIDIKAN', '23_SPRIN_PENGHENTIAN_PENYIDIKAN',
@@ -1408,6 +1466,9 @@ export const CHAIN_RULES = {
 
   // Sita / Geledah (IZIN_SITA_PN_LEBIH_1 dilebur ke dalam IZIN_SITA_PN dinamis)
   SPRIN_SITA_UMUM: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
+  BA_PENYITAAN: { level: 2, required: ['SPRIN_SIDIK', 'SPRIN_SITA_UMUM'], recommended: [], subjectMode: 'none' },
+  SURAT_TANDA_PENERIMAAN: { level: 2, required: ['SPRIN_SIDIK', 'BA_PENYITAAN'], recommended: ['SPRIN_SITA_UMUM'], subjectMode: 'none' },
+  PERMOHONAN_PERSETUJUAN_SITA: { level: 2, required: ['SPRIN_SIDIK', 'SPRIN_SITA_UMUM', 'BA_PENYITAAN'], recommended: [], subjectMode: 'none' },
   SPRIN_BUNGKUS_SEGEL: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },
   IZIN_SITA_PN: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'tersangka' },
   MOHON_TITIP_RAWAT_BB: { level: 2, required: ['SPRIN_SIDIK'], recommended: [], subjectMode: 'none' },

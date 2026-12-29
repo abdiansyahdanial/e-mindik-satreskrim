@@ -94,7 +94,11 @@ import {
   RJ_SP3_PELAPOR_10_KEYS,
   getRjSp3BatchConfig,
   resolveRjSp3BatchTagValues,
-  buildPelapor10Tags
+  buildPelapor10Tags,
+  PENYITAAN_S17_TAG_KEYS,
+  isPenyitaanNoNumberCode,
+  getPenyitaanS17Config,
+  resolvePenyitaanS17TagValues
 } from './mindikStagesHelpers.js';
 
 export { normalizeCanonicalTemplateCode };
@@ -446,6 +450,9 @@ export function requiresAtasanSigner(template = null) {
     rawCode.startsWith('BERITA_ACARA_') ||
     rawCode.startsWith('SAMPUL_') ||
     rawCode.startsWith('TANDA_TERIMA_') ||
+    rawCode === 'SURAT_TANDA_PENERIMAAN' ||
+    rawCode === 'STP' ||
+    rawCode.startsWith('STP_') ||
     rawCode.startsWith('NOTA_DINAS_') ||
     rawCode.startsWith('LAPORAN_HASIL_') ||
     rawCode.startsWith('LEMBAR_DISPOSISI_') ||
@@ -1424,8 +1431,16 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
         }
       }
     }
-    if (rawCode.includes('SITA')) {
+    if (
+      rawCode === 'SPRIN_SITA_UMUM' ||
+      rawCode === 'SPRIN_SITA' ||
+      rawCode === 'SP_SITA' ||
+      rawCode === 'SURAT_PERINTAH_PENYITAAN' ||
+      rawCode === '6_SPRIN_PENYITAAN_UMUM'
+    ) {
       assignDocumentAliases([rawCode, 'SP_SITA', 'SPRIN_SITA', 'SPRIN_SITA_UMUM', 'SURAT_PERINTAH_PENYITAAN'], docNo, docDateFormatted, dasarKalimat, rawDocDate);
+    } else if (rawCode.includes('SITA')) {
+      assignDocumentAliases([rawCode], docNo, docDateFormatted, dasarKalimat, rawDocDate);
     }
     if (rawCode.includes('GELEDAH')) {
       if (
@@ -2247,6 +2262,28 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
       setBothCase(pk, pv);
     }
   });
+
+  // Modul Penyitaan Terpadu S-17 (S-17.1 STP, S-17.2 BA Penyitaan, S-17.3 Persetujuan KPN)
+  const penyitaanS17CtxCfg = getPenyitaanS17Config(options?.templateCode || '', options?.templateTitle || '');
+  if (penyitaanS17CtxCfg.isPenyitaanS17Doc) {
+    const penyitaanS17CtxMap = resolvePenyitaanS17TagValues({
+      templateCode: options?.templateCode || '',
+      templateTitle: options?.templateTitle || '',
+      activeCase,
+      cleanInput: activeFormValues || {},
+      archivedDocs: arsipDocs,
+      activeRawDate: fallbackSuratDateCtx,
+      forFormUi: Boolean(options?.forFormUi)
+    });
+    Object.entries(penyitaanS17CtxMap).forEach(([pk, pv]) => {
+      if (Array.isArray(pv)) {
+        context[pk] = pv;
+        context[pk.toLowerCase()] = pv;
+      } else if (pv !== undefined) {
+        setBothCase(pk, pv);
+      }
+    });
+  }
 
   // NAMA_TERSANGKA_DKK universal & penanda boolean tunggal vs jamak (IS_SINGLE_TSK, IS_MULTI_TSK, IS_SINGLE_TERLAPOR, IS_MULTI_TERLAPOR)
   const activeSuspectListForDkkCtx = enrichedTersangkaClean.length > 0 ? enrichedTersangkaClean : (targetSubjects.length > 0 ? targetSubjects : terlaporClean);
@@ -4130,6 +4167,26 @@ const templateArrayBufferCache = new Map();
       return acc;
     }, {});
 
+    // C.2j. MODUL PENYITAAN TERPADU S-17 (S-17.1 STP, S-17.2 BA_PENYITAAN, S-17.3 PERMOHONAN_PERSETUJUAN_SITA)
+    const penyitaanS17CfgPayload = getPenyitaanS17Config(tplCode || canonicalTplCode, tplName);
+    const penyitaanS17PayloadTags = penyitaanS17CfgPayload.isPenyitaanS17Doc
+      ? resolvePenyitaanS17TagValues({
+          templateCode: tplCode || canonicalTplCode,
+          templateTitle: tplName,
+          activeCase,
+          cleanInput,
+          archivedDocs,
+          activeRawDate,
+          effectiveTanggalSurat,
+          forFormUi: false
+        })
+      : {};
+    const penyitaanS17Entries = Object.entries(penyitaanS17PayloadTags).reduce((acc, [pk, pv]) => {
+      acc[pk] = pv;
+      acc[pk.toLowerCase()] = pv;
+      return acc;
+    }, {});
+
     // Blok C: Waktu Pelaksanaan Penahanan -> {WAKTU_HAN} / {WAKTU_PENAHANAN}
     const rawTglPelaksanaanHan = pickNonEmpty(
       cleanInput.TANGGAL_PELAKSANAAN_HAN,
@@ -4851,6 +4908,7 @@ const templateArrayBufferCache = new Map();
       ...tahap8Entries,
       ...spdpVarianEntries,
       ...rjSp3Entries,
+      ...penyitaanS17Entries,
       HARI_HAN_PU: waktuHanPuTags.HARI_HAN_PU,
       hari_han_pu: waktuHanPuTags.HARI_HAN_PU,
       TANGGAL_HAN_PU: waktuHanPuTags.TANGGAL_HAN_PU,
@@ -7663,6 +7721,24 @@ const templateArrayBufferCache = new Map();
     finalPayload.TUJUAN_SURAT_TITLE = tujuanSuratTitleVal;
     finalPayload.tujuan_surat_title = tujuanSuratTitleVal;
 
+    // Kunci nilai eksak modul Penyitaan S-17 (termasuk array BARANG_BUKTI_SITA / DAFTAR_BA_SITA & tanpa nomor S-17.1/S-17.2)
+    if (penyitaanS17CfgPayload.isPenyitaanS17Doc) {
+      Object.entries(penyitaanS17PayloadTags).forEach(([pk, pv]) => {
+        if (pv !== undefined) {
+          finalPayload[pk] = pv;
+          finalPayload[pk.toLowerCase()] = pv;
+        }
+      });
+      if (penyitaanS17CfgPayload.isNoNumber) {
+        finalPayload.NOMOR_SURAT = '';
+        finalPayload.nomor_surat = '';
+        finalPayload.NO_SURAT = '';
+        finalPayload.no_surat = '';
+        finalPayload.DOC_NO = '';
+        finalPayload.doc_no = '';
+      }
+    }
+
     return finalPayload;
   }
 
@@ -8409,13 +8485,32 @@ const templateArrayBufferCache = new Map();
       'NAMA_TERLAPOR', 'nama_terlapor',
       ...SPDP_KORWAS_EXTRA_KEYS.flatMap((k) => [k, k.toLowerCase()]),
       ...SPDP_VARIAN_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()]),
-      ...RJ_SP3_BATCH_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()])
+      ...RJ_SP3_BATCH_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()]),
+      ...PENYITAAN_S17_TAG_KEYS.flatMap((k) => [k, k.toLowerCase()])
     ];
     ACTIVE_DATE_KEYS_FROM_BASE.forEach((k) => {
       if (baseDataMap[k] !== undefined && baseDataMap[k] !== '') {
         dataMap[k] = baseDataMap[k];
       }
     });
+
+    // Pastikan array loop S-17 (BARANG_BUKTI_SITA & DAFTAR_BA_SITA) dan bebas nomor S-17.1/S-17.2 terjaga utuh
+    if (Array.isArray(baseDataMap.BARANG_BUKTI_SITA)) {
+      dataMap.BARANG_BUKTI_SITA = baseDataMap.BARANG_BUKTI_SITA;
+      dataMap.barang_bukti_sita = baseDataMap.BARANG_BUKTI_SITA;
+    }
+    if (Array.isArray(baseDataMap.DAFTAR_BA_SITA)) {
+      dataMap.DAFTAR_BA_SITA = baseDataMap.DAFTAR_BA_SITA;
+      dataMap.daftar_ba_sita = baseDataMap.DAFTAR_BA_SITA;
+    }
+    if (isPenyitaanNoNumberCode(rawTplCodeForBlob, template?.title || template?.name || '')) {
+      dataMap.NOMOR_SURAT = '';
+      dataMap.nomor_surat = '';
+      dataMap.NO_SURAT = '';
+      dataMap.no_surat = '';
+      dataMap.DOC_NO = '';
+      dataMap.doc_no = '';
+    }
 
     // Kunci nilai TAP dan flag boolean tunggal/jamak persis dari baseDataMap (termasuk string kosong bila tersangka aktif belum memiliki TAP)
     [

@@ -1,7 +1,166 @@
 // In-memory data only; this module never creates a network client.
+import PizZip from 'pizzip';
 import inventory from '../../docs/audit-mindik-tag-inventory.json';
 import testMetadata from '../../docs/spdp-korwas-metadata-uji.json';
 import { getMindikPreset, convertPresetToDynamicFields } from '../../src/constants/mindikPresets.js';
+
+export const PENYITAAN_HARNESS_CASE_ID = 'UJI-SITA-01';
+export const PENYITAAN_BA_1_ID = 'fixture-s17-ba-1';
+export const PENYITAAN_BA_2_ID = 'fixture-s17-ba-2';
+
+export const penyitaanHarnessPersonnel = [
+  { id: 'pers-s17-kasat', nama: 'KASAT SINTETIS S17', pangkat: 'AKP', nrp: '78010001', jabatan: 'Kasat Reskrim', phone: '081100000001' },
+  { id: 'pers-s17-penyidik', nama: 'PENYIDIK SINTETIS S17', pangkat: 'IPDA', nrp: '85020002', jabatan: 'Penyidik', phone: '081100000002' },
+  { id: 'pers-s17-saksi-polri-1', nama: 'SAKSI POLRI SATU SINTETIS', pangkat: 'BRIPKA', nrp: '88030003', jabatan: 'Penyidik Pembantu', phone: '081100000003' },
+  { id: 'pers-s17-saksi-polri-2', nama: 'SAKSI POLRI DUA SINTETIS', pangkat: 'BRIGADIR', nrp: '91040004', jabatan: 'Penyidik Pembantu', phone: '081100000004' }
+];
+
+export const penyitaanHarnessWitnesses = [
+  {
+    id: 'witness-v1-s17-0001-4000-8000-000000000001',
+    nama: 'Saksi Alfa Penyitaan',
+    nik: '7406000000000101',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    ttl: 'Kolaka Timur, 10 Januari 1989',
+    pekerjaan: 'Petani',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    alamat: 'Desa Tirawuta, Kec. Tirawuta, Kab. Kolaka Timur'
+  },
+  {
+    id: 'witness-v1-s17-0002-4000-8000-000000000002',
+    nama: 'Saksi Beta Penyitaan',
+    nik: '7406000000000102',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Perempuan',
+    ttl: 'Kendari, 22 Mei 1993',
+    pekerjaan: 'Pedagang',
+    pendidikan: 'S1',
+    agama: 'Islam',
+    alamat: 'Desa Rate-Rate, Kec. Tirawuta, Kab. Kolaka Timur'
+  }
+];
+
+export const penyitaanHarnessSuspects = [
+  {
+    id: 'suspect-v1-s17-0001-4000-8000-000000000001',
+    case_id: PENYITAAN_HARNESS_CASE_ID,
+    nama: 'Tersangka Gamma Penyitaan',
+    status: 'tersangka',
+    nik: '7406000000000201',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    ttl: 'Kolaka, 14 April 1990',
+    pekerjaan: 'Montir',
+    pendidikan: 'SMK',
+    agama: 'Islam',
+    alamat: 'Desa Ladongi, Kec. Ladongi, Kab. Kolaka Timur'
+  }
+];
+
+export const penyitaanHarnessVictims = [
+  {
+    id: 'victim-v1-s17-0001-4000-8000-000000000001',
+    nama: 'Korban Delta Penyitaan',
+    nik: '7406000000000301',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    ttl: 'Kolaka Timur, 03 Maret 1986',
+    pekerjaan: 'Wiraswasta',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    alamat: 'Desa Poli-Polia, Kec. Poli-Polia, Kab. Kolaka Timur'
+  }
+];
+
+function buildSyntheticS17DocxBlob(code) {
+  const xmlEscape = (s) =>
+    String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  const linesByCode = {
+    BA_PENYITAAN: [
+      'BERITA ACARA PENYITAAN (S-17.2)',
+      'Pada hari ini {HARI_BA_SITA} tanggal {TANGGAL_BA_SITA} bulan {BULAN_BA_SITA} tahun {TAHUN_BA_SITA} ({TERBILANG_TAHUN_BA_SITA}) pukul {JAM_BA_SITA} WITA',
+      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA}',
+      'Lokasi Penyitaan: {LOKASI_SITA}',
+      'Pihak ({PERAN_PIHAK_SITA}): {NAMA_PIHAK_SITA} | NIK: {NIK_PIHAK_SITA} | JK: {JK_PIHAK_SITA} | TTL: {TTL_PIHAK_SITA} | Kerja: {PEKERJAAN_PIHAK_SITA} | WN: {KEWARGANEGARAAN_PIHAK_SITA} | Pend: {PENDIDIKAN_PIHAK_SITA} | Agama: {AGAMA_PIHAK_SITA} | Alamat: {ALAMAT_PIHAK_SITA}',
+      'Barang Bukti Disita:',
+      '{#BARANG_BUKTI_SITA}',
+      '{NO_BB}. {URAIAN_BARANG}',
+      '{/BARANG_BUKTI_SITA}',
+      'Saksi 1: {NAMA_SAKSI_1} | {PEKERJAAN_SAKSI_1} | {ALAMAT_SAKSI_1}',
+      'Saksi 2: {NAMA_SAKSI_2} | {PEKERJAAN_SAKSI_2} | {ALAMAT_SAKSI_2}',
+      'Ditetapkan di {TEMPAT_SURAT}, {TANGGAL_SITA_LENGKAP}'
+    ],
+    SURAT_TANDA_PENERIMAAN: [
+      'SURAT TANDA PENERIMAAN (S-17.1)',
+      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA}',
+      'Diterima dari: {NAMA_PIHAK_SITA} ({NIK_PIHAK_SITA}) | {JK_PIHAK_SITA} | {TTL_PIHAK_SITA} | {PEKERJAAN_PIHAK_SITA} | {KEWARGANEGARAAN_PIHAK_SITA} | {PENDIDIKAN_PIHAK_SITA} | {AGAMA_PIHAK_SITA} | {ALAMAT_PIHAK_SITA}',
+      'Barang Bukti:',
+      '{#BARANG_BUKTI_SITA}',
+      '{NO_BB}. {URAIAN_BARANG}',
+      '{/BARANG_BUKTI_SITA}',
+      'Saksi 1: {NAMA_SAKSI_1} ({PEKERJAAN_SAKSI_1}) - {ALAMAT_SAKSI_1}',
+      'Saksi 2: {NAMA_SAKSI_2} ({PEKERJAAN_SAKSI_2}) - {ALAMAT_SAKSI_2}',
+      '{TEMPAT_SURAT}, {TANGGAL_SURAT}'
+    ],
+    PERMOHONAN_PERSETUJUAN_SITA: [
+      'SURAT PERMOHONAN PERSETUJUAN PENYITAAN (S-17.3)',
+      'Nomor: {NOMOR_SURAT}',
+      '{TEMPAT_SURAT}, {TANGGAL_SURAT_UPPER}',
+      'Kepada Yth: {TUJUAN_SURAT} di {ALAMAT_TUJUAN}',
+      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA} | Resume tanggal: {TANGGAL_RESUME}',
+      'Lokasi Penyitaan Gabungan: {GABUNGAN_LOKASI_SITA}',
+      'Saksi Dasar: {NAMA_SAKSI_DASAR} | {NIK_SAKSI_DASAR} | {JK_SAKSI_DASAR} | {TTL_SAKSI_DASAR} | {PEKERJAAN_SAKSI_DASAR} | {KEWARGANEGARAAN_SAKSI_DASAR} | {PENDIDIKAN_SAKSI_DASAR} | {AGAMA_SAKSI_DASAR} | {ALAMAT_SAKSI_DASAR}',
+      'Daftar BA Penyitaan:',
+      '{#DAFTAR_BA_SITA}',
+      '{NO_URUT_BA}. {PERAN_PIHAK_SITA}: {NAMA_PIHAK_SITA} ({TANGGAL_BA_SITA}) - {NIK_PIHAK_SITA} - {ALAMAT_PIHAK_SITA}',
+      '{#BARANG_BUKTI_SITA}',
+      '   {NO_BB}. {URAIAN_BARANG}',
+      '{/BARANG_BUKTI_SITA}',
+      '{/DAFTAR_BA_SITA}',
+      'Kasat Reskrim: {ATASAN_NAMA} ({ATASAN_PANGKAT} NRP {ATASAN_NRP})'
+    ]
+  };
+  const lines = linesByCode[code] || [`TEMPLATE SINTETIS ${code}`];
+  const bodyXml = lines
+    .map((line) => `<w:p><w:r><w:t xml:space="preserve">${xmlEscape(line)}</w:t></w:r></w:p>`)
+    .join('');
+  const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${bodyXml}<w:sectPr/></w:body></w:document>`;
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+  const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+  const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`;
+  const zip = new PizZip();
+  zip.file('[Content_Types].xml', contentTypesXml);
+  zip.file('_rels/.rels', relsXml);
+  zip.file('word/document.xml', documentXml);
+  zip.file('word/_rels/document.xml.rels', docRelsXml);
+  const bytes = zip.generate({ type: 'uint8array' });
+  return new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  });
+}
+
+function extractSyntheticS17CodeFromPath(rawPath) {
+  const s = String(rawPath || '').toUpperCase();
+  if (s.includes('PERMOHONAN_PERSETUJUAN_SITA')) return 'PERMOHONAN_PERSETUJUAN_SITA';
+  if (s.includes('SURAT_TANDA_PENERIMAAN')) return 'SURAT_TANDA_PENERIMAAN';
+  if (s.includes('BA_PENYITAAN')) return 'BA_PENYITAAN';
+  return null;
+}
 
 export const S383_HARNESS_CASE_ID = 'UJI-S383-01';
 export const S383_HARNESS_SAKSI_A_ID = 'witness-v1-11111111-1111-4111-8111-11111111111a';
@@ -191,20 +350,40 @@ const buildLocalDocxUrl = (code) => {
   return `${harnessOriginBase}${pathUrl}`;
 };
 
-export const mockDocumentTemplates = inventory.map((rec, idx) => ({
-  id: rec.kode,
-  code: rec.kode,
-  template_code: rec.kode,
-  title: rec.judul || rec.kode,
-  name: rec.judul || rec.kode,
-  category: rec.kategori || 'SURAT',
-  file_path: buildLocalDocxUrl(rec.kode),
-  file_url: buildLocalDocxUrl(rec.kode),
-  dynamic_fields:
-    testMetadata.templates[rec.kode]?.dynamic_fields ||
-    convertPresetToDynamicFields(getMindikPreset(rec.kode) || []),
-  created_at: new Date(Date.UTC(2026, 4, 1, 0, idx, 0)).toISOString()
+const syntheticS17Templates = [
+  { code: 'BA_PENYITAAN', title: 'Berita Acara Penyitaan (S-17.2)', category: 'BERITA ACARA' },
+  { code: 'SURAT_TANDA_PENERIMAAN', title: 'Surat Tanda Penerimaan (S-17.1)', category: 'BERITA ACARA' },
+  { code: 'PERMOHONAN_PERSETUJUAN_SITA', title: 'Surat Permohonan Persetujuan Penyitaan ke KPN (S-17.3)', category: 'SURAT' }
+].map((item, idx) => ({
+  id: item.code,
+  code: item.code,
+  template_code: item.code,
+  title: item.title,
+  name: item.title,
+  category: item.category,
+  file_path: buildLocalDocxUrl(item.code),
+  file_url: buildLocalDocxUrl(item.code),
+  dynamic_fields: convertPresetToDynamicFields(getMindikPreset(item.code) || []),
+  created_at: new Date(Date.UTC(2026, 4, 2, 0, idx, 0)).toISOString()
 }));
+
+export const mockDocumentTemplates = [
+  ...inventory.map((rec, idx) => ({
+    id: rec.kode,
+    code: rec.kode,
+    template_code: rec.kode,
+    title: rec.judul || rec.kode,
+    name: rec.judul || rec.kode,
+    category: rec.kategori || 'SURAT',
+    file_path: buildLocalDocxUrl(rec.kode),
+    file_url: buildLocalDocxUrl(rec.kode),
+    dynamic_fields:
+      testMetadata.templates[rec.kode]?.dynamic_fields ||
+      convertPresetToDynamicFields(getMindikPreset(rec.kode) || []),
+    created_at: new Date(Date.UTC(2026, 4, 1, 0, idx, 0)).toISOString()
+  })),
+  ...syntheticS17Templates
+];
 
 const records = {
   documents: [
@@ -220,13 +399,128 @@ const records = {
     {id:'fixture-s383-hak-tsk-d',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Tersangka',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_TSK_D_ID,target_suspect_id:S383_HARNESS_TSK_D_ID,target_subject_name:'Tersangka Delta Perempuan',STATUS_PIHAK_HAK:'Tersangka'},created_at:'2026-05-08T00:10:00Z'},
     {id:'fixture-lc-sidik',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/36/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-10'},created_at:'2026-05-10T08:00:00Z'},
     {id:'fixture-lc-tap-37',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/37/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_1_ID,target_suspect_id:LIFECYCLE_TSK_1_ID,target_suspect_name:'Tersangka Satu Sintetis',target_subject_name:'Tersangka Satu Sintetis',NAMA_TERSANGKA:'Tersangka Satu Sintetis'},created_at:'2026-05-11T08:00:00Z'},
-    {id:'fixture-lc-tap-38',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/38/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_2_ID,target_suspect_id:LIFECYCLE_TSK_2_ID,target_suspect_name:'Tersangka Dua Sintetis',target_subject_name:'Tersangka Dua Sintetis',NAMA_TERSANGKA:'Tersangka Dua Sintetis'},created_at:'2026-05-11T09:00:00Z'}
+    {id:'fixture-lc-tap-38',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/38/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_2_ID,target_suspect_id:LIFECYCLE_TSK_2_ID,target_suspect_name:'Tersangka Dua Sintetis',target_subject_name:'Tersangka Dua Sintetis',NAMA_TERSANGKA:'Tersangka Dua Sintetis'},created_at:'2026-05-11T09:00:00Z'},
+    {id:'fixture-s17-sidik',case_id:PENYITAAN_HARNESS_CASE_ID,template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/S17-01/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-01'},created_at:'2026-05-01T08:00:00Z'},
+    {id:'fixture-s17-sprin-sita',case_id:PENYITAAN_HARNESS_CASE_ID,template_code:'SPRIN_SITA_UMUM',doc_number:'SP.Sita/S17-01/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyitaan',meta_values:{TANGGAL_SURAT:'2026-05-02'},created_at:'2026-05-02T09:00:00Z'},
+    {
+      id: PENYITAAN_BA_1_ID,
+      case_id: PENYITAAN_HARNESS_CASE_ID,
+      template_code: 'BA_PENYITAAN',
+      doc_number: '',
+      doc_title: 'Berita Acara Penyitaan (S-17.2)',
+      meta_values: {
+        NOMOR_SURAT: '',
+        TANGGAL_SURAT: '2026-05-04',
+        TANGGAL_SITA_ISO: '2026-05-04',
+        JAM_BA_SITA: '10.30',
+        LOKASI_SITA: 'Rumah Saksi Alfa, Desa Tirawuta',
+        TEMPAT_SURAT: 'Tirawuta',
+        PERAN_PIHAK_SITA: 'Saksi',
+        NAMA_PIHAK_SITA: 'Saksi Alfa Penyitaan',
+        NIK_PIHAK_SITA: '7406000000000101',
+        JK_PIHAK_SITA: 'Laki-laki',
+        TTL_PIHAK_SITA: 'Kolaka Timur, 10 Januari 1989',
+        PEKERJAAN_PIHAK_SITA: 'Petani',
+        KEWARGANEGARAAN_PIHAK_SITA: 'Indonesia',
+        PENDIDIKAN_PIHAK_SITA: 'SMA',
+        AGAMA_PIHAK_SITA: 'Islam',
+        ALAMAT_PIHAK_SITA: 'Desa Tirawuta, Kec. Tirawuta, Kab. Kolaka Timur',
+        NAMA_SAKSI_1: 'BRIPKA SAKSI POLRI SATU SINTETIS',
+        PEKERJAAN_SAKSI_1: 'Polri',
+        ALAMAT_SAKSI_1: 'Aspolres Kolaka Timur',
+        NAMA_SAKSI_2: 'Saksi Sipil Lapangan',
+        PEKERJAAN_SAKSI_2: 'Wiraswasta',
+        ALAMAT_SAKSI_2: 'Desa Tirawuta',
+        BARANG_BUKTI_SITA: ['1 (satu) unit Handphone merk Contoh warna hitam', '1 (satu) buah flashdisk 32 GB'],
+        penyitaan_meta: {
+          ba_sita_id: PENYITAAN_BA_1_ID,
+          tanggal_sita_iso: '2026-05-04',
+          tanggal_sita_lengkap: '4 Mei 2026',
+          jam_ba_sita: '10.30',
+          lokasi_sita: 'Rumah Saksi Alfa, Desa Tirawuta',
+          tempat_surat: 'Tirawuta',
+          peran_pihak_sita: 'Saksi',
+          pihak_sita: {
+            nama: 'Saksi Alfa Penyitaan',
+            nik: '7406000000000101',
+            jenis_kelamin: 'Laki-laki',
+            ttl: 'Kolaka Timur, 10 Januari 1989',
+            pekerjaan: 'Petani',
+            kewarganegaraan: 'Indonesia',
+            pendidikan: 'SMA',
+            agama: 'Islam',
+            alamat: 'Desa Tirawuta, Kec. Tirawuta, Kab. Kolaka Timur'
+          },
+          saksi_1: { tipe: 'polri', personel_id: 'pers-s17-saksi-polri-1', nama: 'BRIPKA SAKSI POLRI SATU SINTETIS', pekerjaan: 'Polri', alamat: 'Aspolres Kolaka Timur' },
+          saksi_2: { tipe: 'sipil', personel_id: '', nama: 'Saksi Sipil Lapangan', pekerjaan: 'Wiraswasta', alamat: 'Desa Tirawuta' },
+          barang_bukti_sita: ['1 (satu) unit Handphone merk Contoh warna hitam', '1 (satu) buah flashdisk 32 GB']
+        }
+      },
+      created_at: '2026-05-04T10:30:00Z'
+    },
+    {
+      id: PENYITAAN_BA_2_ID,
+      case_id: PENYITAAN_HARNESS_CASE_ID,
+      template_code: 'BA_PENYITAAN',
+      doc_number: '',
+      doc_title: 'Berita Acara Penyitaan (S-17.2)',
+      meta_values: {
+        NOMOR_SURAT: '',
+        TANGGAL_SURAT: '2026-05-11',
+        TANGGAL_SITA_ISO: '2026-05-11',
+        JAM_BA_SITA: '14.00',
+        LOKASI_SITA: 'Bengkel Desa Rate-Rate',
+        TEMPAT_SURAT: 'Tirawuta',
+        PERAN_PIHAK_SITA: 'Tersangka',
+        NAMA_PIHAK_SITA: 'Tersangka Gamma Penyitaan',
+        NIK_PIHAK_SITA: '7406000000000201',
+        JK_PIHAK_SITA: 'Laki-laki',
+        TTL_PIHAK_SITA: 'Kolaka, 14 April 1990',
+        PEKERJAAN_PIHAK_SITA: 'Montir',
+        KEWARGANEGARAAN_PIHAK_SITA: 'Indonesia',
+        PENDIDIKAN_PIHAK_SITA: 'SMK',
+        AGAMA_PIHAK_SITA: 'Islam',
+        ALAMAT_PIHAK_SITA: 'Desa Ladongi, Kec. Ladongi, Kab. Kolaka Timur',
+        NAMA_SAKSI_1: 'BRIPKA SAKSI POLRI SATU SINTETIS',
+        PEKERJAAN_SAKSI_1: 'Polri',
+        ALAMAT_SAKSI_1: 'Aspolres Kolaka Timur',
+        NAMA_SAKSI_2: 'BRIGADIR SAKSI POLRI DUA SINTETIS',
+        PEKERJAAN_SAKSI_2: 'Polri',
+        ALAMAT_SAKSI_2: 'Aspolres Kolaka Timur',
+        BARANG_BUKTI_SITA: ['1 (satu) buah kunci inggris ukuran 12 inci'],
+        penyitaan_meta: {
+          ba_sita_id: PENYITAAN_BA_2_ID,
+          tanggal_sita_iso: '2026-05-11',
+          tanggal_sita_lengkap: '11 Mei 2026',
+          jam_ba_sita: '14.00',
+          lokasi_sita: 'Bengkel Desa Rate-Rate',
+          tempat_surat: 'Tirawuta',
+          peran_pihak_sita: 'Tersangka',
+          pihak_sita: {
+            nama: 'Tersangka Gamma Penyitaan',
+            nik: '7406000000000201',
+            jenis_kelamin: 'Laki-laki',
+            ttl: 'Kolaka, 14 April 1990',
+            pekerjaan: 'Montir',
+            kewarganegaraan: 'Indonesia',
+            pendidikan: 'SMK',
+            agama: 'Islam',
+            alamat: 'Desa Ladongi, Kec. Ladongi, Kab. Kolaka Timur'
+          },
+          saksi_1: { tipe: 'polri', personel_id: 'pers-s17-saksi-polri-1', nama: 'BRIPKA SAKSI POLRI SATU SINTETIS', pekerjaan: 'Polri', alamat: 'Aspolres Kolaka Timur' },
+          saksi_2: { tipe: 'polri', personel_id: 'pers-s17-saksi-polri-2', nama: 'BRIGADIR SAKSI POLRI DUA SINTETIS', pekerjaan: 'Polri', alamat: 'Aspolres Kolaka Timur' },
+          barang_bukti_sita: ['1 (satu) buah kunci inggris ukuran 12 inci']
+        }
+      },
+      created_at: '2026-05-11T14:00:00Z'
+    }
   ],
   case_suspects:[
     {id:'suspect-a',case_id:'UJI-01',nama:'Tersangka Alfa Sintetis',status:'tersangka',nik:'7400000000000001',pekerjaan:'Wiraswasta',alamat:'Alamat Alfa Sintetis'},
     {id:'suspect-b',case_id:'UJI-01',nama:'Tersangka Beta Sintetis',status:'tersangka',nik:'7400000000000002',pekerjaan:'Karyawan',alamat:'Alamat Beta Sintetis'},
     ...s383HarnessSuspects.map((s) => ({ ...s })),
-    ...lifecycleHarnessSuspects.map((s) => ({ ...s }))
+    ...lifecycleHarnessSuspects.map((s) => ({ ...s })),
+    ...penyitaanHarnessSuspects.map((s) => ({ ...s }))
   ],
   cases:[
     {
@@ -251,6 +545,17 @@ const records = {
       references: {
         terlapor_list: [],
         tersangka_list: lifecycleHarnessSuspects.map((s) => ({ ...s }))
+      }
+    },
+    {
+      id: PENYITAAN_HARNESS_CASE_ID,
+      no_lp: 'LP/B/S17/V/2026/SPKT/Polres Koltim',
+      tanggal_lp: '2026-05-01',
+      references: {
+        saksi_list: penyitaanHarnessWitnesses.map((w) => ({ ...w })),
+        tersangka_list: penyitaanHarnessSuspects.map((s) => ({ ...s })),
+        victims: penyitaanHarnessVictims.map((v) => ({ ...v })),
+        pelapor_list: penyitaanHarnessVictims.map((v) => ({ ...v }))
       }
     }
   ],
@@ -343,7 +648,13 @@ export const supabase = {
   from: query,
   storage: {
     from: () => ({
-      download: blocked,
+      download: (p) => {
+        const s17Code = extractSyntheticS17CodeFromPath(p);
+        if (s17Code) {
+          return Promise.resolve({ data: buildSyntheticS17DocxBlob(s17Code), error: null });
+        }
+        return blocked();
+      },
       upload: blocked,
       remove: blocked,
       createSignedUrl: (p) => {

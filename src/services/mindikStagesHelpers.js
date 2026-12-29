@@ -5231,3 +5231,792 @@ export function resolveRjSp3BatchTagValues(
 
   return resolved;
 }
+
+// =============================================================================
+// KELOMPOK PENYITAAN TERPADU S-17 (1 SPRIN_SITA_UMUM -> N BA_PENYITAAN S-17.2
+// + SURAT_TANDA_PENERIMAAN S-17.1 -> PERMOHONAN_PERSETUJUAN_SITA KPN S-17.3)
+// =============================================================================
+
+export const PENYITAAN_S17_CODES = {
+  SPRIN_SITA_UMUM: 'SPRIN_SITA_UMUM',
+  BA_PENYITAAN: 'BA_PENYITAAN',
+  SURAT_TANDA_PENERIMAAN: 'SURAT_TANDA_PENERIMAAN',
+  PERMOHONAN_PERSETUJUAN_SITA: 'PERMOHONAN_PERSETUJUAN_SITA'
+};
+
+export const PENYITAAN_NO_NUMBER_CODES = new Set([
+  'BA_PENYITAAN',
+  'SURAT_TANDA_PENERIMAAN'
+]);
+
+export const PENYITAAN_POLRI_DEFAULT_PEKERJAAN = 'Polri';
+export const PENYITAAN_POLRI_DEFAULT_ALAMAT = 'Aspolres Kolaka Timur';
+
+export const PENYITAAN_S17_TAG_KEYS = [
+  'NO_SPRIN_SITA',
+  'TGL_SPRIN_SITA',
+  'HARI_BA_SITA',
+  'TANGGAL_BA_SITA',
+  'BULAN_BA_SITA',
+  'TAHUN_BA_SITA',
+  'TERBILANG_TAHUN_BA_SITA',
+  'TANGGAL_SITA_LENGKAP',
+  'JAM_BA_SITA',
+  'LOKASI_SITA',
+  'PERAN_PIHAK_SITA',
+  'NAMA_PIHAK_SITA',
+  'NIK_PIHAK_SITA',
+  'JK_PIHAK_SITA',
+  'TTL_PIHAK_SITA',
+  'PEKERJAAN_PIHAK_SITA',
+  'KEWARGANEGARAAN_PIHAK_SITA',
+  'PENDIDIKAN_PIHAK_SITA',
+  'AGAMA_PIHAK_SITA',
+  'ALAMAT_PIHAK_SITA',
+  'NAMA_SAKSI_1',
+  'PEKERJAAN_SAKSI_1',
+  'ALAMAT_SAKSI_1',
+  'NAMA_SAKSI_2',
+  'PEKERJAAN_SAKSI_2',
+  'ALAMAT_SAKSI_2',
+  'TANGGAL_SURAT_UPPER',
+  'TANGGAL_RESUME',
+  'GABUNGAN_LOKASI_SITA',
+  'NAMA_SAKSI_DASAR',
+  'NIK_SAKSI_DASAR',
+  'JK_SAKSI_DASAR',
+  'TTL_SAKSI_DASAR',
+  'PEKERJAAN_SAKSI_DASAR',
+  'KEWARGANEGARAAN_SAKSI_DASAR',
+  'PENDIDIKAN_SAKSI_DASAR',
+  'AGAMA_SAKSI_DASAR',
+  'ALAMAT_SAKSI_DASAR',
+  'TUJUAN_SURAT',
+  'ALAMAT_TUJUAN',
+  'TEMPAT_SURAT'
+];
+
+export function isPenyitaanNoNumberCode(rawCode = '', title = '') {
+  const canon = toCanonicalMindikCode(rawCode, title);
+  return PENYITAAN_NO_NUMBER_CODES.has(canon);
+}
+
+export function getPenyitaanS17Config(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+
+  if (canon === 'BA_PENYITAAN') {
+    return {
+      isPenyitaanS17Doc: true,
+      isBaPenyitaan: true,
+      isStp: false,
+      isPersetujuanKpn: false,
+      isNoNumber: true,
+      subtype: 'S17_2_BA_PENYITAAN',
+      canonicalCode: 'BA_PENYITAAN',
+      badge: 'S-17.2'
+    };
+  }
+  if (canon === 'SURAT_TANDA_PENERIMAAN') {
+    return {
+      isPenyitaanS17Doc: true,
+      isBaPenyitaan: false,
+      isStp: true,
+      isPersetujuanKpn: false,
+      isNoNumber: true,
+      subtype: 'S17_1_STP',
+      canonicalCode: 'SURAT_TANDA_PENERIMAAN',
+      badge: 'S-17.1'
+    };
+  }
+  if (canon === 'PERMOHONAN_PERSETUJUAN_SITA') {
+    return {
+      isPenyitaanS17Doc: true,
+      isBaPenyitaan: false,
+      isStp: false,
+      isPersetujuanKpn: true,
+      isNoNumber: false,
+      subtype: 'S17_3_PERSETUJUAN_KPN',
+      canonicalCode: 'PERMOHONAN_PERSETUJUAN_SITA',
+      badge: 'S-17.3'
+    };
+  }
+  return {
+    isPenyitaanS17Doc: false,
+    isBaPenyitaan: false,
+    isStp: false,
+    isPersetujuanKpn: false,
+    isNoNumber: false,
+    subtype: '',
+    canonicalCode: canon,
+    badge: ''
+  };
+}
+
+/**
+ * Menghapus penomoran manual di awal baris barang bukti (mis. "1. ", "2) ", "- ", "a. ")
+ * agar tidak ganda dengan auto-numbering Word di template S-17.1 / S-17.2.
+ */
+export function stripLeadingEvidenceNumber(rawText = '') {
+  return String(rawText || '')
+    .replace(/^\s*(?:(?:\d+|[a-zA-Z])\s*[.)]|[-•*])\s+/, '')
+    .trim();
+}
+
+/**
+ * Menggabungkan lokasi unik dari BA Penyitaan terpilih sesuai kaidah bahasa Indonesia baku:
+ * - 1 lokasi -> "Lokasi A"
+ * - 2 lokasi -> "Lokasi A dan Lokasi B"
+ * - 3+ lokasi -> "Lokasi A, Lokasi B, dan Lokasi C"
+ */
+export function formatGabunganLokasiSita(locations = []) {
+  const unique = [];
+  const seen = new Set();
+  (Array.isArray(locations) ? locations : []).forEach((loc) => {
+    const clean = String(loc || '').trim();
+    if (!clean || clean === '-') return;
+    const key = clean.toLowerCase().replace(/\s+/g, ' ');
+    if (seen.has(key)) return;
+    seen.add(key);
+    unique.push(clean);
+  });
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return unique[0];
+  if (unique.length === 2) return `${unique[0]} dan ${unique[1]}`;
+  return `${unique.slice(0, -1).join(', ')}, dan ${unique[unique.length - 1]}`;
+}
+
+/**
+ * Kalkulator Tenggat 5 Hari KUHAP sejak tanggal pelaksanaan penyitaan (BA Sita):
+ * - 0 <= elapsedDays <= 4 -> ON_TIME ("Hari ke-X / 5 — Dalam Tenggat")
+ * - elapsedDays === 5 -> DUE_TODAY ("Hari ke-5 / 5 — Batas Akhir KUHAP")
+ * - elapsedDays > 5 -> OVERDUE ("Melewati Batas 5 Hari (+Y hari)")
+ */
+export function evaluateBaSitaDeadline(tanggalSitaIso = '', referenceDateIso = '') {
+  const sitaIso = toIsoDateString(tanggalSitaIso);
+  const refIso = toIsoDateString(referenceDateIso) || new Date().toISOString().split('T')[0];
+  if (!sitaIso || !refIso) {
+    return {
+      elapsedDays: 0,
+      remainingDays: 5,
+      overdueDays: 0,
+      status: 'ON_TIME',
+      label: 'Hari ke-0 / 5 — Dalam Tenggat'
+    };
+  }
+  const parseUtcNoon = (iso) => {
+    const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+    return Date.UTC(y, (m || 1) - 1, d || 1, 12, 0, 0);
+  };
+  const diffDays = Math.floor((parseUtcNoon(refIso) - parseUtcNoon(sitaIso)) / 86400000);
+  const elapsedDays = Number.isFinite(diffDays) ? Math.max(0, diffDays) : 0;
+
+  if (elapsedDays > 5) {
+    const overdueDays = elapsedDays - 5;
+    return {
+      elapsedDays,
+      remainingDays: 0,
+      overdueDays,
+      status: 'OVERDUE',
+      label: `Melewati Batas 5 Hari (+${overdueDays} hari)`
+    };
+  }
+  if (elapsedDays === 5) {
+    return {
+      elapsedDays: 5,
+      remainingDays: 0,
+      overdueDays: 0,
+      status: 'DUE_TODAY',
+      label: 'Hari ke-5 / 5 — Batas Akhir KUHAP'
+    };
+  }
+  return {
+    elapsedDays,
+    remainingDays: Math.max(0, 5 - elapsedDays),
+    overdueDays: 0,
+    status: 'ON_TIME',
+    label: `Hari ke-${elapsedDays} / 5 — Dalam Tenggat`
+  };
+}
+
+function normalizeSitaEvidenceArray(rawList) {
+  const items = [];
+  if (Array.isArray(rawList)) {
+    rawList.forEach((entry) => {
+      if (!entry) return;
+      if (typeof entry === 'string') {
+        const clean = stripLeadingEvidenceNumber(entry);
+        if (clean) items.push(clean);
+      } else if (typeof entry === 'object') {
+        const rawText = entry.URAIAN_BARANG || entry.uraian_barang || entry.uraian || entry.nama_barang_bukti || entry.NAMA_BARANG_BUKTI || entry.nama || '';
+        const clean = stripLeadingEvidenceNumber(rawText);
+        if (clean) items.push(clean);
+      }
+    });
+  } else if (typeof rawList === 'string' && rawList.trim()) {
+    rawList.split(/\r?\n/).forEach((line) => {
+      const clean = stripLeadingEvidenceNumber(line);
+      if (clean) items.push(clean);
+    });
+  }
+  return items;
+}
+
+function parseDocMetaSafe(doc) {
+  if (!doc || typeof doc !== 'object') return {};
+  const parsePart = (obj) => {
+    if (!obj) return {};
+    if (typeof obj === 'object') return obj;
+    if (typeof obj === 'string') {
+      try { return JSON.parse(obj) || {}; } catch { return {}; }
+    }
+    return {};
+  };
+  return {
+    ...parsePart(doc.form_data),
+    ...parsePart(doc.form_values),
+    ...parsePart(doc.metadata),
+    ...parsePart(doc.meta_values)
+  };
+}
+
+function normalizePihak9Fields(raw = {}, fallback = {}) {
+  const pick = (...vals) => {
+    for (const v of vals) {
+      if (v === undefined || v === null) continue;
+      const s = String(v).trim();
+      if (s && s !== 'null' && s !== 'undefined') return s;
+    }
+    return '';
+  };
+  const tglLahirRaw = pick(raw.tanggal_lahir, raw.tgl_lahir, fallback.tanggal_lahir, fallback.tgl_lahir);
+  const tempatLahir = pick(raw.tempat_lahir, fallback.tempat_lahir);
+  const computedTtl = tempatLahir && tglLahirRaw
+    ? `${tempatLahir}, ${formatTanggalIndonesia(tglLahirRaw) || tglLahirRaw}`
+    : '';
+  return {
+    nama: pick(raw.nama, raw.nama_lengkap, raw.NAMA_PIHAK_SITA, fallback.nama),
+    nik: pick(raw.nik, raw.no_identitas, raw.NIK_PIHAK_SITA, fallback.nik),
+    jenis_kelamin: pick(raw.jenis_kelamin, raw.jk, raw.JK_PIHAK_SITA, fallback.jenis_kelamin, 'Laki-laki'),
+    ttl: pick(raw.ttl, raw.TTL_PIHAK_SITA, computedTtl, fallback.ttl),
+    pekerjaan: pick(raw.pekerjaan, raw.PEKERJAAN_PIHAK_SITA, fallback.pekerjaan),
+    kewarganegaraan: pick(raw.kewarganegaraan, raw.KEWARGANEGARAAN_PIHAK_SITA, fallback.kewarganegaraan, 'Indonesia'),
+    pendidikan: pick(raw.pendidikan, raw.PENDIDIKAN_PIHAK_SITA, fallback.pendidikan),
+    agama: pick(raw.agama, raw.AGAMA_PIHAK_SITA, fallback.agama, 'Islam'),
+    alamat: pick(raw.alamat, raw.ALAMAT_PIHAK_SITA, fallback.alamat)
+  };
+}
+
+/**
+ * Mengekstrak dan menormalisasi seluruh arsip `BA_PENYITAAN` (S-17.2) milik perkara aktif.
+ */
+export function extractCaseBaSitaList(caseDocs = [], activeCase = null) {
+  const scoped = activeCase ? filterArchivedDocsForCase(caseDocs, activeCase) : (Array.isArray(caseDocs) ? caseDocs : []);
+  const baDocs = scoped
+    .filter((doc) => {
+      if (!doc || typeof doc !== 'object') return false;
+      const canon = toCanonicalMindikCode(
+        doc.template_code || doc.code || doc.document_type || doc.original_template_code || '',
+        doc.doc_title || doc.title || doc.document_name || ''
+      );
+      return canon === 'BA_PENYITAAN';
+    })
+    .sort((a, b) => {
+      const mvA = parseDocMetaSafe(a);
+      const mvB = parseDocMetaSafe(b);
+      const pmA = mvA.penyitaan_meta && typeof mvA.penyitaan_meta === 'object' ? mvA.penyitaan_meta : {};
+      const pmB = mvB.penyitaan_meta && typeof mvB.penyitaan_meta === 'object' ? mvB.penyitaan_meta : {};
+      const dA = toIsoDateString(pmA.tanggal_sita_iso || mvA.TANGGAL_SITA_ISO || mvA.TANGGAL_SURAT || a.tgl_surat || a.created_at) || '';
+      const dB = toIsoDateString(pmB.tanggal_sita_iso || mvB.TANGGAL_SITA_ISO || mvB.TANGGAL_SURAT || b.tgl_surat || b.created_at) || '';
+      if (dA && dB && dA !== dB) return dA.localeCompare(dB);
+      return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+    });
+
+  return baDocs.map((doc, idx) => {
+    const mv = parseDocMetaSafe(doc);
+    const pm = mv.penyitaan_meta && typeof mv.penyitaan_meta === 'object' ? mv.penyitaan_meta : {};
+    const tanggalSitaIso =
+      toIsoDateString(pm.tanggal_sita_iso || mv.TANGGAL_SITA_ISO || mv.TANGGAL_BA_SITA_DATE || mv.TANGGAL_SURAT || doc.tgl_surat || doc.created_at) || '';
+    const tanggalSitaLengkap =
+      String(pm.tanggal_sita_lengkap || mv.TANGGAL_SITA_LENGKAP || (tanggalSitaIso ? formatTanggalIndonesia(tanggalSitaIso) : '')).trim();
+    const jamBaSita = formatJamPolri(pm.jam_ba_sita || mv.JAM_BA_SITA || mv.JAM_BA_SITA_TIME || '10.00') || '10.00';
+    const lokasiSita = String(pm.lokasi_sita || mv.LOKASI_SITA || mv.lokasi_sita || '').trim();
+    const tempatSurat = String(pm.tempat_surat || mv.TEMPAT_SURAT || mv.tempat_surat || 'Tirawuta').trim();
+    const peranPihak = String(pm.peran_pihak_sita || mv.PERAN_PIHAK_SITA || mv.peran_pihak_sita || 'Saksi').trim() || 'Saksi';
+
+    const pihakSita = normalizePihak9Fields(
+      pm.pihak_sita && typeof pm.pihak_sita === 'object' ? pm.pihak_sita : {},
+      {
+        nama: mv.NAMA_PIHAK_SITA || mv.nama_pihak_sita || '',
+        nik: mv.NIK_PIHAK_SITA || mv.nik_pihak_sita || '',
+        jenis_kelamin: mv.JK_PIHAK_SITA || mv.jk_pihak_sita || '',
+        ttl: mv.TTL_PIHAK_SITA || mv.ttl_pihak_sita || '',
+        pekerjaan: mv.PEKERJAAN_PIHAK_SITA || mv.pekerjaan_pihak_sita || '',
+        kewarganegaraan: mv.KEWARGANEGARAAN_PIHAK_SITA || mv.kewarganegaraan_pihak_sita || 'Indonesia',
+        pendidikan: mv.PENDIDIKAN_PIHAK_SITA || mv.pendidikan_pihak_sita || '',
+        agama: mv.AGAMA_PIHAK_SITA || mv.agama_pihak_sita || 'Islam',
+        alamat: mv.ALAMAT_PIHAK_SITA || mv.alamat_pihak_sita || ''
+      }
+    );
+
+    const saksi1 = {
+      tipe: String(pm.saksi_1?.tipe || mv.SAKSI_1_TIPE || 'sipil').toLowerCase(),
+      personel_id: String(pm.saksi_1?.personel_id || mv.SAKSI_1_PERSONEL_ID || ''),
+      nama: String(pm.saksi_1?.nama || mv.NAMA_SAKSI_1 || mv.nama_saksi_1 || '').trim(),
+      pekerjaan: String(pm.saksi_1?.pekerjaan || mv.PEKERJAAN_SAKSI_1 || mv.pekerjaan_saksi_1 || '').trim(),
+      alamat: String(pm.saksi_1?.alamat || mv.ALAMAT_SAKSI_1 || mv.alamat_saksi_1 || '').trim()
+    };
+    const saksi2 = {
+      tipe: String(pm.saksi_2?.tipe || mv.SAKSI_2_TIPE || 'sipil').toLowerCase(),
+      personel_id: String(pm.saksi_2?.personel_id || mv.SAKSI_2_PERSONEL_ID || ''),
+      nama: String(pm.saksi_2?.nama || mv.NAMA_SAKSI_2 || mv.nama_saksi_2 || '').trim(),
+      pekerjaan: String(pm.saksi_2?.pekerjaan || mv.PEKERJAAN_SAKSI_2 || mv.pekerjaan_saksi_2 || '').trim(),
+      alamat: String(pm.saksi_2?.alamat || mv.ALAMAT_SAKSI_2 || mv.alamat_saksi_2 || '').trim()
+    };
+
+    const rawBbSource = pm.barang_bukti_sita ?? mv.BARANG_BUKTI_SITA ?? mv.barang_bukti_sita ?? [];
+    const barangBuktiSita = normalizeSitaEvidenceArray(rawBbSource);
+
+    return {
+      ba_sita_id: String(pm.ba_sita_id || doc.id || `ba-sita-${idx + 1}`),
+      doc_id: String(doc.id || ''),
+      urutan: idx + 1,
+      created_at: doc.created_at || '',
+      tanggal_sita_iso: tanggalSitaIso,
+      tanggal_sita_lengkap: tanggalSitaLengkap,
+      jam_ba_sita: jamBaSita,
+      lokasi_sita: lokasiSita,
+      tempat_surat: tempatSurat,
+      peran_pihak_sita: peranPihak,
+      pihak_sita: pihakSita,
+      saksi_1: saksi1,
+      saksi_2: saksi2,
+      barang_bukti_sita: barangBuktiSita,
+      rawDoc: doc
+    };
+  });
+}
+
+/**
+ * Mendeteksi ID arsip `BA_PENYITAAN` yang sudah pernah dicakup pada arsip
+ * `PERMOHONAN_PERSETUJUAN_SITA` (S-17.3) sebelumnya.
+ */
+export function getSubmittedBaSitaIds(caseDocs = [], activeCase = null) {
+  const scoped = activeCase ? filterArchivedDocsForCase(caseDocs, activeCase) : (Array.isArray(caseDocs) ? caseDocs : []);
+  const submittedIds = new Set();
+  const submittedMap = new Map();
+
+  scoped.forEach((doc) => {
+    if (!doc || typeof doc !== 'object') return;
+    const canon = toCanonicalMindikCode(
+      doc.template_code || doc.code || doc.document_type || doc.original_template_code || '',
+      doc.doc_title || doc.title || doc.document_name || ''
+    );
+    if (canon !== 'PERMOHONAN_PERSETUJUAN_SITA') return;
+    const ext = extractArchivedDocNumberAndDate(doc);
+    const mv = parseDocMetaSafe(doc);
+    const pm = mv.penyitaan_meta && typeof mv.penyitaan_meta === 'object' ? mv.penyitaan_meta : {};
+    const ids = new Set();
+    const collect = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((id) => {
+        const clean = String(id || '').trim();
+        if (clean) ids.add(clean);
+      });
+    };
+    collect(pm.selected_ba_sita_ids);
+    collect(mv.selected_ba_sita_ids);
+    collect(mv.SELECTED_BA_SITA_IDS);
+    if (Array.isArray(mv.DAFTAR_BA_SITA)) {
+      mv.DAFTAR_BA_SITA.forEach((row) => {
+        if (row?.ba_sita_id) ids.add(String(row.ba_sita_id).trim());
+      });
+    }
+    ids.forEach((id) => {
+      submittedIds.add(id);
+      submittedMap.set(id, {
+        docId: String(doc.id || ''),
+        docNo: ext.docNo || doc.doc_number || '',
+        docDate: ext.formattedDocDate || ext.rawDocDate || ''
+      });
+    });
+  });
+
+  return {
+    submittedIds,
+    submittedMap,
+    submittedIdList: Array.from(submittedIds)
+  };
+}
+
+/**
+ * Membangun objek metadata terstruktur `penyitaan_meta` untuk disimpan di `meta_values`
+ * saat mengarsipkan BA_PENYITAAN, SURAT_TANDA_PENERIMAAN, atau PERMOHONAN_PERSETUJUAN_SITA.
+ */
+export function buildPenyitaanArchiveMeta({
+  canonicalCode = '',
+  docId = '',
+  formValues = {},
+  activeCaseDocs = [],
+  activeCase = null
+} = {}) {
+  const cfg = getPenyitaanS17Config(canonicalCode);
+  if (!cfg.isPenyitaanS17Doc) return null;
+
+  if (cfg.isBaPenyitaan) {
+    const tanggalSitaIso =
+      toIsoDateString(formValues.TANGGAL_SITA_ISO || formValues.TANGGAL_BA_SITA_DATE || formValues.TANGGAL_SURAT) ||
+      new Date().toISOString().split('T')[0];
+    const tanggalSitaLengkap = formatTanggalIndonesia(tanggalSitaIso) || '';
+    const jamBaSita = formatJamPolri(formValues.JAM_BA_SITA || formValues.JAM_BA_SITA_TIME || '10.00') || '10.00';
+    const barangBuktiSita = normalizeSitaEvidenceArray(formValues.BARANG_BUKTI_SITA ?? formValues.barang_bukti_sita ?? []);
+    return {
+      ba_sita_id: String(docId || formValues.BA_SITA_ID || `ba-sita-${Date.now()}`),
+      tanggal_sita_iso: tanggalSitaIso,
+      tanggal_sita_lengkap: tanggalSitaLengkap,
+      jam_ba_sita: jamBaSita,
+      lokasi_sita: String(formValues.LOKASI_SITA || '').trim(),
+      tempat_surat: String(formValues.TEMPAT_SURAT || 'Tirawuta').trim(),
+      peran_pihak_sita: String(formValues.PERAN_PIHAK_SITA || 'Saksi').trim() || 'Saksi',
+      pihak_sita: normalizePihak9Fields({
+        nama: formValues.NAMA_PIHAK_SITA,
+        nik: formValues.NIK_PIHAK_SITA,
+        jenis_kelamin: formValues.JK_PIHAK_SITA,
+        ttl: formValues.TTL_PIHAK_SITA,
+        pekerjaan: formValues.PEKERJAAN_PIHAK_SITA,
+        kewarganegaraan: formValues.KEWARGANEGARAAN_PIHAK_SITA,
+        pendidikan: formValues.PENDIDIKAN_PIHAK_SITA,
+        agama: formValues.AGAMA_PIHAK_SITA,
+        alamat: formValues.ALAMAT_PIHAK_SITA
+      }),
+      saksi_1: {
+        tipe: String(formValues.SAKSI_1_TIPE || 'sipil').toLowerCase(),
+        personel_id: String(formValues.SAKSI_1_PERSONEL_ID || ''),
+        nama: String(formValues.NAMA_SAKSI_1 || '').trim(),
+        pekerjaan: String(formValues.PEKERJAAN_SAKSI_1 || '').trim(),
+        alamat: String(formValues.ALAMAT_SAKSI_1 || '').trim()
+      },
+      saksi_2: {
+        tipe: String(formValues.SAKSI_2_TIPE || 'sipil').toLowerCase(),
+        personel_id: String(formValues.SAKSI_2_PERSONEL_ID || ''),
+        nama: String(formValues.NAMA_SAKSI_2 || '').trim(),
+        pekerjaan: String(formValues.PEKERJAAN_SAKSI_2 || '').trim(),
+        alamat: String(formValues.ALAMAT_SAKSI_2 || '').trim()
+      },
+      barang_bukti_sita: barangBuktiSita
+    };
+  }
+
+  if (cfg.isStp) {
+    const baList = extractCaseBaSitaList(activeCaseDocs, activeCase);
+    const srcId = String(formValues.SOURCE_BA_SITA_ID || formValues.source_ba_sita_id || '').trim();
+    const srcBa = baList.find((b) => b.ba_sita_id === srcId || b.doc_id === srcId) || baList[baList.length - 1] || null;
+    return {
+      source_ba_sita_id: srcBa?.ba_sita_id || srcId || '',
+      tanggal_stp_iso: toIsoDateString(formValues.TANGGAL_SURAT || srcBa?.tanggal_sita_iso) || '',
+      pihak_nama: srcBa?.pihak_sita?.nama || String(formValues.NAMA_PIHAK_SITA || '').trim(),
+      jumlah_bb: srcBa?.barang_bukti_sita?.length || normalizeSitaEvidenceArray(formValues.BARANG_BUKTI_SITA).length
+    };
+  }
+
+  if (cfg.isPersetujuanKpn) {
+    const selectedIds = Array.isArray(formValues.SELECTED_BA_SITA_IDS)
+      ? formValues.SELECTED_BA_SITA_IDS.map((x) => String(x || '').trim()).filter(Boolean)
+      : (Array.isArray(formValues.selected_ba_sita_ids)
+        ? formValues.selected_ba_sita_ids.map((x) => String(x || '').trim()).filter(Boolean)
+        : []);
+    return {
+      selected_ba_sita_ids: selectedIds,
+      tanggal_resume_iso: toIsoDateString(formValues.TANGGAL_RESUME || formValues.TANGGAL_RESUME_DATE || formValues.TANGGAL_SURAT) || ''
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Resolver lengkap payload dokumen Penyitaan S-17 (S-17.1, S-17.2, S-17.3)
+ * selaras 1:1 dengan seluruh tag template master .docx.
+ */
+export function resolvePenyitaanS17TagValues({
+  templateCode = '',
+  templateTitle = '',
+  activeCase = {},
+  cleanInput = {},
+  archivedDocs = [],
+  activeRawDate = '',
+  effectiveTanggalSurat = '',
+  forFormUi = false
+} = {}) {
+  const cfg = getPenyitaanS17Config(templateCode, templateTitle);
+  if (!cfg.isPenyitaanS17Doc) return {};
+
+  const pickFirstClean = (...vals) => {
+    for (const v of vals) {
+      if (v === undefined || v === null) continue;
+      const s = String(v).trim();
+      if (s && s !== '-' && s !== 'null' && s !== 'undefined' && !/^(\.{2,}|\u2026+)$/.test(s)) {
+        return s;
+      }
+    }
+    return '';
+  };
+
+  const scopedDocs = filterArchivedDocsForCase(archivedDocs, activeCase);
+
+  // Rujukan SPRIN_SITA_UMUM ketat (HANYA surat perintah penyitaan, TIDAK pernah tertimpa BA/STP/Persetujuan/Izin)
+  const sprinSitaRef = getDokumenRef(scopedDocs, [
+    'SPRIN_SITA_UMUM',
+    '6_SPRIN_PENYITAAN_UMUM',
+    'SPRIN_SITA',
+    'SP_SITA',
+    'SURAT_PERINTAH_PENYITAAN'
+  ]);
+  const noSprinSita = pickFirstClean(
+    sprinSitaRef.docNo,
+    cleanInput.NO_SPRIN_SITA,
+    cleanInput.no_sprin_sita,
+    activeCase?.no_sprin_sita,
+    activeCase?.references?.no_sprin_sita
+  );
+  const rawTglSprinSita = pickFirstClean(
+    sprinSitaRef.rawDate || sprinSitaRef.formattedDate,
+    cleanInput.TGL_SPRIN_SITA,
+    cleanInput.tgl_sprin_sita,
+    activeCase?.tgl_sprin_sita,
+    activeCase?.references?.tgl_sprin_sita
+  );
+  const tglSprinSita = rawTglSprinSita
+    ? (formatTanggalIndonesia(rawTglSprinSita) || rawTglSprinSita)
+    : '';
+
+  const tempatSuratVal = pickFirstClean(
+    cleanInput.TEMPAT_SURAT,
+    cleanInput.tempat_surat,
+    activeCase?.sprin_loc,
+    'Tirawuta'
+  );
+
+  const baSitaList = extractCaseBaSitaList(scopedDocs, activeCase);
+
+  // =========================================================================
+  // MODE 1: BA_PENYITAAN (S-17.2)
+  // =========================================================================
+  if (cfg.isBaPenyitaan) {
+    const tanggalSitaIso =
+      toIsoDateString(
+        cleanInput.TANGGAL_SITA_ISO ||
+        cleanInput.TANGGAL_BA_SITA_DATE ||
+        cleanInput.TANGGAL_SURAT ||
+        activeRawDate
+      ) || '';
+    const jamRaw = pickFirstClean(cleanInput.JAM_BA_SITA, cleanInput.JAM_BA_SITA_TIME, '10.00');
+    const waktuTags = buildWaktuBATags(tanggalSitaIso, jamRaw, 'BA_SITA', activeRawDate);
+    const tanggalSitaLengkap = tanggalSitaIso ? (formatTanggalIndonesia(tanggalSitaIso) || '') : (effectiveTanggalSurat || '');
+    const lokasiSita = pickFirstClean(cleanInput.LOKASI_SITA, cleanInput.lokasi_sita, activeCase?.locus);
+    const peranPihak = pickFirstClean(cleanInput.PERAN_PIHAK_SITA, cleanInput.peran_pihak_sita, 'Saksi');
+
+    const pihak = normalizePihak9Fields({
+      nama: cleanInput.NAMA_PIHAK_SITA || cleanInput.nama_pihak_sita,
+      nik: cleanInput.NIK_PIHAK_SITA || cleanInput.nik_pihak_sita,
+      jenis_kelamin: cleanInput.JK_PIHAK_SITA || cleanInput.jk_pihak_sita,
+      ttl: cleanInput.TTL_PIHAK_SITA || cleanInput.ttl_pihak_sita,
+      pekerjaan: cleanInput.PEKERJAAN_PIHAK_SITA || cleanInput.pekerjaan_pihak_sita,
+      kewarganegaraan: cleanInput.KEWARGANEGARAAN_PIHAK_SITA || cleanInput.kewarganegaraan_pihak_sita,
+      pendidikan: cleanInput.PENDIDIKAN_PIHAK_SITA || cleanInput.pendidikan_pihak_sita,
+      agama: cleanInput.AGAMA_PIHAK_SITA || cleanInput.agama_pihak_sita,
+      alamat: cleanInput.ALAMAT_PIHAK_SITA || cleanInput.alamat_pihak_sita
+    });
+
+    const bbStrings = normalizeSitaEvidenceArray(cleanInput.BARANG_BUKTI_SITA ?? cleanInput.barang_bukti_sita ?? []);
+    const bbLoop = bbStrings.length > 0
+      ? bbStrings.map((u, idx) => ({ NO_BB: idx + 1, no_bb: idx + 1, URAIAN_BARANG: u, uraian_barang: u }))
+      : (forFormUi ? [] : [{ NO_BB: 1, no_bb: 1, URAIAN_BARANG: '........................................', uraian_barang: '........................................' }]);
+
+    return {
+      NOMOR_SURAT: '',
+      NO_SPRIN_SITA: noSprinSita,
+      TGL_SPRIN_SITA: tglSprinSita,
+      HARI_BA_SITA: waktuTags.HARI_BA_SITA || '',
+      TANGGAL_BA_SITA: waktuTags.TANGGAL_BA_SITA || '',
+      BULAN_BA_SITA: waktuTags.BULAN_BA_SITA || '',
+      TAHUN_BA_SITA: waktuTags.TAHUN_BA_SITA || '',
+      TERBILANG_TAHUN_BA_SITA: waktuTags.TERBILANG_TAHUN_BA_SITA || '',
+      TANGGAL_SITA_LENGKAP: tanggalSitaLengkap,
+      JAM_BA_SITA: waktuTags.JAM_BA_SITA || formatJamPolri(jamRaw) || '10.00',
+      LOKASI_SITA: lokasiSita,
+      TEMPAT_SURAT: tempatSuratVal,
+      PERAN_PIHAK_SITA: peranPihak,
+      NAMA_PIHAK_SITA: pihak.nama,
+      NIK_PIHAK_SITA: pihak.nik,
+      JK_PIHAK_SITA: pihak.jenis_kelamin,
+      TTL_PIHAK_SITA: pihak.ttl,
+      PEKERJAAN_PIHAK_SITA: pihak.pekerjaan,
+      KEWARGANEGARAAN_PIHAK_SITA: pihak.kewarganegaraan,
+      PENDIDIKAN_PIHAK_SITA: pihak.pendidikan,
+      AGAMA_PIHAK_SITA: pihak.agama,
+      ALAMAT_PIHAK_SITA: pihak.alamat,
+      NAMA_SAKSI_1: String(cleanInput.NAMA_SAKSI_1 || cleanInput.nama_saksi_1 || '').trim(),
+      PEKERJAAN_SAKSI_1: String(cleanInput.PEKERJAAN_SAKSI_1 || cleanInput.pekerjaan_saksi_1 || '').trim(),
+      ALAMAT_SAKSI_1: String(cleanInput.ALAMAT_SAKSI_1 || cleanInput.alamat_saksi_1 || '').trim(),
+      NAMA_SAKSI_2: String(cleanInput.NAMA_SAKSI_2 || cleanInput.nama_saksi_2 || '').trim(),
+      PEKERJAAN_SAKSI_2: String(cleanInput.PEKERJAAN_SAKSI_2 || cleanInput.pekerjaan_saksi_2 || '').trim(),
+      ALAMAT_SAKSI_2: String(cleanInput.ALAMAT_SAKSI_2 || cleanInput.alamat_saksi_2 || '').trim(),
+      BARANG_BUKTI_SITA: bbLoop
+    };
+  }
+
+  // =========================================================================
+  // MODE 2: SURAT_TANDA_PENERIMAAN (S-17.1) — Warisan 1-ke-1 dari BA Penyitaan terpilih
+  // =========================================================================
+  if (cfg.isStp) {
+    const sourceBaId = String(cleanInput.SOURCE_BA_SITA_ID || cleanInput.source_ba_sita_id || '').trim();
+    const sourceBa =
+      (sourceBaId ? baSitaList.find((b) => b.ba_sita_id === sourceBaId || b.doc_id === sourceBaId) : null) ||
+      baSitaList[baSitaList.length - 1] ||
+      null;
+
+    const pihak = sourceBa
+      ? sourceBa.pihak_sita
+      : normalizePihak9Fields({
+          nama: cleanInput.NAMA_PIHAK_SITA,
+          nik: cleanInput.NIK_PIHAK_SITA,
+          jenis_kelamin: cleanInput.JK_PIHAK_SITA,
+          ttl: cleanInput.TTL_PIHAK_SITA,
+          pekerjaan: cleanInput.PEKERJAAN_PIHAK_SITA,
+          kewarganegaraan: cleanInput.KEWARGANEGARAAN_PIHAK_SITA,
+          pendidikan: cleanInput.PENDIDIKAN_PIHAK_SITA,
+          agama: cleanInput.AGAMA_PIHAK_SITA,
+          alamat: cleanInput.ALAMAT_PIHAK_SITA
+        });
+
+    const bbStrings = sourceBa
+      ? sourceBa.barang_bukti_sita
+      : normalizeSitaEvidenceArray(cleanInput.BARANG_BUKTI_SITA ?? cleanInput.barang_bukti_sita ?? []);
+    const bbLoop = bbStrings.length > 0
+      ? bbStrings.map((u, idx) => ({ NO_BB: idx + 1, no_bb: idx + 1, URAIAN_BARANG: u, uraian_barang: u }))
+      : (forFormUi ? [] : [{ NO_BB: 1, no_bb: 1, URAIAN_BARANG: '........................................', uraian_barang: '........................................' }]);
+
+    const stpDateIso = toIsoDateString(cleanInput.TANGGAL_SURAT || activeRawDate || sourceBa?.tanggal_sita_iso) || '';
+    const stpDateText = stpDateIso ? (formatTanggalIndonesia(stpDateIso) || '') : (effectiveTanggalSurat || sourceBa?.tanggal_sita_lengkap || '');
+
+    return {
+      NOMOR_SURAT: '',
+      NO_SPRIN_SITA: noSprinSita,
+      TGL_SPRIN_SITA: tglSprinSita,
+      TEMPAT_SURAT: pickFirstClean(cleanInput.TEMPAT_SURAT, sourceBa?.tempat_surat, tempatSuratVal),
+      TANGGAL_SURAT: stpDateText,
+      TANGGAL_SITA_LENGKAP: sourceBa?.tanggal_sita_lengkap || stpDateText,
+      LOKASI_SITA: sourceBa?.lokasi_sita || pickFirstClean(cleanInput.LOKASI_SITA),
+      PERAN_PIHAK_SITA: sourceBa?.peran_pihak_sita || 'Saksi',
+      NAMA_PIHAK_SITA: pihak.nama,
+      NIK_PIHAK_SITA: pihak.nik,
+      JK_PIHAK_SITA: pihak.jenis_kelamin,
+      TTL_PIHAK_SITA: pihak.ttl,
+      PEKERJAAN_PIHAK_SITA: pihak.pekerjaan,
+      KEWARGANEGARAAN_PIHAK_SITA: pihak.kewarganegaraan,
+      PENDIDIKAN_PIHAK_SITA: pihak.pendidikan,
+      AGAMA_PIHAK_SITA: pihak.agama,
+      ALAMAT_PIHAK_SITA: pihak.alamat,
+      NAMA_SAKSI_1: sourceBa ? sourceBa.saksi_1.nama : String(cleanInput.NAMA_SAKSI_1 || '').trim(),
+      PEKERJAAN_SAKSI_1: sourceBa ? sourceBa.saksi_1.pekerjaan : String(cleanInput.PEKERJAAN_SAKSI_1 || '').trim(),
+      ALAMAT_SAKSI_1: sourceBa ? sourceBa.saksi_1.alamat : String(cleanInput.ALAMAT_SAKSI_1 || '').trim(),
+      NAMA_SAKSI_2: sourceBa ? sourceBa.saksi_2.nama : String(cleanInput.NAMA_SAKSI_2 || '').trim(),
+      PEKERJAAN_SAKSI_2: sourceBa ? sourceBa.saksi_2.pekerjaan : String(cleanInput.PEKERJAAN_SAKSI_2 || '').trim(),
+      ALAMAT_SAKSI_2: sourceBa ? sourceBa.saksi_2.alamat : String(cleanInput.ALAMAT_SAKSI_2 || '').trim(),
+      BARANG_BUKTI_SITA: bbLoop
+    };
+  }
+
+  // =========================================================================
+  // MODE 3: PERMOHONAN_PERSETUJUAN_SITA (S-17.3) — Bundel Multi-BA + Tenggat 5 Hari
+  // =========================================================================
+  const explicitSelectedIds = Array.isArray(cleanInput.SELECTED_BA_SITA_IDS)
+    ? cleanInput.SELECTED_BA_SITA_IDS.map((x) => String(x || '').trim()).filter(Boolean)
+    : (Array.isArray(cleanInput.selected_ba_sita_ids)
+      ? cleanInput.selected_ba_sita_ids.map((x) => String(x || '').trim()).filter(Boolean)
+      : null);
+
+  const selectedBas = explicitSelectedIds !== null
+    ? baSitaList.filter((ba) => explicitSelectedIds.includes(ba.ba_sita_id) || (ba.doc_id && explicitSelectedIds.includes(ba.doc_id)))
+    : baSitaList;
+
+  const gabunganLokasiSita = formatGabunganLokasiSita(selectedBas.map((ba) => ba.lokasi_sita));
+
+  const daftarBaSita = selectedBas.map((ba, idx) => ({
+    NO_URUT_BA: idx + 1,
+    no_urut_ba: idx + 1,
+    ba_sita_id: ba.ba_sita_id,
+    PERAN_PIHAK_SITA: ba.peran_pihak_sita || 'Saksi',
+    peran_pihak_sita: ba.peran_pihak_sita || 'Saksi',
+    NAMA_PIHAK_SITA: ba.pihak_sita.nama,
+    NIK_PIHAK_SITA: ba.pihak_sita.nik,
+    JK_PIHAK_SITA: ba.pihak_sita.jenis_kelamin,
+    TTL_PIHAK_SITA: ba.pihak_sita.ttl,
+    PEKERJAAN_PIHAK_SITA: ba.pihak_sita.pekerjaan,
+    KEWARGANEGARAAN_PIHAK_SITA: ba.pihak_sita.kewarganegaraan,
+    PENDIDIKAN_PIHAK_SITA: ba.pihak_sita.pendidikan,
+    AGAMA_PIHAK_SITA: ba.pihak_sita.agama,
+    ALAMAT_PIHAK_SITA: ba.pihak_sita.alamat,
+    TANGGAL_BA_SITA: ba.tanggal_sita_lengkap,
+    tanggal_ba_sita: ba.tanggal_sita_lengkap,
+    LOKASI_SITA: ba.lokasi_sita,
+    BARANG_BUKTI_SITA: (ba.barang_bukti_sita.length > 0
+      ? ba.barang_bukti_sita
+      : ['........................................']
+    ).map((uraian, bbIdx) => ({
+      NO_BB: bbIdx + 1,
+      no_bb: bbIdx + 1,
+      URAIAN_BARANG: stripLeadingEvidenceNumber(uraian),
+      uraian_barang: stripLeadingEvidenceNumber(uraian)
+    }))
+  }));
+
+  const fallbackSaksiDasar = selectedBas[0]?.pihak_sita || {};
+  const saksiDasar = normalizePihak9Fields(
+    {
+      nama: cleanInput.NAMA_SAKSI_DASAR || cleanInput.nama_saksi_dasar,
+      nik: cleanInput.NIK_SAKSI_DASAR || cleanInput.nik_saksi_dasar,
+      jenis_kelamin: cleanInput.JK_SAKSI_DASAR || cleanInput.jk_saksi_dasar,
+      ttl: cleanInput.TTL_SAKSI_DASAR || cleanInput.ttl_saksi_dasar,
+      pekerjaan: cleanInput.PEKERJAAN_SAKSI_DASAR || cleanInput.pekerjaan_saksi_dasar,
+      kewarganegaraan: cleanInput.KEWARGANEGARAAN_SAKSI_DASAR || cleanInput.kewarganegaraan_saksi_dasar,
+      pendidikan: cleanInput.PENDIDIKAN_SAKSI_DASAR || cleanInput.pendidikan_saksi_dasar,
+      agama: cleanInput.AGAMA_SAKSI_DASAR || cleanInput.agama_saksi_dasar,
+      alamat: cleanInput.ALAMAT_SAKSI_DASAR || cleanInput.alamat_saksi_dasar
+    },
+    fallbackSaksiDasar
+  );
+
+  const rawSuratDateForUpper = pickFirstClean(effectiveTanggalSurat, activeRawDate, cleanInput.TANGGAL_SURAT);
+  const suratDateIsoForUpper = toIsoDateString(rawSuratDateForUpper);
+  const suratDateFormatted = suratDateIsoForUpper
+    ? (formatTanggalIndonesia(suratDateIsoForUpper) || rawSuratDateForUpper)
+    : (rawSuratDateForUpper ? (formatTanggalIndonesia(rawSuratDateForUpper) || rawSuratDateForUpper) : '');
+  const rawResumeDate = pickFirstClean(cleanInput.TANGGAL_RESUME, cleanInput.TANGGAL_RESUME_DATE, activeRawDate);
+  const resumeDateIso = toIsoDateString(rawResumeDate);
+  const tanggalResumeFormatted = resumeDateIso
+    ? (formatTanggalIndonesia(resumeDateIso) || rawResumeDate)
+    : (rawResumeDate ? (formatTanggalIndonesia(rawResumeDate) || rawResumeDate) : suratDateFormatted);
+
+  return {
+    NO_SPRIN_SITA: noSprinSita,
+    TGL_SPRIN_SITA: tglSprinSita,
+    TEMPAT_SURAT: tempatSuratVal,
+    TUJUAN_SURAT: pickFirstClean(cleanInput.TUJUAN_SURAT, 'KETUA PENGADILAN NEGERI KOLAKA'),
+    ALAMAT_TUJUAN: pickFirstClean(cleanInput.ALAMAT_TUJUAN, 'Kolaka'),
+    TANGGAL_SURAT_UPPER: String(suratDateFormatted || '').toUpperCase(),
+    TANGGAL_RESUME: tanggalResumeFormatted,
+    GABUNGAN_LOKASI_SITA: gabunganLokasiSita,
+    NAMA_SAKSI_DASAR: saksiDasar.nama,
+    NIK_SAKSI_DASAR: saksiDasar.nik,
+    JK_SAKSI_DASAR: saksiDasar.jenis_kelamin,
+    TTL_SAKSI_DASAR: saksiDasar.ttl,
+    PEKERJAAN_SAKSI_DASAR: saksiDasar.pekerjaan,
+    KEWARGANEGARAAN_SAKSI_DASAR: saksiDasar.kewarganegaraan,
+    PENDIDIKAN_SAKSI_DASAR: saksiDasar.pendidikan,
+    AGAMA_SAKSI_DASAR: saksiDasar.agama,
+    ALAMAT_SAKSI_DASAR: saksiDasar.alamat,
+    DAFTAR_BA_SITA: daftarBaSita
+  };
+}

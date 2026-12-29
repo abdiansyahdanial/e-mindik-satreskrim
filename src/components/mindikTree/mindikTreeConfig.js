@@ -5,7 +5,8 @@ import {
 import {
   toCanonicalMindikCode,
   resolveLatestArchiveDoc,
-  isValidOfficialDocNumber
+  isValidOfficialDocNumber,
+  isNoNumberArchiveCode
 } from '../../constants/mindikChainRegistry.js';
 import {
   getIssuedDocumentForSuspect,
@@ -414,7 +415,7 @@ export const MINDIK_TREE_STAGES = [
       {
         id: 'BRANCH_3_PENYITAAN',
         title: 'Penyitaan & Bungkus/Segel Barang Bukti',
-        subtitle: 'Sprin Penyitaan Umum (6), Pembungkusan & Penyegelan BB (11), Izin & Titip Rawat BB',
+        subtitle: 'Sprin Penyitaan Umum (6), BA Penyitaan (S-17.2), STP (S-17.1), Persetujuan KPN 5 Hari (S-17.3), Bungkus/Segel & Titip Rawat BB',
         isPrimaryDescendant: false,
         progressiveChain: false,
         requiresParentDocs: ['SPRIN_SIDIK'],
@@ -423,6 +424,24 @@ export const MINDIK_TREE_STAGES = [
             code: 'SPRIN_SITA_UMUM',
             badge: 'SP.Sita (6)',
             shortTitle: 'Surat Perintah Penyitaan Umum'
+          },
+          {
+            code: 'BA_PENYITAAN',
+            badge: 'S-17.2 (BA Sita)',
+            shortTitle: 'Berita Acara Penyitaan (Multi-BA)',
+            requiresDocs: ['SPRIN_SITA_UMUM']
+          },
+          {
+            code: 'SURAT_TANDA_PENERIMAAN',
+            badge: 'S-17.1 (STP)',
+            shortTitle: 'Surat Tanda Penerimaan Barang Bukti',
+            requiresDocs: ['BA_PENYITAAN']
+          },
+          {
+            code: 'PERMOHONAN_PERSETUJUAN_SITA',
+            badge: 'S-17.3 (KPN 5 Hari)',
+            shortTitle: 'Permohonan Persetujuan Penyitaan ke KPN',
+            requiresDocs: ['SPRIN_SITA_UMUM', 'BA_PENYITAAN']
           },
           {
             code: 'SPRIN_BUNGKUS_SEGEL',
@@ -1222,7 +1241,9 @@ export const PARENT_TO_AUTO_OPEN_BRANCH = {
   DAFTAR_PENCARIAN_ORANG_DPO: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPO', message: 'Turunan DPO (Bantuan Satker, BA Pencarian/Serah Diri & Pencabutan) kini terbuka.' },
   PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPO', message: 'Surat Pemberitahuan Pencabutan DPO ke Satker Lain kini terbuka.' },
   DAFTAR_PENCARIAN_BARANG_DPB: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPB', message: 'Turunan DPB (Bantuan Satker, BA Pencarian/Penyerahan & Pencabutan) kini terbuka.' },
-  PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPB', message: 'Surat Pemberitahuan Pencabutan DPB ke Satker Lain kini terbuka.' }
+  PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_DPB', message: 'Surat Pemberitahuan Pencabutan DPB ke Satker Lain kini terbuka.' },
+  SPRIN_SITA_UMUM: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_PENYITAAN', message: 'BA Penyitaan (S-17.2) kini terbuka di bawah Surat Perintah Penyitaan Umum.' },
+  BA_PENYITAAN: { stageId: 'STAGE_3_PANGGIL_GELEDAH_SITA', branchId: 'BRANCH_3_PENYITAAN', message: 'Surat Tanda Penerimaan (S-17.1) & Permohonan Persetujuan Penyitaan ke KPN (S-17.3) kini terbuka.' }
 };
 
 /**
@@ -1270,9 +1291,9 @@ function isRefRequirementMet({
     if (isValidOfficialDocNumber(noSidik)) return true;
   }
 
-  // Cek arsip tersimpan (termasuk row Supabase resmi yang sudah punya id + nomor non-placeholder)
+  // Cek arsip tersimpan (termasuk dokumen tanpa nomor seperti BA_PENYITAAN / STP)
   const persisted = resolveLatestArchiveDoc(safeDocs, candidateCodes, true);
-  if (persisted && persisted.id && isValidOfficialDocNumber(persisted.doc_number || persisted.nomor_surat)) {
+  if (persisted && (isNoNumberArchiveCode(reqCode) || (persisted.id && isValidOfficialDocNumber(persisted.doc_number || persisted.nomor_surat)))) {
     return true;
   }
 
@@ -1316,7 +1337,7 @@ export function evaluateTreeDocStatus({
         canonicalCode === 'SPRIN_SIDIK' ? ['SPRIN_SIDIK', 'SPRIN_SIDIK_MORE_5'] : [canonicalCode],
         true
       );
-      if (persisted && persisted.id && isValidOfficialDocNumber(persisted.doc_number || persisted.nomor_surat)) {
+      if (persisted && (isNoNumberArchiveCode(canonicalCode) || (persisted.id && isValidOfficialDocNumber(persisted.doc_number || persisted.nomor_surat)))) {
         issuedDoc = persisted;
       }
     }

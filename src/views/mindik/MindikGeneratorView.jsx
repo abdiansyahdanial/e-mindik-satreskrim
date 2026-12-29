@@ -122,7 +122,13 @@ import {
   getRjSp3BatchConfig,
   resolveRjSp3BatchTagValues,
   RJ_SP3_BATCH_TAG_KEYS,
-  RJ_SP3_PERSIST_ONLY_KEYS
+  RJ_SP3_PERSIST_ONLY_KEYS,
+  PENYITAAN_S17_TAG_KEYS,
+  isPenyitaanNoNumberCode,
+  getPenyitaanS17Config,
+  buildPenyitaanArchiveMeta,
+  extractCaseBaSitaList,
+  stripLeadingEvidenceNumber
 } from '../../services/mindikGenerator';
 import { TwoWitnessBaCards } from '../../components/mindik/PersonIdentity11Form';
 import Tahap6FormPanel from '../../components/mindik/Tahap6FormPanel';
@@ -130,6 +136,7 @@ import Tahap7FormPanel from '../../components/mindik/Tahap7FormPanel';
 import Tahap8FormPanel from '../../components/mindik/Tahap8FormPanel';
 import SpdpVarianFormPanel from '../../components/mindik/SpdpVarianFormPanel';
 import RjSp3FormPanel from '../../components/mindik/RjSp3FormPanel';
+import PenyitaanFormPanel from '../../components/mindik/PenyitaanFormPanel';
 import {
   MINDIK_PRESETS
 } from '../../constants/mindikPresets';
@@ -1975,7 +1982,8 @@ export default function MindikGeneratorView({
     );
 
     const isBaHakNoNumInit = isBaHakNoNumberCode(canonicalCode);
-    const targetNumber = isBaHakNoNumInit
+    const isPenyitaanNoNumInit = isPenyitaanNoNumberCode(canonicalCode);
+    const targetNumber = (isBaHakNoNumInit || isPenyitaanNoNumInit)
       ? ''
       : ((existingValidDoc && existingValidDoc.doc_number)
         ? existingValidDoc.doc_number
@@ -2975,6 +2983,39 @@ export default function MindikGeneratorView({
   const baHakRoleRef = useRef('Saksi');
 
   const baHakIsNoNumber = isBaHakNoNumberCode(activeCanonicalCode);
+  const penyitaanIsNoNumber = isPenyitaanNoNumberCode(activeCanonicalCode);
+  const isDocNoNumber = baHakIsNoNumber || penyitaanIsNoNumber;
+  const activePenyitaanCfg = useMemo(
+    () => getPenyitaanS17Config(currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode, currentTemplate?.title || currentTemplate?.name || ''),
+    [currentTemplate, activeCanonicalCode]
+  );
+  const penyitaanValidationMessage = useMemo(() => {
+    if (!activePenyitaanCfg.isPenyitaanS17Doc) return '';
+    if (activePenyitaanCfg.isBaPenyitaan) {
+      const rawBb = formValues.BARANG_BUKTI_SITA;
+      const items = Array.isArray(rawBb)
+        ? rawBb.map((x) => stripLeadingEvidenceNumber(typeof x === 'object' ? (x?.URAIAN_BARANG || x?.uraian || '') : x)).filter(Boolean)
+        : (typeof rawBb === 'string' ? rawBb.split(/\r?\n/).map(stripLeadingEvidenceNumber).filter(Boolean) : []);
+      if (items.length === 0) {
+        return 'Isi minimal 1 uraian barang bukti pada BA Penyitaan sebelum menyimpan atau mengunduh.';
+      }
+    }
+    if (activePenyitaanCfg.isStp) {
+      const baListNow = extractCaseBaSitaList(activeCaseDocs, currentCase);
+      if (baListNow.length === 0) {
+        return 'Buat dan simpan minimal 1 arsip BA Penyitaan (S-17.2) terlebih dahulu sebelum membuat STP (S-17.1).';
+      }
+    }
+    if (activePenyitaanCfg.isPersetujuanKpn) {
+      const selIds = Array.isArray(formValues.SELECTED_BA_SITA_IDS) ? formValues.SELECTED_BA_SITA_IDS : [];
+      const baListNow = extractCaseBaSitaList(activeCaseDocs, currentCase);
+      const validMatched = baListNow.filter((b) => selIds.includes(b.ba_sita_id) || (b.doc_id && selIds.includes(b.doc_id)));
+      if (validMatched.length === 0) {
+        return 'Centang minimal 1 arsip BA Penyitaan sebelum menyimpan atau mengunduh Surat Permohonan Persetujuan Penyitaan.';
+      }
+    }
+    return '';
+  }, [activePenyitaanCfg, formValues.BARANG_BUKTI_SITA, formValues.SELECTED_BA_SITA_IDS, activeCaseDocs, currentCase]);
   const s383IsWitnessFlow = isBaHakSubjectFlowCode(activeCanonicalCode);
   const s383IsWomen = isBaHakAdditionalCode(activeCanonicalCode);
   const baHakActiveRole = getDefaultRoleForBaHakCode(activeCanonicalCode) || baHakSelectedRole || 'Saksi';
@@ -3292,7 +3333,7 @@ export default function MindikGeneratorView({
   }, [activeCanonicalCode, currentTemplate, formValues.TANGGAL_SURAT, currentCase, activeCaseDocs]);
 
   const supportsNoUrutHelper = useMemo(() => {
-    if (baHakIsNoNumber) return false;
+    if (isDocNoNumber) return false;
     const currentNo = String(formValues.NOMOR_SURAT || '');
     return (
       /(\.{3,}|\u2026+|\/\s+\/)/.test(activeNumberPattern) ||
@@ -3300,7 +3341,7 @@ export default function MindikGeneratorView({
       ROMAN_MONTH_PATTERN.test(currentNo) ||
       /^(.*?\/)\d{1,3}[A-Za-z]?\/.*$/.test(currentNo)
     );
-  }, [baHakIsNoNumber, activeNumberPattern, formValues.NOMOR_SURAT]);
+  }, [isDocNoNumber, activeNumberPattern, formValues.NOMOR_SURAT]);
 
   // Reset & sinkronkan No. Urut + filter kategori + auto-select subjek relevan saat template/perkara aktif berubah
   useEffect(() => {
@@ -4107,8 +4148,12 @@ export default function MindikGeneratorView({
     }
     const s383SaveContext = { ...s383ContextRef.current };
     if (!await verifyS383FinalAction()) return false;
-    const docNoCandidate = baHakIsNoNumber ? '' : (formValues.NOMOR_SURAT || formValues.doc_no || formValues.NO_SURAT || '');
-    if (!baHakIsNoNumber && !isValidOfficialDocNumber(docNoCandidate)) {
+    if (penyitaanValidationMessage) {
+      setFeedbackNotice({ type: 'warning', message: penyitaanValidationMessage });
+      return false;
+    }
+    const docNoCandidate = isDocNoNumber ? '' : (formValues.NOMOR_SURAT || formValues.doc_no || formValues.NO_SURAT || '');
+    if (!isDocNoNumber && !isValidOfficialDocNumber(docNoCandidate)) {
       setFeedbackNotice({
         type: 'warning',
         message: 'Nomor Surat Resmi belum valid atau masih mengandung placeholder "....". Isi No. Urut / Nomor Surat sebelum menyimpan ke arsip.'
@@ -4404,8 +4449,20 @@ export default function MindikGeneratorView({
         savedDetentionMeta.TEMPAT_HAN = tempatHanSave;
       }
 
+      const newDocId = crypto.randomUUID();
+      const penyitaanSaveCfg = getPenyitaanS17Config(tplCode || canonicalCode, tplTitle);
+      const penyitaanMetaForSave = penyitaanSaveCfg.isPenyitaanS17Doc
+        ? buildPenyitaanArchiveMeta({
+            canonicalCode,
+            docId: newDocId,
+            formValues,
+            activeCaseDocs,
+            activeCase: currentCase
+          })
+        : null;
+
       const dbDocumentPayload = {
-        id: crypto.randomUUID(),
+        id: newDocId,
         case_id: String(currentCase.id),
         template_id: currentTemplate.id ? String(currentTemplate.id) : null,
         template_code: canonicalCode,
@@ -4414,6 +4471,20 @@ export default function MindikGeneratorView({
         meta_values: {
           ...cleanFormValuesForMeta,
           ...savedDetentionMeta,
+          ...(penyitaanMetaForSave ? {
+            penyitaan_meta: penyitaanMetaForSave,
+            ...(penyitaanSaveCfg.isBaPenyitaan ? {
+              TANGGAL_SITA_ISO: penyitaanMetaForSave.tanggal_sita_iso,
+              TANGGAL_SITA_LENGKAP: penyitaanMetaForSave.tanggal_sita_lengkap,
+              BARANG_BUKTI_SITA: penyitaanMetaForSave.barang_bukti_sita
+            } : {}),
+            ...(penyitaanSaveCfg.isStp ? {
+              source_ba_sita_id: penyitaanMetaForSave.source_ba_sita_id
+            } : {}),
+            ...(penyitaanSaveCfg.isPersetujuanKpn ? {
+              selected_ba_sita_ids: penyitaanMetaForSave.selected_ba_sita_ids
+            } : {})
+          } : {}),
           NOMOR_SURAT: docNo,
           TANGGAL_SURAT: docDate,
           tanggal_surat: docDate,
@@ -4946,10 +5017,14 @@ export default function MindikGeneratorView({
       });
       return;
     }
-    if ((!baHakIsNoNumber && !isValidOfficialDocNumber(formValues.NOMOR_SURAT)) || !formValues.TANGGAL_SURAT) {
+    if (penyitaanValidationMessage) {
+      setFeedbackNotice({ type: 'warning', message: penyitaanValidationMessage });
+      return;
+    }
+    if ((!isDocNoNumber && !isValidOfficialDocNumber(formValues.NOMOR_SURAT)) || !formValues.TANGGAL_SURAT) {
       setFeedbackNotice({
         type: 'warning',
-        message: baHakIsNoNumber
+        message: isDocNoNumber
           ? 'Lengkapi Tanggal Surat terlebih dahulu sebelum menyimpan atau mengunduh .docx.'
           : 'Lengkapi Nomor Surat resmi (tanpa placeholder "....") dan Tanggal Surat sebelum menyimpan atau mengunduh .docx.'
       });
@@ -5016,7 +5091,7 @@ export default function MindikGeneratorView({
             DOC_NO: '',
             doc_no: ''
           }
-        : (baHakIsNoNumber ? { NOMOR_SURAT: '', nomor_surat: '', DOC_NO: '', doc_no: '' } : {});
+        : (isDocNoNumber ? { NOMOR_SURAT: '', nomor_surat: '', DOC_NO: '', doc_no: '' } : {});
       await generateAndDownloadDocx({
         template: currentTemplate,
         activeCase: s383CaseForRender,
@@ -5078,7 +5153,7 @@ export default function MindikGeneratorView({
     enforceMissingTap: !unlockAllPrerequisites
   });
 
-  const hasValidDocNo = baHakIsNoNumber ? true : isValidOfficialDocNumber(formValues.NOMOR_SURAT);
+  const hasValidDocNo = isDocNoNumber ? true : isValidOfficialDocNumber(formValues.NOMOR_SURAT);
   const hasValidDocDate = Boolean(formValues.TANGGAL_SURAT);
   const effectiveChainAllowed = unlockAllPrerequisites || activeChainStatus.allowed;
   const sanitizedChainReason = activeChainStatus.reason || 'Syarat formil KUHAP belum terpenuhi.';
@@ -5087,19 +5162,22 @@ export default function MindikGeneratorView({
     hasValidDocNo &&
     hasValidDocDate &&
     !atasanSignerCheck.missing &&
-    !tapRuleCheck.blocked
+    !tapRuleCheck.blocked &&
+    !penyitaanValidationMessage
   );
   const actionDisabledTooltip = tapRuleCheck.blocked
     ? tapRuleCheck.message
     : atasanSignerCheck.missing
       ? atasanSignerCheck.message
-      : !effectiveChainAllowed
-        ? sanitizedChainReason
-        : !hasValidDocNo
-          ? 'Lengkapi Nomor Surat resmi (tidak boleh mengandung ....).'
-          : !hasValidDocDate
-            ? 'Pilih Tanggal Surat terlebih dahulu.'
-            : '';
+      : penyitaanValidationMessage
+        ? penyitaanValidationMessage
+        : !effectiveChainAllowed
+          ? sanitizedChainReason
+          : !hasValidDocNo
+            ? 'Lengkapi Nomor Surat resmi (tidak boleh mengandung ....).'
+            : !hasValidDocDate
+              ? 'Pilih Tanggal Surat terlebih dahulu.'
+              : '';
 
   return (
     <div
@@ -5697,13 +5775,15 @@ export default function MindikGeneratorView({
                   background: '#161D2A',
                   border: '1px solid rgba(148, 163, 184, 0.16)'
                 }}>
-                  {baHakIsNoNumber ? (
+                  {isDocNoNumber ? (
                     <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '4px' }}>
                       <div style={{ fontSize: '11px', fontWeight: 700, color: '#6EE7B7', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                         Dokumen Tanpa Nomor Surat
                       </div>
                       <div style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.45 }}>
-                        Berita Acara Hak tidak memakai nomor surat. Cukup pilih subjek, lengkapi Tanggal Surat, dan isi uraian BA.
+                        {baHakIsNoNumber
+                          ? 'Berita Acara Hak tidak memakai nomor surat. Cukup pilih subjek, lengkapi Tanggal Surat, dan isi uraian BA.'
+                          : 'Dokumen penyitaan (BA Penyitaan S-17.2 / STP S-17.1) tidak memakai nomor surat. Lengkapi panel penyitaan di bawah dan simpan langsung ke arsip.'}
                       </div>
                     </div>
                   ) : (
@@ -6231,6 +6311,7 @@ export default function MindikGeneratorView({
                   const tahap8UiCfg = getTahap8Config(rawCodeNow || activeCanonicalCode, titleNow);
                   const spdpVarianUiCfg = getSpdpVarianConfig(rawCodeNow || activeCanonicalCode, titleNow);
                   const rjSp3UiCfg = getRjSp3BatchConfig(rawCodeNow || activeCanonicalCode, titleNow);
+                  const penyitaanUiCfg = getPenyitaanS17Config(rawCodeNow || activeCanonicalCode, titleNow);
                   const activeSuspectForShortcut =
                     selectedTargetSubjects.find(s => s && (s._category === 'TERSANGKA' || s._category === 'TERLAPOR')) ||
                     activeSuspect ||
@@ -6413,6 +6494,16 @@ export default function MindikGeneratorView({
                       return true;
                     }
                     if (rjSp3UiCfg.isRjSp3Doc && (RJ_SP3_BATCH_TAG_KEYS.includes(k) || RJ_SP3_PERSIST_ONLY_KEYS.includes(k))) {
+                      return true;
+                    }
+                    if (
+                      penyitaanUiCfg.isPenyitaanS17Doc &&
+                      (PENYITAAN_S17_TAG_KEYS.includes(k) || [
+                        'BARANG_BUKTI_SITA', 'DAFTAR_BA_SITA', 'SOURCE_BA_SITA_ID',
+                        'SELECTED_BA_SITA_IDS', 'TANGGAL_SITA_ISO', 'TANGGAL_RESUME',
+                        'SAKSI_1_TIPE', 'SAKSI_2_TIPE', 'SAKSI_1_PERSONEL_ID', 'SAKSI_2_PERSONEL_ID'
+                      ].includes(k))
+                    ) {
                       return true;
                     }
                     if (
@@ -9190,6 +9281,18 @@ export default function MindikGeneratorView({
     handleInputChange={handleInputChange}
     currentCase={currentCase}
   />
+  {/* PANEL KONDISIONAL MODUL PENYITAAN S-17 (S-17.2 BA PENYITAAN, S-17.1 STP, S-17.3 PERSETUJUAN KPN) */}
+  <PenyitaanFormPanel
+    penyitaanUiCfg={penyitaanUiCfg}
+    currentTemplate={currentTemplate}
+    currentCase={currentCase}
+    activeCaseDocs={activeCaseDocs}
+    allCaseSubjects={allCaseSubjects}
+    directoryInvestigatorsList={directoryInvestigatorsList}
+    formValues={formValues}
+    handleInputChange={handleInputChange}
+    handleBatchInputChange={handleBatchInputChange}
+  />
 
                   {operatorDynamicFields.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -9366,7 +9469,7 @@ export default function MindikGeneratorView({
                 Ringkasan Siap Terbit
               </div>
               <div className="mono" style={{ fontSize: '12px', fontWeight: 700, color: hasValidDocNo ? '#FFFFFF' : '#F59E0B', marginTop: '2px' }}>
-                {baHakIsNoNumber ? 'Tanpa Nomor Surat (BA Hak)' : (formValues.NOMOR_SURAT || 'Nomor belum diisi')}
+                {isDocNoNumber ? (baHakIsNoNumber ? 'Tanpa Nomor Surat (BA Hak)' : 'Tanpa Nomor Surat (Penyitaan S-17)') : (formValues.NOMOR_SURAT || 'Nomor belum diisi')}
                 <span style={{ color: '#94A3B8', fontWeight: 500 }}>
                   {' '}• {formValues.TANGGAL_SURAT ? formatTanggalIndonesia(formValues.TANGGAL_SURAT) : 'Tanggal belum dipilih'}
                 </span>
