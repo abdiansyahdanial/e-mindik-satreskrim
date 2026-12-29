@@ -58,7 +58,8 @@ async function run() {
       evaluateBaSitaDeadline,
       extractCaseBaSitaList,
       getSubmittedBaSitaIds,
-      buildPenyitaanArchiveMeta
+      buildPenyitaanArchiveMeta,
+      resolveActualPeranPihakSita
     } = helpers;
 
     const { normalizeCanonicalTemplateCode, isNoNumberArchiveCode } = chain;
@@ -896,7 +897,303 @@ async function run() {
       console.log('[PASS] Uji 6: Skenario 0 arsip BA Penyitaan (prasyarat & payload STP/S-17.3 bebas crash)');
     }
 
-    console.log('\nSEMUA UJI ALUR PENYITAAN TERPADU S-17 LULUS (6/6 SKENARIO, 0 ERROR).');
+    // =========================================================================
+    // UJI 7 — RESOLUSI PERAN AKTUAL PIHAK SITA (2 TERSANGKA + 1 SAKSI, ARSIP BA LAMA)
+    // =========================================================================
+    {
+      const tskA = {
+        id: 'suspect-v1-s17-u7-1',
+        nama: 'Tersangka Pertama Uji',
+        nik: '7407111111110001',
+        status: 'tersangka'
+      };
+      const tskB = {
+        id: 'suspect-v1-s17-u7-2',
+        nama: 'Tersangka Kedua Uji',
+        nik: '7407111111110002',
+        status: 'tersangka'
+      };
+      const saksiU7 = {
+        id: 'saksi-s17-u7-1',
+        nama: 'Saksi Netral Uji',
+        nik: '7407111111110003',
+        status: 'saksi'
+      };
+      const korbanU7 = {
+        id: 'korban-s17-u7-1',
+        nama: 'Pelapor Korban Uji',
+        nik: '7407111111110004',
+        status: 'pelapor'
+      };
+
+      const case2Tsk1Saksi = {
+        ...baseCase,
+        id: 'CASE-S17-UJI-07',
+        pelapor_name: korbanU7.nama,
+        nama_pelapor: korbanU7.nama,
+        tersangka_list: [tskA, tskB],
+        saksi_list: [saksiU7],
+        pelapor_list: [korbanU7],
+        references: {
+          tersangka_list: [tskA, tskB],
+          saksi_list: [saksiU7],
+          pelapor_list: [korbanU7]
+        }
+      };
+
+      // Verifikasi langsung helper resolveActualPeranPihakSita (id, nik eksak, nama ternormalisasi, valid peran, pelapor, fallback)
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: 'Saksi', pihak_sita: { id: 'suspect-v1-s17-u7-2', nama: 'Nama Berbeda Total' } },
+          case2Tsk1Saksi
+        ),
+        'Tersangka',
+        'Kecocokan ID tersangka wajib mengembalikan Tersangka meski arsip menyimpan Saksi'
+      );
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: 'Saksi', pihak_sita: { nik: '7407111111110002', nama: 'Nama Berbeda NIK Sama' } },
+          case2Tsk1Saksi
+        ),
+        'Tersangka',
+        'Kecocokan NIK eksak tersangka wajib mengembalikan Tersangka meski arsip menyimpan Saksi'
+      );
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: 'Saksi', pihak_sita: { nama: '  tersangka   PERTAMA  uji  ' } },
+          case2Tsk1Saksi
+        ),
+        'Tersangka',
+        'Kecocokan nama ternormalisasi (trim + lowercase + collapse spaces) wajib mengembalikan Tersangka'
+      );
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: 'Korban', pihak_sita: { nama: 'Pihak Korban Lain' } },
+          case2Tsk1Saksi
+        ),
+        'Korban',
+        'Bukan tersangka dengan peran_pihak_sita valid Korban wajib dipertahankan'
+      );
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: '', pihak_sita: { nama: 'pelapor   korban uji' } },
+          case2Tsk1Saksi
+        ),
+        'Korban',
+        'Bukan tersangka tanpa peran tersimpan yang cocok daftar Pelapor/Korban wajib mengembalikan Korban'
+      );
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: 'Saksi', pihak_sita: { nama: saksiU7.nama, nik: saksiU7.nik } },
+          case2Tsk1Saksi
+        ),
+        'Saksi',
+        'Saksi pada perkara wajib tetap Saksi'
+      );
+      assert.equal(
+        resolveActualPeranPihakSita(
+          { peran_pihak_sita: '', pihak_sita: { nama: 'Orang Asing Tidak Terdaftar' } },
+          case2Tsk1Saksi
+        ),
+        'Saksi',
+        'Fallback terakhir wajib Saksi'
+      );
+
+      const sprinSidikU7 = { ...sprinSidikDoc, id: 'doc-u7-sidik', case_id: case2Tsk1Saksi.id };
+      const spdpU7 = { ...spdpDoc, id: 'doc-u7-spdp', case_id: case2Tsk1Saksi.id };
+      const sprinSitaU7 = { ...sprinSitaDoc, id: 'doc-u7-sprin-sita', case_id: case2Tsk1Saksi.id };
+
+      // 3 Arsip BA Sita lama: ketiganya tersimpan dengan label lama 'Saksi'
+      const legacyBaTsk1 = {
+        id: 'ba-u7-tsk-1',
+        case_id: case2Tsk1Saksi.id,
+        template_code: 'BA_PENYITAAN',
+        doc_number: '',
+        doc_title: 'Berita Acara Penyitaan (S-17.2)',
+        meta_values: {
+          TANGGAL_SITA_ISO: '2026-05-04',
+          TANGGAL_SURAT: '2026-05-04',
+          PERAN_PIHAK_SITA: 'Saksi',
+          NAMA_PIHAK_SITA: '  tersangka   PERTAMA  uji ',
+          penyitaan_meta: {
+            ba_sita_id: 'ba-u7-tsk-1',
+            tanggal_sita_iso: '2026-05-04',
+            tanggal_sita_lengkap: '4 Mei 2026',
+            jam_ba_sita: '09.00',
+            lokasi_sita: 'Rumah Tersangka Pertama',
+            tempat_surat: 'Tirawuta',
+            peran_pihak_sita: 'Saksi',
+            pihak_sita: {
+              nama: '  tersangka   PERTAMA  uji ',
+              nik: '',
+              jenis_kelamin: 'Laki-laki',
+              ttl: 'Kolaka Timur, 01 Januari 1990',
+              pekerjaan: 'Swasta',
+              kewarganegaraan: 'Indonesia',
+              pendidikan: 'SMA',
+              agama: 'Islam',
+              alamat: 'Desa Tirawuta'
+            },
+            saksi_1: sPolri1,
+            saksi_2: sPolri2,
+            barang_bukti_sita: ['1 (satu) unit ponsel milik Tersangka Pertama']
+          }
+        },
+        created_at: '2026-05-04T09:00:00Z'
+      };
+
+      const legacyBaTsk2 = {
+        id: 'ba-u7-tsk-2',
+        case_id: case2Tsk1Saksi.id,
+        template_code: 'BA_PENYITAAN',
+        doc_number: '',
+        doc_title: 'Berita Acara Penyitaan (S-17.2)',
+        meta_values: {
+          TANGGAL_SITA_ISO: '2026-05-05',
+          TANGGAL_SURAT: '2026-05-05',
+          PERAN_PIHAK_SITA: 'Saksi',
+          NAMA_PIHAK_SITA: tskB.nama,
+          NIK_PIHAK_SITA: tskB.nik,
+          penyitaan_meta: {
+            ba_sita_id: 'ba-u7-tsk-2',
+            tanggal_sita_iso: '2026-05-05',
+            tanggal_sita_lengkap: '5 Mei 2026',
+            jam_ba_sita: '10.30',
+            lokasi_sita: 'Rumah Tersangka Kedua',
+            tempat_surat: 'Tirawuta',
+            peran_pihak_sita: 'Saksi',
+            pihak_sita: {
+              id: tskB.id,
+              nama: tskB.nama,
+              nik: tskB.nik,
+              jenis_kelamin: 'Laki-laki',
+              ttl: 'Kolaka Timur, 02 Februari 1991',
+              pekerjaan: 'Petani',
+              kewarganegaraan: 'Indonesia',
+              pendidikan: 'SMA',
+              agama: 'Islam',
+              alamat: 'Desa Ladongi'
+            },
+            saksi_1: sPolri1,
+            saksi_2: sSipil1,
+            barang_bukti_sita: ['1 (satu) bilah parang milik Tersangka Kedua']
+          }
+        },
+        created_at: '2026-05-05T10:30:00Z'
+      };
+
+      const legacyBaSaksi = {
+        id: 'ba-u7-saksi-1',
+        case_id: case2Tsk1Saksi.id,
+        template_code: 'BA_PENYITAAN',
+        doc_number: '',
+        doc_title: 'Berita Acara Penyitaan (S-17.2)',
+        meta_values: {
+          TANGGAL_SITA_ISO: '2026-05-06',
+          TANGGAL_SURAT: '2026-05-06',
+          PERAN_PIHAK_SITA: 'Saksi',
+          NAMA_PIHAK_SITA: saksiU7.nama,
+          NIK_PIHAK_SITA: saksiU7.nik,
+          penyitaan_meta: {
+            ba_sita_id: 'ba-u7-saksi-1',
+            tanggal_sita_iso: '2026-05-06',
+            tanggal_sita_lengkap: '6 Mei 2026',
+            jam_ba_sita: '13.00',
+            lokasi_sita: 'Toko Saksi Netral',
+            tempat_surat: 'Tirawuta',
+            peran_pihak_sita: 'Saksi',
+            pihak_sita: {
+              nama: saksiU7.nama,
+              nik: saksiU7.nik,
+              jenis_kelamin: 'Laki-laki',
+              ttl: 'Kendari, 03 Maret 1992',
+              pekerjaan: 'Pedagang',
+              kewarganegaraan: 'Indonesia',
+              pendidikan: 'S1',
+              agama: 'Islam',
+              alamat: 'Desa Rate-Rate'
+            },
+            saksi_1: sPolri1,
+            saksi_2: sSipil2,
+            barang_bukti_sita: ['1 (satu) lembar nota pembelian dari Saksi']
+          }
+        },
+        created_at: '2026-05-06T13:00:00Z'
+      };
+
+      const docsU7 = [sprinSidikU7, spdpU7, sprinSitaU7, legacyBaTsk1, legacyBaTsk2, legacyBaSaksi];
+
+      // Payload S-17.3 wajib menyelesaikan peran kedua tersangka -> 'Tersangka' dan saksi -> 'Saksi'
+      const kpnU7Payload = buildMindikPayload({
+        activeCase: { ...case2Tsk1Saksi, documents: docsU7 },
+        archivedDocs: docsU7,
+        template: { code: 'PERMOHONAN_PERSETUJUAN_SITA', title: 'Surat Permohonan Persetujuan Penyitaan ke KPN (S-17.3)' },
+        formValues: {
+          NOMOR_SURAT: 'B/77/V/RES.1.24./2026/Satreskrim',
+          TANGGAL_SURAT: '2026-05-08',
+          TANGGAL_RESUME: '2026-05-08',
+          TEMPAT_SURAT: 'Tirawuta',
+          TUJUAN_SURAT: 'KETUA PENGADILAN NEGERI KOLAKA',
+          ALAMAT_TUJUAN: 'Kolaka',
+          SELECTED_BA_SITA_IDS: ['ba-u7-tsk-1', 'ba-u7-tsk-2', 'ba-u7-saksi-1']
+        }
+      });
+
+      assert.equal(kpnU7Payload.DAFTAR_BA_SITA.length, 3, 'DAFTAR_BA_SITA U7 wajib memuat 3 blok BA');
+      assert.deepEqual(
+        kpnU7Payload.DAFTAR_BA_SITA.map((r) => ({
+          ba_sita_id: r.ba_sita_id,
+          PERAN_PIHAK_SITA: r.PERAN_PIHAK_SITA,
+          peran_pihak_sita: r.peran_pihak_sita
+        })),
+        [
+          { ba_sita_id: 'ba-u7-tsk-1', PERAN_PIHAK_SITA: 'Tersangka', peran_pihak_sita: 'Tersangka' },
+          { ba_sita_id: 'ba-u7-tsk-2', PERAN_PIHAK_SITA: 'Tersangka', peran_pihak_sita: 'Tersangka' },
+          { ba_sita_id: 'ba-u7-saksi-1', PERAN_PIHAK_SITA: 'Saksi', peran_pihak_sita: 'Saksi' }
+        ],
+        'S-17.3 wajib mencetak PERAN_PIHAK_SITA === "Tersangka" untuk kedua tersangka (meski arsip BA lama menyimpan "Saksi") dan "Saksi" untuk saksi'
+      );
+
+      // STP dari arsip BA lama milik Tersangka juga otomatis menyelesaikan peran ke 'Tersangka'
+      const stpU7Payload = buildMindikPayload({
+        activeCase: { ...case2Tsk1Saksi, documents: docsU7 },
+        archivedDocs: docsU7,
+        template: { code: 'SURAT_TANDA_PENERIMAAN', title: 'Surat Tanda Penerimaan (S-17.1)' },
+        formValues: { SOURCE_BA_SITA_ID: 'ba-u7-tsk-1', TANGGAL_SURAT: '2026-05-04' }
+      });
+      assert.equal(stpU7Payload.PERAN_PIHAK_SITA, 'Tersangka', 'S-17.1 dari arsip BA lama milik tersangka wajib berstatus Tersangka');
+
+      // Render in-memory XML S-17.3 memastikan hasil cetak memuat Tersangka untuk kedua tersangka dan Saksi untuk saksi
+      await mockDb.supabase.from('documents').insert(docsU7);
+      const kpnU7DocRes = await generateDocxBlob({
+        template: {
+          code: 'PERMOHONAN_PERSETUJUAN_SITA',
+          title: 'Surat Permohonan Persetujuan Penyitaan ke KPN (S-17.3)',
+          file_path: 'templates/PERMOHONAN_PERSETUJUAN_SITA.docx'
+        },
+        caseData: { ...case2Tsk1Saksi, documents: docsU7 },
+        activeCase: { ...case2Tsk1Saksi, documents: docsU7 },
+        docDate: '2026-05-08',
+        formValues: {
+          NOMOR_SURAT: 'B/77/V/RES.1.24./2026/Satreskrim',
+          TANGGAL_SURAT: '2026-05-08',
+          TANGGAL_RESUME: '2026-05-08',
+          TEMPAT_SURAT: 'Tirawuta',
+          TUJUAN_SURAT: 'KETUA PENGADILAN NEGERI KOLAKA',
+          ALAMAT_TUJUAN: 'Kolaka',
+          SELECTED_BA_SITA_IDS: ['ba-u7-tsk-1', 'ba-u7-tsk-2', 'ba-u7-saksi-1']
+        }
+      });
+      const kpnU7Xml = extractXmlTextFromDocxUint8(new Uint8Array(await kpnU7DocRes.blob.arrayBuffer()));
+      assert.ok(!/\{[A-Z0-9_#/]+\}/.test(kpnU7Xml), 'XML S-17.3 U7 tidak boleh menyisakan tag mentah');
+      assert.ok(kpnU7Xml.includes('1. Tersangka: tersangka   PERTAMA  uji (4 Mei 2026)'), `Blok 1 wajib Tersangka: ${kpnU7Xml}`);
+      assert.ok(kpnU7Xml.includes('2. Tersangka: Tersangka Kedua Uji (5 Mei 2026)'), `Blok 2 wajib Tersangka: ${kpnU7Xml}`);
+      assert.ok(kpnU7Xml.includes('3. Saksi: Saksi Netral Uji (6 Mei 2026)'), `Blok 3 wajib Saksi: ${kpnU7Xml}`);
+
+      console.log('[PASS] Uji 7: Resolusi peran aktual pihak sita pada perkara 2 Tersangka + 1 Saksi (arsip BA lama tersimpan Saksi -> tercetak Tersangka)');
+    }
+
+    console.log('\nSEMUA UJI ALUR PENYITAAN TERPADU S-17 LULUS (7/7 SKENARIO, 0 ERROR).');
   } finally {
     await server.close();
   }

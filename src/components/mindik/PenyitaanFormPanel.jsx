@@ -48,6 +48,104 @@ function extractSubjectTo9Map(subj, suffix) {
   };
 }
 
+function normalizeSubjectMatchName(val) {
+  const s = String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+}
+
+function normalizeSubjectMatchNik(val) {
+  const s = String(val || '').trim();
+  return (!s || s === '-' || s === 'null' || s === 'undefined') ? '' : s;
+}
+
+function isSubjectInCategoryList(subj, list = []) {
+  if (!subj || typeof subj !== 'object' || !Array.isArray(list) || list.length === 0) return false;
+  const sUid = String(subj._uid || '').trim();
+  const sId = String(subj.id || '').trim();
+  const sNik = normalizeSubjectMatchNik(subj.nik || subj.no_identitas);
+  const sName = normalizeSubjectMatchName(subj.nama || subj.nama_lengkap || subj.name);
+  return list.some((item) => {
+    if (!item || typeof item !== 'object') return false;
+    if (item === subj) return true;
+    if (sUid && item._uid && String(item._uid).trim() === sUid) return true;
+    if (sId && item.id && String(item.id).trim() === sId) return true;
+    const iNik = normalizeSubjectMatchNik(item.nik || item.no_identitas);
+    if (sNik && iNik && sNik === iNik) return true;
+    const iName = normalizeSubjectMatchName(item.nama || item.nama_lengkap || item.name);
+    if (sName && iName && sName === iName) return true;
+    return false;
+  });
+}
+
+function resolveSubjectPeranSita(subj, allCaseSubjects = {}) {
+  if (!subj || typeof subj !== 'object') return 'Saksi';
+  const cat = String(subj._category || '').toUpperCase().trim();
+  const status = String(subj.status || '').toLowerCase().trim();
+  const catLabel = String(subj._categoryLabel || '').toLowerCase().trim();
+
+  if (
+    isSubjectInCategoryList(subj, allCaseSubjects.tersangka) ||
+    cat === 'TERSANGKA' ||
+    status === 'tersangka' ||
+    catLabel === 'tersangka'
+  ) {
+    return 'Tersangka';
+  }
+  if (
+    isSubjectInCategoryList(subj, allCaseSubjects.pelapor) ||
+    cat === 'PELAPOR' ||
+    cat === 'KORBAN' ||
+    status === 'pelapor' ||
+    status === 'korban' ||
+    catLabel.includes('pelapor') ||
+    catLabel.includes('korban')
+  ) {
+    return 'Korban';
+  }
+  if (
+    isSubjectInCategoryList(subj, allCaseSubjects.saksi) ||
+    cat === 'SAKSI' ||
+    status === 'saksi' ||
+    catLabel === 'saksi'
+  ) {
+    return 'Saksi';
+  }
+  return 'Saksi';
+}
+
+function getSubjectRoleBadgeLabel(subj, allCaseSubjects = {}) {
+  const resolvedRole = resolveSubjectPeranSita(subj, allCaseSubjects);
+  const cat = String(subj?._category || '').toUpperCase().trim();
+  if (resolvedRole === 'Saksi' && (cat === 'TERLAPOR' || isSubjectInCategoryList(subj, allCaseSubjects.terlapor))) {
+    return 'Terlapor';
+  }
+  return resolvedRole;
+}
+
+function buildSubjectDropdownPool(roleSubjectPool = [], allCaseSubjects = {}) {
+  const candidates = [
+    ...(Array.isArray(roleSubjectPool) ? roleSubjectPool : []),
+    ...(Array.isArray(allCaseSubjects.tersangka) ? allCaseSubjects.tersangka : []),
+    ...(Array.isArray(allCaseSubjects.terlapor) ? allCaseSubjects.terlapor : []),
+    ...(Array.isArray(allCaseSubjects.saksi) ? allCaseSubjects.saksi : []),
+    ...(Array.isArray(allCaseSubjects.pelapor) ? allCaseSubjects.pelapor : []),
+    ...(Array.isArray(allCaseSubjects.all) ? allCaseSubjects.all : [])
+  ];
+  const deduped = [];
+  const seenUids = new Set();
+  const seenRefs = new Set();
+  candidates.forEach((subj) => {
+    if (!subj || typeof subj !== 'object') return;
+    if (seenRefs.has(subj)) return;
+    const uid = String(subj._uid || '').trim();
+    if (uid && seenUids.has(uid)) return;
+    seenRefs.add(subj);
+    if (uid) seenUids.add(uid);
+    deduped.push(subj);
+  });
+  return deduped;
+}
+
 function normalizeEvidenceRowsForForm(rawVal) {
   if (Array.isArray(rawVal)) {
     const mapped = rawVal.map((item) => {
@@ -199,7 +297,7 @@ export default function PenyitaanFormPanel({
         : peranAktif === 'Korban'
           ? (allCaseSubjects.pelapor || [])
           : (allCaseSubjects.saksi || []);
-    const fallbackAllPool = roleSubjectPool.length > 0 ? roleSubjectPool : (allCaseSubjects.all || []);
+    const subjectDropdownPool = buildSubjectDropdownPool(roleSubjectPool, allCaseSubjects);
 
     const effSitaIso = toIsoDateString(formValues.TANGGAL_SITA_ISO || formValues.TANGGAL_SURAT) || '';
     const effJamSita = formValues.JAM_BA_SITA || '10.00';
@@ -210,6 +308,7 @@ export default function PenyitaanFormPanel({
     const handleResetForNewBa = () => {
       handleBatchInputChange({
         PERAN_PIHAK_SITA: 'Saksi',
+        PIHAK_SITA_ID: '',
         NAMA_PIHAK_SITA: '',
         NIK_PIHAK_SITA: '',
         JK_PIHAK_SITA: 'Laki-laki',
@@ -573,7 +672,7 @@ export default function PenyitaanFormPanel({
 
           <div>
             <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
-              Isi Cepat dari Subjek Berkas Perkara ({peranAktif}) — atau ketik manual di bawah
+              Isi Cepat dari Subjek Berkas Perkara (Peran aktif: {peranAktif}) — atau ketik manual di bawah
             </label>
             <select
               className="form-input"
@@ -581,20 +680,25 @@ export default function PenyitaanFormPanel({
               value=""
               onChange={(e) => {
                 const idx = parseInt(e.target.value, 10);
-                const chosen = fallbackAllPool[idx];
+                const chosen = subjectDropdownPool[idx];
                 if (!chosen) return;
+                const resolvedPeran = resolveSubjectPeranSita(chosen, allCaseSubjects);
                 handleBatchInputChange({
-                  PERAN_PIHAK_SITA: peranAktif,
+                  PERAN_PIHAK_SITA: resolvedPeran,
+                  PIHAK_SITA_ID: chosen.id ? String(chosen.id) : '',
                   ...extractSubjectTo9Map(chosen, 'PIHAK_SITA')
                 });
               }}
             >
-              <option value="">-- Pilih Subjek ({peranAktif}) dari Berkas Perkara --</option>
-              {fallbackAllPool.map((subj, idx) => (
-                <option key={subj._uid || idx} value={idx}>
-                  {subj.nama}{subj.nik && subj.nik !== '-' ? ` • NIK ${subj.nik}` : ''} ({subj._categoryLabel || peranAktif})
-                </option>
-              ))}
+              <option value="">-- Pilih Subjek dari Berkas Perkara (otomatis setel peran) --</option>
+              {subjectDropdownPool.map((subj, idx) => {
+                const roleBadge = getSubjectRoleBadgeLabel(subj, allCaseSubjects);
+                return (
+                  <option key={subj._uid || idx} value={idx}>
+                    [{roleBadge}] {subj.nama}{subj.nik && subj.nik !== '-' ? ` • NIK ${subj.nik}` : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -1199,11 +1303,14 @@ export default function PenyitaanFormPanel({
                   Gunakan Pihak dari BA Terpilih Pertama ({selectedBaObjects[0].pihak_sita.nama})
                 </option>
               )}
-              {saksiDasarPool.map((subj, idx) => (
-                <option key={subj._uid || idx} value={idx}>
-                  {subj.nama} ({subj._categoryLabel || 'Subjek'})
-                </option>
-              ))}
+              {saksiDasarPool.map((subj, idx) => {
+                const roleBadge = getSubjectRoleBadgeLabel(subj, allCaseSubjects);
+                return (
+                  <option key={subj._uid || idx} value={idx}>
+                    [{roleBadge}] {subj.nama}
+                  </option>
+                );
+              })}
             </select>
           </div>
         </div>
