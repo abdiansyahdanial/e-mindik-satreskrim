@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { buildPerson11Tags, normalizeSubjectRecord } from '../../services/mindikGenerator';
+import { Shield, User } from 'lucide-react';
+import {
+  buildPerson11Tags,
+  normalizeSubjectRecord,
+  PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+  PENYITAAN_POLRI_DEFAULT_ALAMAT
+} from '../../services/mindikGenerator';
 
 const STANDARD_11_FIELDS = [
   { keyPrefix: 'NAMA', label: 'Nama Lengkap', type: 'text', placeholder: 'Nama lengkap sesuai KTP/identitas' },
@@ -370,18 +376,272 @@ export default function PersonIdentity11Form({
 }
 
 /**
- * Komponen reusable input / pemilih 2 Saksi Berita Acara
- * (termasuk NIK_SAKSI_1, NIK_SAKSI_2, & optional JABATAN_SAKSI_n).
+ * Komponen reusable input / pemilih 2 Saksi Berita Acara.
+ * - Mode default: form lengkap (termasuk NIK, TTL, Kewarganegaraan, Agama, & optional Jabatan)
+ *   untuk BA di luar keluarga BA Hak (Penangkapan, Penahanan, Penggeledahan, dll.).
+ * - Mode `polri-sipil-3fields` (atau `compactThreeFields={true}`): khusus keluarga BA Hak (S-38.3),
+ *   dengan sakelar Personel Polri vs Saksi Sipil dan hanya 3 isian (Nama, Pekerjaan, Alamat).
  */
 export function TwoWitnessBaCards({
   formValues = {},
   onChangeField,
+  onBatchChange,
   onSelectCaseWitness,
   saksiPool = [],
+  allCaseSubjects = null,
+  directoryInvestigatorsList = [],
   includeJabatan = false,
-  cardTitlePrefix = 'Saksi'
+  cardTitlePrefix = 'Saksi',
+  mode = 'default',
+  compactThreeFields = false
 }) {
   const safeSaksiPool = Array.isArray(saksiPool) ? saksiPool : [];
+  const isPolriSipil3Fields = mode === 'polri-sipil-3fields' || Boolean(compactThreeFields);
+
+  const applyPatch = (patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    if (onBatchChange) {
+      onBatchChange(patch);
+    } else if (onChangeField) {
+      Object.entries(patch).forEach(([k, v]) => onChangeField(k, v));
+    }
+  };
+
+  if (isPolriSipil3Fields) {
+    const safeOfficers = Array.isArray(directoryInvestigatorsList) ? directoryInvestigatorsList : [];
+    const civilianPoolRaw = [
+      ...(Array.isArray(allCaseSubjects?.saksi) ? allCaseSubjects.saksi : safeSaksiPool),
+      ...(Array.isArray(allCaseSubjects?.pelapor) ? allCaseSubjects.pelapor : [])
+    ];
+    const seenCivilianKeys = new Set();
+    const civilianPool = civilianPoolRaw.filter((item) => {
+      if (!item || typeof item !== 'object') return false;
+      const key = String(item._uid || item.id || item.nama || item.nama_lengkap || '').trim().toLowerCase();
+      if (!key || seenCivilianKeys.has(key)) return false;
+      seenCivilianKeys.add(key);
+      return true;
+    });
+
+    const compactInputStyle = {
+      width: '100%',
+      fontSize: '11.5px',
+      padding: '5px 8px',
+      background: '#11161F',
+      borderColor: 'rgba(148, 163, 184, 0.24)',
+      color: '#FFFFFF'
+    };
+
+    return (
+      <div className="grid grid-cols-1 gap-2.5">
+        {[1, 2].map((slotNum) => {
+          const tipeKey = `SAKSI_${slotNum}_TIPE`;
+          const personelIdKey = `SAKSI_${slotNum}_PERSONEL_ID`;
+          const namaKey = `NAMA_SAKSI_${slotNum}`;
+          const kerjaKey = `PEKERJAAN_SAKSI_${slotNum}`;
+          const alamatKey = `ALAMAT_SAKSI_${slotNum}`;
+          const tipe = String(formValues[tipeKey] || 'polri').toLowerCase();
+          const isPolri = tipe === 'polri';
+
+          return (
+            <div
+              key={slotNum}
+              style={{
+                padding: '11px',
+                borderRadius: '8px',
+                background: '#0B0E14',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#FFFFFF', textTransform: 'uppercase' }}>
+                  {cardTitlePrefix} {slotNum}
+                </span>
+                <div style={{ display: 'inline-flex', borderRadius: '999px', overflow: 'hidden', border: '1px solid rgba(148, 163, 184, 0.28)' }}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyPatch({
+                        [tipeKey]: 'polri',
+                        [kerjaKey]: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+                        [alamatKey]: PENYITAAN_POLRI_DEFAULT_ALAMAT,
+                        [`NIK_SAKSI_${slotNum}`]: '',
+                        [`TTL_SAKSI_${slotNum}`]: '',
+                        [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
+                        [`AGAMA_SAKSI_${slotNum}`]: '',
+                        [`JABATAN_SAKSI_${slotNum}`]: ''
+                      })
+                    }
+                    style={{
+                      padding: '3px 10px',
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: isPolri ? '#FF2A2A' : '#11161F',
+                      color: isPolri ? '#FFFFFF' : '#94A3B8'
+                    }}
+                  >
+                    <Shield size={11} />
+                    <span>Personel Polri</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyPatch({
+                        [tipeKey]: 'sipil',
+                        [personelIdKey]: '',
+                        ...(formValues[kerjaKey] === PENYITAAN_POLRI_DEFAULT_PEKERJAAN ? { [kerjaKey]: '' } : {}),
+                        ...(formValues[alamatKey] === PENYITAAN_POLRI_DEFAULT_ALAMAT ? { [alamatKey]: '' } : {})
+                      })
+                    }
+                    style={{
+                      padding: '3px 10px',
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: !isPolri ? '#FF2A2A' : '#11161F',
+                      color: !isPolri ? '#FFFFFF' : '#94A3B8'
+                    }}
+                  >
+                    <User size={11} />
+                    <span>Saksi Sipil</span>
+                  </button>
+                </div>
+              </div>
+
+              {isPolri ? (
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
+                    Pilih Personel Polri ({safeOfficers.length} terdaftar)
+                  </label>
+                  <select
+                    className="form-input"
+                    style={compactInputStyle}
+                    value={formValues[personelIdKey] || ''}
+                    onChange={(e) => {
+                      const selId = e.target.value;
+                      const inv = safeOfficers.find((p) => String(p.id) === String(selId));
+                      if (!inv) {
+                        applyPatch({ [personelIdKey]: '' });
+                        return;
+                      }
+                      applyPatch({
+                        [tipeKey]: 'polri',
+                        [personelIdKey]: String(inv.id),
+                        [namaKey]: inv.nama || inv.fullLabel || '',
+                        [kerjaKey]: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+                        [alamatKey]: PENYITAAN_POLRI_DEFAULT_ALAMAT,
+                        [`NIK_SAKSI_${slotNum}`]: '',
+                        [`TTL_SAKSI_${slotNum}`]: '',
+                        [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
+                        [`AGAMA_SAKSI_${slotNum}`]: '',
+                        [`JABATAN_SAKSI_${slotNum}`]: ''
+                      });
+                    }}
+                  >
+                    <option value="">-- Pilih Personel Polri dari Direktori --</option>
+                    {safeOfficers.map((inv) => (
+                      <option key={inv.id} value={inv.id}>
+                        {inv.fullLabel || inv.nama}{inv.nrp ? ` (NRP ${inv.nrp})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
+                    Isi Cepat dari Saksi Berkas Perkara (Opsional)
+                  </label>
+                  <select
+                    className="form-input"
+                    style={compactInputStyle}
+                    value=""
+                    onChange={(e) => {
+                      const idx = parseInt(e.target.value, 10);
+                      const chosen = civilianPool[idx];
+                      if (!chosen) return;
+                      const norm = normalizeSubjectRecord(chosen, slotNum - 1, 'Saksi') || chosen;
+                      applyPatch({
+                        [tipeKey]: 'sipil',
+                        [personelIdKey]: '',
+                        [namaKey]: norm.nama || chosen.nama || chosen.nama_lengkap || '',
+                        [kerjaKey]: norm.pekerjaan || chosen.pekerjaan || '',
+                        [alamatKey]: norm.alamat || chosen.alamat || '',
+                        [`NIK_SAKSI_${slotNum}`]: '',
+                        [`TTL_SAKSI_${slotNum}`]: '',
+                        [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
+                        [`AGAMA_SAKSI_${slotNum}`]: '',
+                        [`JABATAN_SAKSI_${slotNum}`]: ''
+                      });
+                    }}
+                  >
+                    <option value="">-- Pilih Saksi Sipil dari Perkara atau ketik manual --</option>
+                    {civilianPool.map((s, idx) => (
+                      <option key={s._uid || s.id || idx} value={idx}>
+                        {s.nama_lengkap || s.nama} ({s._categoryLabel || 'Saksi'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="form-label" style={{ fontSize: '10px', color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
+                    Nama Saksi {slotNum}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={compactInputStyle}
+                    value={formValues[namaKey] ?? ''}
+                    onChange={(e) => onChangeField && onChangeField(namaKey, e.target.value)}
+                    placeholder={`Nama lengkap Saksi ${slotNum}`}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10px', color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
+                    Pekerjaan
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={compactInputStyle}
+                    value={formValues[kerjaKey] ?? ''}
+                    onChange={(e) => onChangeField && onChangeField(kerjaKey, e.target.value)}
+                    placeholder={isPolri ? PENYITAAN_POLRI_DEFAULT_PEKERJAAN : 'Pekerjaan saksi'}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '10px', color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
+                    Alamat
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={compactInputStyle}
+                    value={formValues[alamatKey] ?? ''}
+                    onChange={(e) => onChangeField && onChangeField(alamatKey, e.target.value)}
+                    placeholder={isPolri ? PENYITAAN_POLRI_DEFAULT_ALAMAT : 'Alamat saksi'}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

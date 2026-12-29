@@ -1033,51 +1033,44 @@ export const MINDIK_PRESETS = {
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Tsk/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Tersangka", required: true },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Tersangka", required: true }
   ],
   BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI: [
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Saksi/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Saksi", required: true },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Saksi", required: true }
   ],
   BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN: [
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Korban/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true }
   ],
   BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS: [
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Disabilitas/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Penyandang Disabilitas", required: true },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Penyandang Disabilitas", required: true }
   ],
   BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN: [
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Perempuan/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true }
   ],
   BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA: [
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Hak.Lansia/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
-    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Langkah Pemenuhan Hak", type: "textarea", default: "", required: false }
+    { tag: "STATUS_PIHAK_HAK", label: "Status Pihak Penerima Hak", type: "text", default: "Korban", required: true }
   ],
   BA_PEMULIHAN_HAK: [
     { tag: "NOMOR_SURAT", label: "Nomor Berita Acara", type: "text", default: "BA.Pulih.Hak/..../I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Berita Acara", type: "date", default: "... Januari 2026", required: true },
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "NO_SPRIN_PULIH_HAK", label: "No. Sprin Pemulihan Hak", type: "text", default: "", required: false },
-    { tag: "TGL_SPRIN_PULIH_HAK", label: "Tgl. Sprin Pemulihan Hak", type: "date", default: "", required: false },
-    { tag: "URAIAN_PEMENUHAN_HAK", label: "Uraian Pemulihan Hak", type: "textarea", default: "", required: false }
+    { tag: "TGL_SPRIN_PULIH_HAK", label: "Tgl. Sprin Pemulihan Hak", type: "date", default: "", required: false }
   ]
 };
 

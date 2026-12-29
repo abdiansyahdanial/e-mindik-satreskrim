@@ -3439,6 +3439,11 @@ const TAHAP_8_WITNESS_12_KEYS = [
   'NAMA_SAKSI_2', 'NIK_SAKSI_2', 'TTL_SAKSI_2', 'PEKERJAAN_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'ALAMAT_SAKSI_2'
 ];
 
+const TAHAP_8_WITNESS_UI_STATE_KEYS = [
+  'SAKSI_1_TIPE', 'SAKSI_1_PERSONEL_ID',
+  'SAKSI_2_TIPE', 'SAKSI_2_PERSONEL_ID'
+];
+
 const TAHAP_8_PARTY_11_KEYS = ['KORBAN', 'SAKSI', 'PIHAK'].flatMap((suf) =>
   Object.keys(buildPerson11Tags({}, suf))
 );
@@ -3450,7 +3455,8 @@ export const TAHAP_8_SUSPECT_PERSIST_KEYS = Array.from(new Set([
   'JAM_BA_HAK_TIME',
   'NO_PUTUSAN_PRAPID',
   'TGL_PUTUSAN_PRAPID',
-  ...TAHAP_8_WITNESS_12_KEYS
+  ...TAHAP_8_WITNESS_12_KEYS,
+  ...TAHAP_8_WITNESS_UI_STATE_KEYS
 ]));
 
 export const TAHAP_8_CASE_PERSIST_KEYS = Array.from(new Set([
@@ -3459,7 +3465,8 @@ export const TAHAP_8_CASE_PERSIST_KEYS = Array.from(new Set([
   'TANGGAL_BA_HAK_ISO',
   'JAM_BA_HAK_TIME',
   ...TAHAP_8_PARTY_11_KEYS,
-  ...TAHAP_8_WITNESS_12_KEYS
+  ...TAHAP_8_WITNESS_12_KEYS,
+  ...TAHAP_8_WITNESS_UI_STATE_KEYS
 ]));
 
 export const TAHAP_8_PERSIST_KEYS = Array.from(new Set([
@@ -3496,7 +3503,12 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
   const rc = String(templateCode || '').toUpperCase().trim();
   const canon = toCanonicalMindikCode(rc, templateTitle);
 
-  if (canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA' || rc === '16_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA') {
+  if (
+    canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA' ||
+    canon === 'BA_HAK_TSK' ||
+    rc === '16_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA' ||
+    rc === 'BA_BERITAHU_HAK_TSK'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3557,7 +3569,11 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
       needs2Saksi: true
     };
   }
-  if (canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA' || rc === '21_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA') {
+  if (
+    canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA' ||
+    rc === '21_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA' ||
+    rc === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_LANSIA'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3569,7 +3585,11 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
       needs2Saksi: true
     };
   }
-  if (canon === 'BA_PEMULIHAN_HAK' || rc === '22_BA_PEMULIHAN_HAK') {
+  if (
+    canon === 'BA_PEMULIHAN_HAK' ||
+    rc === '22_BA_PEMULIHAN_HAK' ||
+    rc === 'BA_PEMULIHAN_HAK_PASCA_PRAPERADILAN'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3740,8 +3760,8 @@ export function resolveTahap8TagValues({
     }
   });
 
-  // 2. 4 Tag Pemenuhan & Pemulihan Hak
-  resolved.URAIAN_PEMENUHAN_HAK = resolveInputOrSaved('URAIAN_PEMENUHAN_HAK');
+  // 2. 4 Tag Pemenuhan & Pemulihan Hak (URAIAN_PEMENUHAN_HAK tetap pasif string kosong '' tanpa input UI)
+  resolved.URAIAN_PEMENUHAN_HAK = resolveInputOrSaved('URAIAN_PEMENUHAN_HAK') || '';
   resolved.STATUS_PIHAK_HAK = pickFirstClean(
     cleanInput.STATUS_PIHAK_HAK,
     cleanInput.status_pihak_hak,
@@ -3777,6 +3797,14 @@ export function resolveTahap8TagValues({
         resolved[wk] = wVal;
       }
     });
+    if (forFormUi) {
+      TAHAP_8_WITNESS_UI_STATE_KEYS.forEach((uk) => {
+        const uVal = resolveInputOrSaved(uk);
+        if (isClean(uVal)) {
+          resolved[uk] = uVal;
+        }
+      });
+    }
     if (tahap8Cfg.person11Suffix) {
       const p11Keys = Object.keys(buildPerson11Tags({}, tahap8Cfg.person11Suffix));
       p11Keys.forEach((pk) => {

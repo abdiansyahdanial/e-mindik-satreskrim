@@ -26,6 +26,7 @@ export default function Tahap8FormPanel({
   handleBatchInputChange,
   handleSelectSaksiBa,
   allCaseSubjects,
+  directoryInvestigatorsList = [],
   activeSuspect,
   currentCase,
   lockedStatusPihak = ''
@@ -243,10 +244,10 @@ export default function Tahap8FormPanel({
         </div>
       )}
 
-      {/* Status Pihak & Uraian Langkah Pemenuhan / Pemulihan Hak */}
+      {/* Status Pihak Penerima Hak */}
       <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ fontSize: '11px', fontWeight: 800, color: '#7DD3FC' }}>
-          Status Pihak &amp; Langkah Pemenuhan / Pemulihan Hak
+          Status Pihak Penerima Hak
         </div>
         <div>
           <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
@@ -297,30 +298,22 @@ export default function Tahap8FormPanel({
             </>
           )}
         </div>
-        <div>
-          <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 600, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
-            Uraian Langkah Pemenuhan / Pemulihan Hak
-          </label>
-          <textarea
-            rows={3}
-            value={formValues.URAIAN_PEMENUHAN_HAK ?? ''}
-            onChange={(e) => handleInputChange('URAIAN_PEMENUHAN_HAK', e.target.value)}
-            placeholder="Jelaskan langkah pemenuhan/pembacaan/pemulihan hak yang diberikan oleh Penyelidik/Penyidik/Penyidik Pembantu..."
-            className="form-input"
-            style={{ width: '100%', fontSize: '11.5px', padding: '6px 8px', background: '#11161F', borderColor: 'rgba(148, 163, 184, 0.24)', color: '#FFFFFF', resize: 'vertical' }}
-          />
-        </div>
       </div>
 
-      {/* 2 Saksi Pendamping Berita Acara (termasuk NIK_SAKSI_1 & NIK_SAKSI_2) */}
+      {/* 2 Saksi Pendamping Berita Acara (Polri vs Sipil — 3 Isian: Nama, Pekerjaan, Alamat) */}
       {tahap8UiCfg.needs2Saksi && (
         <TwoWitnessBaCards
           formValues={formValues}
           onChangeField={handleInputChange}
+          onBatchChange={handleBatchInputChange}
           onSelectCaseWitness={handleSelectSaksiBa}
           saksiPool={allCaseSubjects?.saksi || []}
+          allCaseSubjects={allCaseSubjects}
+          directoryInvestigatorsList={directoryInvestigatorsList}
           includeJabatan={false}
           cardTitlePrefix="Saksi Pendamping"
+          mode="polri-sipil-3fields"
+          compactThreeFields={true}
         />
       )}
     </div>
