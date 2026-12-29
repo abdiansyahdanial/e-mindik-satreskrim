@@ -14,6 +14,11 @@ import {
   s383HarnessVictims,
   LIFECYCLE_HARNESS_CASE_ID,
   lifecycleHarnessSuspects,
+  PENYITAAN_HARNESS_CASE_ID,
+  penyitaanHarnessPersonnel,
+  penyitaanHarnessWitnesses,
+  penyitaanHarnessSuspects,
+  penyitaanHarnessVictims,
   mockDocumentTemplates,
   setSimulatedMockWriteFailure
 } from './supabase-mock.js';
@@ -45,14 +50,27 @@ const lifecycleCodes = [
   'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA'
 ];
 
+const penyitaanCodes = [
+  'SPRIN_SITA_UMUM',
+  'BA_PENYITAAN',
+  'SURAT_TANDA_PENERIMAAN',
+  'PERMOHONAN_PERSETUJUAN_SITA'
+];
+
 const originBase = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:5187';
 const buildTemplates = (list, category) =>
   list.map((code) => ({
     id: code,
     code,
     template_code: code,
-    title: inventory.find((x) => x.kode === code)?.judul || code,
-    name: inventory.find((x) => x.kode === code)?.judul || code,
+    title:
+      inventory.find((x) => x.kode === code)?.judul ||
+      mockDocumentTemplates.find((x) => x.code === code)?.title ||
+      code,
+    name:
+      inventory.find((x) => x.kode === code)?.judul ||
+      mockDocumentTemplates.find((x) => x.code === code)?.name ||
+      code,
     category,
     file_path: `${originBase}/local-docx/${code}`,
     file_url: `${originBase}/local-docx/${code}`,
@@ -64,9 +82,10 @@ const buildTemplates = (list, category) =>
 const spdpTemplates = buildTemplates(spdpCodes, 'SURAT');
 const s383Templates = buildTemplates(s383Codes, 'BERITA ACARA');
 const lifecycleTemplates = buildTemplates(lifecycleCodes, 'SURAT PERINTAH');
+const penyitaanTemplates = buildTemplates(penyitaanCodes, 'BERITA ACARA');
 const allHarnessTemplates = (() => {
   const byCode = new Map();
-  for (const tpl of [...mockDocumentTemplates, ...spdpTemplates, ...s383Templates, ...lifecycleTemplates]) {
+  for (const tpl of [...mockDocumentTemplates, ...spdpTemplates, ...s383Templates, ...lifecycleTemplates, ...penyitaanTemplates]) {
     if (tpl?.code) byCode.set(tpl.code, tpl);
   }
   return Array.from(byCode.values());
@@ -153,11 +172,43 @@ const lifecycleTestCase = {
   status: 'active'
 };
 
+const penyitaanTestCase = {
+  id: PENYITAAN_HARNESS_CASE_ID,
+  no_lp: 'LP/B/S17/V/2026/SPKT/Polres Koltim',
+  tanggal_lp: '2026-05-01',
+  tindak_pidana: 'Pencurian dengan Pemberatan (Sintetis S-17)',
+  pasal_uu: 'Pasal 363 KUHP (Sintetis)',
+  pelapor_name: 'Korban Delta Penyitaan',
+  terlapor_name: 'Tersangka Gamma Penyitaan',
+  locus: 'Desa Tirawuta, Kab. Kolaka Timur',
+  tempus: '01 Mei 2026, Pukul 09.00 WITA',
+  tersangka_list: penyitaanHarnessSuspects,
+  saksi_list: penyitaanHarnessWitnesses,
+  victims: penyitaanHarnessVictims,
+  pelapor_list: penyitaanHarnessVictims,
+  kasat_nama: 'KASAT SINTETIS S17',
+  kasat_pangkat: 'AKP',
+  kasat_nrp: '78010001',
+  penyidik_1_nama: 'PENYIDIK SINTETIS S17',
+  penyidik_1_pangkat: 'IPDA',
+  penyidik_1_nrp: '85020002',
+  penyidik_1_jabatan: 'Penyidik',
+  investigators: penyitaanHarnessPersonnel.slice(1),
+  references: {
+    saksi_list: penyitaanHarnessWitnesses,
+    tersangka_list: penyitaanHarnessSuspects,
+    victims: penyitaanHarnessVictims,
+    pelapor_list: penyitaanHarnessVictims
+  },
+  status: 'active'
+};
+
 function App() {
   const [mode, setMode] = useState('spdp');
   const [spdpCode, setSpdpCode] = useState(spdpCodes[0]);
   const [s383Code, setS383Code] = useState(s383Codes[0]);
   const [lifecycleCode, setLifecycleCode] = useState(lifecycleCodes[0]);
+  const [penyitaanCode, setPenyitaanCode] = useState('BA_PENYITAAN');
   const [failDocsWrite, setFailDocsWrite] = useState(false);
   const [writeCount, setWriteCount] = useState(0);
 
@@ -178,10 +229,19 @@ function App() {
 
   const isS383 = mode === 's383';
   const isLifecycle = mode === 'lifecycle';
-  const activeTemplates = isS383 ? s383Templates : (isLifecycle ? lifecycleTemplates : spdpTemplates);
-  const activeCase = isS383 ? s383TestCase : (isLifecycle ? lifecycleTestCase : spdpTestCase);
-  const activeCode = isS383 ? s383Code : (isLifecycle ? lifecycleCode : spdpCode);
-  const activeCodes = isS383 ? s383Codes : (isLifecycle ? lifecycleCodes : spdpCodes);
+  const isPenyitaan = mode === 'penyitaan';
+  const activeTemplates = isS383
+    ? s383Templates
+    : (isLifecycle ? lifecycleTemplates : (isPenyitaan ? penyitaanTemplates : spdpTemplates));
+  const activeCase = isS383
+    ? s383TestCase
+    : (isLifecycle ? lifecycleTestCase : (isPenyitaan ? penyitaanTestCase : spdpTestCase));
+  const activeCode = isS383
+    ? s383Code
+    : (isLifecycle ? lifecycleCode : (isPenyitaan ? penyitaanCode : spdpCode));
+  const activeCodes = isS383
+    ? s383Codes
+    : (isLifecycle ? lifecycleCodes : (isPenyitaan ? penyitaanCodes : spdpCodes));
   const selected = activeTemplates.find((t) => t.code === activeCode) || activeTemplates[0];
 
   return (
@@ -209,6 +269,13 @@ function App() {
         >
           Uji Multi-Tersangka &amp; Siklus TAP_TSK
         </button>
+        <button
+          type="button"
+          onClick={() => setMode('penyitaan')}
+          style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #475569', background: isPenyitaan ? '#FF2A2A' : '#1E293B', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+        >
+          Uji Penyitaan S-17
+        </button>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span>Varian</span>
           <select
@@ -216,6 +283,7 @@ function App() {
             onChange={(e) => {
               if (isS383) setS383Code(e.target.value);
               else if (isLifecycle) setLifecycleCode(e.target.value);
+              else if (isPenyitaan) setPenyitaanCode(e.target.value);
               else setSpdpCode(e.target.value);
             }}
             style={{ background: '#0B0E14', color: '#fff', border: '1px solid #475569', borderRadius: 4, padding: '3px 6px' }}
@@ -225,6 +293,11 @@ function App() {
             ))}
           </select>
         </label>
+        {isPenyitaan && (
+          <span style={{ fontSize: 12, color: '#94A3B8' }}>
+            1 SP.Sita (SP.Sita/S17-01) + 2 BA Penyitaan (4 Mei &amp; 11 Mei 2026) + 4 Personel Polri terdaftar. Tulis: <strong style={{ color: '#fff' }}>{writeCount}</strong>
+          </span>
+        )}
         {isLifecycle && (
           <span style={{ fontSize: 12, color: '#94A3B8' }}>
             2 Tersangka Resmi (S.Tap.Tsk/37 &amp; S.Tap.Tsk/38) + 1 Tersangka Menunggu S.Tap.Tsk. Terlapor: 0.
@@ -245,6 +318,7 @@ function App() {
       <MindikGeneratorView
         key={`${mode}_${activeCode}`}
         cases={[activeCase]}
+        personnel={isPenyitaan ? penyitaanHarnessPersonnel : []}
         initialCase={activeCase}
         initialTemplate={selected}
         templates={allHarnessTemplates}

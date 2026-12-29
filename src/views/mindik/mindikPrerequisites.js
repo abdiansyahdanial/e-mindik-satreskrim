@@ -5,6 +5,7 @@ import {
   PREREQUISITE_LABELS,
   PREREQUISITE_SATISFIERS,
   isValidOfficialDocNumber,
+  isNoNumberArchiveCode,
   getChainRuleForCode,
   getArchiveRowDocNumber,
   resolveLatestArchiveDoc
@@ -44,9 +45,12 @@ export function checkPrerequisite(targetCode, caseItem, activeCaseDocs = [], tar
     const validDoc = resolveLatestArchiveDoc(safeDocs, satisfierCodes, false);
     if (validDoc) return true;
 
-    // Cek apakah tersimpan sah di public.documents tanpa placeholder titik ('....')
+    // Cek apakah tersimpan di arsip perkara (dokumen tanpa nomor seperti BA_PENYITAAN langsung terpenuhi)
     const persistedDoc = resolveLatestArchiveDoc(safeDocs, satisfierCodes, true);
     if (persistedDoc) {
+      if (isNoNumberArchiveCode(reqKey)) {
+        return true;
+      }
       const rawNo = getArchiveRowDocNumber(persistedDoc);
       const hasPlaceholderDots = /\.{3,}|\u2026|_{3,}/.test(String(rawNo || ''));
       const isPersistedRow = Boolean(persistedDoc.id && persistedDoc.created_at);
@@ -85,8 +89,11 @@ export function checkPrerequisite(targetCode, caseItem, activeCaseDocs = [], tar
     else if (firstMissing.code === 'TAP_TSK') badge = 'Perlu SP.Tap.Tsk';
     else if (firstMissing.code === 'SPDP') badge = 'Perlu SPDP';
     else if (firstMissing.code === 'SPRIN_HAN_DAN_BA') badge = 'Perlu SP.Han';
+    else if (firstMissing.code === 'SPRIN_SITA_UMUM') badge = 'Perlu SP.Sita';
+    else if (firstMissing.code === 'BA_PENYITAAN') badge = 'Perlu BA Sita';
     else if (firstMissing.code === 'LP') badge = 'Pilih LP';
 
+    const needsOnlyNoNumber = missingPrerequisites.every((m) => isNoNumberArchiveCode(m.code));
     return {
       allowed: false,
       unlocked: false,
@@ -97,7 +104,9 @@ export function checkPrerequisite(targetCode, caseItem, activeCaseDocs = [], tar
       missingPrerequisites,
       recommendedMissing: missingRecommended,
       badge,
-      reason: `Wajib menerbitkan & menyimpan dengan nomor surat sah: ${missingNames} terlebih dahulu.`
+      reason: needsOnlyNoNumber
+        ? `Wajib membuat & menyimpan: ${missingNames} terlebih dahulu.`
+        : `Wajib membuat & menyimpan dengan nomor surat resmi: ${missingNames} terlebih dahulu.`
     };
   }
 
@@ -207,6 +216,25 @@ export function checkPrerequisite(targetCode, caseItem, activeCaseDocs = [], tar
       infoNoticeType = 'success';
       infoNotice = `Rujukan Penahanan terhubung otomatis: Nomor ${hNo}${hDate ? `, tanggal ${hDate}` : ''} beserta seluruh riwayat perpanjangan penahanan.`;
     }
+  } else if (canonical === 'BA_PENYITAAN') {
+    const sitaDoc = resolveLatestArchiveDoc(safeDocs, ['SPRIN_SITA_UMUM', 'SPRIN_SITA', 'SP_SITA'], false);
+    const baCount = safeDocs.filter((d) => toCanonicalMindikCode(d?.template_code || d?.code || '', d?.doc_title || d?.title || '') === 'BA_PENYITAAN').length;
+    if (sitaDoc) {
+      const sNo = getArchiveRowDocNumber(sitaDoc);
+      const sDate = sitaDoc.formatted_date || sitaDoc.tgl_surat || '';
+      infoNoticeType = 'success';
+      infoNotice = `Terhubung ke SP.Sita: ${sNo}${sDate ? ` (${sDate})` : ''}. BA Penyitaan tercatat di perkara ini: ${baCount} arsip (dapat membuat BA baru berkali-kali di bawah 1 SP.Sita).`;
+    }
+  } else if (canonical === 'SURAT_TANDA_PENERIMAAN') {
+    const baCount = safeDocs.filter((d) => toCanonicalMindikCode(d?.template_code || d?.code || '', d?.doc_title || d?.title || '') === 'BA_PENYITAAN').length;
+    infoNoticeType = 'success';
+    infoNotice = `Tersedia ${baCount} arsip BA Penyitaan (S-17.2) di perkara ini. Pilih BA Penyitaan sumber pada panel di bawah untuk mengisi STP (S-17.1) otomatis 1-ke-1.`;
+  } else if (canonical === 'PERMOHONAN_PERSETUJUAN_SITA') {
+    const sitaDoc = resolveLatestArchiveDoc(safeDocs, ['SPRIN_SITA_UMUM', 'SPRIN_SITA', 'SP_SITA'], false);
+    const baCount = safeDocs.filter((d) => toCanonicalMindikCode(d?.template_code || d?.code || '', d?.doc_title || d?.title || '') === 'BA_PENYITAAN').length;
+    const sNo = sitaDoc ? getArchiveRowDocNumber(sitaDoc) : '';
+    infoNoticeType = 'success';
+    infoNotice = `Terhubung ke SP.Sita ${sNo || '-'} dan ${baCount} arsip BA Penyitaan. Centang BA Sita yang akan dimintakan persetujuan ke KPN (perhatikan tenggat 5 hari KUHAP).`;
   } else if (canonical === 'PENGANTAR_BP_KEMBALI_P19') {
     const tahap1Doc = resolveLatestArchiveDoc(safeDocs, ['PENGANTAR_BP_TAHAP1', 'PENGANTAR_TAHAP_1', 'PENGANTAR_TAHAP1'], false);
     if (tahap1Doc) {

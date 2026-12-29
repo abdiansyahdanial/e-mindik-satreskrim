@@ -167,6 +167,24 @@ export const MINDIK_PRESETS = {
     { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
     { tag: "MASA_BERLAKU", label: "Masa Berlaku Surat", type: "date", default: "", required: true }
   ],
+  BA_PENYITAAN: [
+    { tag: "TANGGAL_SURAT", label: "Tanggal BA Penyitaan", type: "date", default: "", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Penutupan BA", type: "text", default: "Tirawuta", required: true },
+    { tag: "LOKASI_SITA", label: "Lokasi Pelaksanaan Penyitaan", type: "text", default: "", required: true },
+    { tag: "JAM_BA_SITA", label: "Jam Penyitaan (WITA)", type: "text", default: "10.00", required: true }
+  ],
+  SURAT_TANDA_PENERIMAAN: [
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat Tanda Penerimaan", type: "date", default: "", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true }
+  ],
+  PERMOHONAN_PERSETUJUAN_SITA: [
+    { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "B/..../I/RES.0.0./2026/Satreskrim", required: true },
+    { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
+    { tag: "TEMPAT_SURAT", label: "Tempat Dikeluarkan", type: "text", default: "Tirawuta", required: true },
+    { tag: "TUJUAN_SURAT", label: "Tujuan Surat", type: "text", default: "KETUA PENGADILAN NEGERI KOLAKA", required: true },
+    { tag: "ALAMAT_TUJUAN", label: "Alamat Tujuan", type: "text", default: "Kolaka", required: true },
+    { tag: "TANGGAL_RESUME", label: "Tanggal Resume / Laporan Singkat", type: "date", default: "", required: false }
+  ],
   SPRIN_BUNGKUS_SEGEL: [
     { tag: "NOMOR_SURAT", label: "Nomor Surat", type: "text", default: "SP.Sita/Bungkus.Segel/        /I/RES.0.0./2026/Satreskrim/Polres Koltim/Polda Sultra", required: true },
     { tag: "TANGGAL_SURAT", label: "Tanggal Surat", type: "date", default: "... Januari 2026", required: true },
@@ -1088,6 +1106,9 @@ export const MINDIK_PRESET_TITLES = {
   BA_CARI_SAKSI: "Berita Acara Pencarian Saksi (S-5.16)",
   SPRIN_BAWA_TSK_DAN_BA: "Sprin & BA Membawa Tersangka (S-5.7 & S-5.8)",
   SPRIN_SITA_UMUM: "Surat Perintah Penyitaan Umum",
+  BA_PENYITAAN: "Berita Acara Penyitaan (S-17.2)",
+  SURAT_TANDA_PENERIMAAN: "Surat Tanda Penerimaan Barang Bukti (S-17.1)",
+  PERMOHONAN_PERSETUJUAN_SITA: "Surat Permohonan Persetujuan Penyitaan ke Ketua PN (S-17.3)",
   SPRIN_BUNGKUS_SEGEL: "Sprin & BA Pembungkusan & Penyegelan BB (S-17.7 & S-17.8)",
   IZIN_SITA_PN: "Permohonan Izin Sita ke Pengadilan Negeri",
   MOHON_TITIP_RAWAT_BB: "Permohonan Penitipan / Perawatan Barang Bukti",
@@ -1298,8 +1319,11 @@ export const MINDIK_CODE_TO_CATEGORY = {
   PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: 'TERSANGKA',
   SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN: 'TERSANGKA',
 
-  // SITA / GELEDAH & DPB (16)
+  // SITA / GELEDAH & DPB (19)
   SPRIN_SITA_UMUM: 'SITA_GELEDAH',
+  BA_PENYITAAN: 'SITA_GELEDAH',
+  SURAT_TANDA_PENERIMAAN: 'SITA_GELEDAH',
+  PERMOHONAN_PERSETUJUAN_SITA: 'SITA_GELEDAH',
   SPRIN_BUNGKUS_SEGEL: 'SITA_GELEDAH',
   IZIN_SITA_PN: 'SITA_GELEDAH',
   MOHON_TITIP_RAWAT_BB: 'SITA_GELEDAH',

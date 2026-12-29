@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { saveAs } from 'file-saver';
 import { renderAsync } from 'docx-preview';
-import { generateDocxBlob } from '../services/mindikGenerator';
+import { generateDocxBlob, resolveMindikDownloadFilenameFromContext } from '../services/mindikGenerator';
 import { supabase } from '../supabaseClient';
 
 const EMPTY_OBJECT = {};
@@ -221,7 +221,17 @@ export default function OfficialDocPreview({
           );
         }
 
-        const docxFilename = (res.filename || `${template.title || template.code || 'Dokumen'}.docx`).replace(/\.pdf$/i, '.docx');
+        const fallbackUnifiedName = resolveMindikDownloadFilenameFromContext({
+          template,
+          activeCase: currentCase,
+          activeSuspect,
+          suspectsList,
+          activeVictim,
+          formValues: syncedFormValues,
+          dataMap: res?.dataMap || {},
+          docDate: effectiveDocDate
+        });
+        const docxFilename = (res.filename || fallbackUnifiedName).replace(/\.pdf$/i, '.docx');
         setGeneratedDocxBlob(res.blob);
         setGeneratedFilename(docxFilename);
 
@@ -366,7 +376,16 @@ export default function OfficialDocPreview({
         setDownloadNotice('Target pratinjau berubah; ulangi pengunduhan setelah pratinjau selesai dimuat.');
         return;
       }
-      const rawName = (filenameToSave || `${template?.title || template?.code || 'Dokumen'}.docx`).replace(/\.pdf$/i, '.docx');
+      const fallbackName = resolveMindikDownloadFilenameFromContext({
+        template,
+        activeCase: currentCase,
+        activeSuspect,
+        suspectsList,
+        activeVictim,
+        formValues,
+        docDate: effectiveDocDate
+      });
+      const rawName = (filenameToSave || fallbackName).replace(/\.pdf$/i, '.docx');
       const targetName = rawName.toLowerCase().endsWith('.docx') ? rawName : `${rawName}.docx`;
       triggerBrowserBlobDownload(blobToSave, targetName);
       setDownloadNoticeType('success');

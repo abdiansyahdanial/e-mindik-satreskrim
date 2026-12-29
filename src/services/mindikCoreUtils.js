@@ -4281,8 +4281,41 @@ export const toPangkatLengkap = formatPangkatSingkat;
     return titleCase;
   }
 
+const JABATAN_UPPER_ACRONYMS = new Set([
+  'RI', 'TI', 'SPKT', 'NRP', 'POLRI', 'TNI', 'KPK', 'KPN', 'PPNS', 'BUMN', 'RSUD', 'DPR', 'DPRD', 'MPR', 'DPD', 'PT', 'CV'
+]);
+const JABATAN_LOWER_CONNECTORS = new Set([
+  'di', 'ke', 'dari', 'dan', 'atau', 'pada', 'atas', 'tentang', 'untuk', 'yang', 'dengan'
+]);
+
+/**
+ * Menormalisasi kapitalisasi jabatan penyidik untuk naskah Berita Acara & Mindik:
+ * - Mengandung "PENYIDIK PEMBANTU" (case-insensitive) -> "Penyidik Pembantu"
+ * - Mengandung "PENYIDIK" (selain penyidik pembantu) -> "Penyidik"
+ * - Jabatan lain (non-kosong) -> Title Case standar (tidak ALL CAPS, mempertahankan akronim resmi).
+ */
+export function formatJabatanPenyidikTitleCase(rawJabatan = '') {
+  const raw = String(rawJabatan || '').trim().replace(/\s+/g, ' ');
+  if (!raw) return '';
+  if (/PENYIDIK\s+PEMBANTU/i.test(raw)) return 'Penyidik Pembantu';
+  if (/\bPENYIDIK\b/i.test(raw)) return 'Penyidik';
+
+  return raw
+    .split(/(\s+|\/|-)/)
+    .map((part, idx) => {
+      if (!part || /^(\s+|\/|-)$/.test(part)) return part;
+      const alpha = part.replace(/[^A-Za-z]/g, '');
+      const upper = alpha.toUpperCase();
+      if (upper && JABATAN_UPPER_ACRONYMS.has(upper)) return part.toUpperCase();
+      const lower = part.toLowerCase();
+      if (idx > 0 && JABATAN_LOWER_CONNECTORS.has(lower)) return lower;
+      return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+    })
+    .join('');
+}
+
   export function resolveJabatanPenyidikPair(rawPangkat = '', fallbackJabatan = '') {
-    const titleCase = resolveJabatanPenyidikByPangkat(rawPangkat, fallbackJabatan);
+    const titleCase = formatJabatanPenyidikTitleCase(resolveJabatanPenyidikByPangkat(rawPangkat, fallbackJabatan));
     return {
       titleCase,
       upperCase: titleCase.toUpperCase()
@@ -5236,4 +5269,373 @@ export function normalizeDocxXml(zip) {
       }
     }
   });
+}
+
+// ============================================================================
+// STANDAR PENAMAAN FILE OUTPUT UNDUHAN .DOCX TERPUSAT
+// ============================================================================
+
+const SHORT_MONTH_ABBR_ID = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN',
+  'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'
+];
+
+const FULL_MONTH_NAME_TO_ABBR = {
+  JANUARI: 'JAN', FEBRUARI: 'FEB', MARET: 'MAR', APRIL: 'APR',
+  MEI: 'MEI', JUNI: 'JUN', JULI: 'JUL', AGUSTUS: 'AGU',
+  SEPTEMBER: 'SEP', OKTOBER: 'OKT', NOVEMBER: 'NOV', NOPEMBER: 'NOV', DESEMBER: 'DES'
+};
+
+const ROMAN_MONTH_REGEX = /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)$/i;
+const WINDOWS_ILLEGAL_FILENAME_CHARS = /[\\/:*?"<>|\u0000-\u001F]+/g;
+
+function sanitizeFilenameSegment(raw = '') {
+  return String(raw || '')
+    .replace(WINDOWS_ILLEGAL_FILENAME_CHARS, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\.+$/, '')
+    .trim();
+}
+
+function truncateSubjectForFilename(rawName = '', maxLen = 35) {
+  const cleaned = sanitizeFilenameSegment(rawName).toUpperCase();
+  if (!cleaned) return '';
+  if (cleaned.length <= maxLen) return cleaned;
+
+  const hasDkk = /\s+DKK$/i.test(cleaned);
+  const suffix = hasDkk ? ' DKK' : '';
+  const body = hasDkk ? cleaned.replace(/\s+DKK$/i, '').trim() : cleaned;
+  const budget = Math.max(8, maxLen - suffix.length);
+  if (body.length <= budget) return `${body}${suffix}`.trim();
+
+  const sliced = body.slice(0, budget);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const trimmed = lastSpace >= Math.floor(budget * 0.55) ? sliced.slice(0, lastSpace) : sliced;
+  return `${trimmed.replace(/[.,-]+$/, '').trim()}${suffix}`.trim();
+}
+
+/**
+ * Ekstraksi kode LP / LI singkat untuk nama file unduhan:
+ * - "LP/B/37/XII/2026/SPKT/Polres Kolaka Timur/Polda Sulawesi Tenggara" -> "LP 37"
+ * - "LP/A/2/V/2026/SPKT/Polres Koltim" -> "LP 2"
+ * - "LI/14/IV/2026/Satreskrim" -> "LI 14"
+ */
+export function extractShortLpLabel(nomorLp = '') {
+  const raw = String(nomorLp || '').trim().replace(/\s+/g, ' ');
+  if (!raw || /^[-.\u2026]+$/.test(raw)) return '';
+
+  let prefix = 'LP';
+  if (/^\s*LI\b/i.test(raw) || /(?:^|[\s/])LI(?=[/\-\s])/i.test(raw)) {
+    prefix = 'LI';
+  } else if (/^\s*LP\b/i.test(raw) || /(?:^|[\s/])LP(?=[/\-\s])/i.test(raw)) {
+    prefix = 'LP';
+  } else if (/\bDUMAS\b/i.test(raw)) {
+    prefix = 'DUMAS';
+  }
+
+  const slashParts = raw.split('/').map((s) => s.trim()).filter(Boolean);
+  if (slashParts.length >= 2) {
+    for (let i = 1; i < slashParts.length; i++) {
+      const seg = slashParts[i].replace(/\.+$/, '').trim();
+      if (!seg || /^[-.\u2026_]+$/.test(seg)) continue;
+      if (ROMAN_MONTH_REGEX.test(seg)) continue;
+      if (/^RES\./i.test(seg)) continue;
+      if (/^(?:19|20)\d{2}$/.test(seg) && i > 2) continue;
+      if (/^\d+[A-Za-z0-9.-]*$/.test(seg)) {
+        const normalizedNum = /^\d+$/.test(seg) ? String(parseInt(seg, 10)) : seg;
+        return sanitizeFilenameSegment(`${prefix} ${normalizedNum}`);
+      }
+    }
+  }
+
+  const fallbackMatch = raw.match(/(?:LP|LI|DUMAS)[^0-9]{0,20}?(\d+[A-Za-z0-9.-]*)/i) || raw.match(/\b(\d{1,5})\b/);
+  if (fallbackMatch && fallbackMatch[1]) {
+    const cleanNum = fallbackMatch[1].replace(/\.+$/, '').trim();
+    const normalizedNum = /^\d+$/.test(cleanNum) ? String(parseInt(cleanNum, 10)) : cleanNum;
+    return sanitizeFilenameSegment(`${prefix} ${normalizedNum}`);
+  }
+  return '';
+}
+
+/**
+ * Ekstraksi segmen nomor urut surat utama dari nomor dinas lengkap:
+ * - "SP.Sidik/50/XII/RES.1.8/2026/Satreskrim" -> "50"
+ * - "B/11.a/IV/RES.1.11./2026/Satreskrim" -> "11.a"
+ * - "B/11a/IV/RES.1.11./2026/Satreskrim" -> "11a"
+ * - "B/SP2HP/15/V/RES.1.24./2026/Satreskrim" -> "15"
+ */
+export function extractShortDocNumber(nomorSurat = '') {
+  const raw = String(nomorSurat || '').trim().replace(/\s+/g, ' ');
+  if (!raw || /^[-.\u2026_]+$/.test(raw)) return '';
+  if (/\.{3,}|\u2026|_{3,}/.test(raw)) {
+    // Jika masih placeholder titik-titik pada segmen nomor, anggap belum ada nomor
+    const withoutDots = raw.replace(/\.{3,}|\u2026|_{3,}/g, '');
+    if (!/\d/.test(withoutDots.split('/')[1] || '')) return '';
+  }
+
+  const slashParts = raw.split('/').map((s) => s.trim()).filter(Boolean);
+  if (slashParts.length >= 2) {
+    for (let i = 1; i < slashParts.length; i++) {
+      const seg = slashParts[i].replace(/\.+$/, '').trim();
+      if (!seg || /^[-.\u2026_]+$/.test(seg)) continue;
+      if (ROMAN_MONTH_REGEX.test(seg)) continue;
+      if (/^RES\./i.test(seg)) continue;
+      if (/^(?:19|20)\d{2}$/.test(seg)) continue;
+      if (/^\d+[A-Za-z0-9.-]*$/.test(seg)) {
+        return sanitizeFilenameSegment(seg);
+      }
+    }
+  }
+
+  const pureMatch = raw.match(/^\d+[A-Za-z0-9.-]*$/);
+  if (pureMatch) return sanitizeFilenameSegment(raw);
+
+  const tokenMatch = raw.match(/(?:^|[\s/-])(\d+[A-Za-z0-9.-]*)(?=$|[\s/-])/);
+  if (tokenMatch && tokenMatch[1] && !/^(?:19|20)\d{2}$/.test(tokenMatch[1])) {
+    return sanitizeFilenameSegment(tokenMatch[1]);
+  }
+  return '';
+}
+
+function formatShortDateLabelForFilename(rawDate = '') {
+  const s = String(rawDate || '').trim();
+  if (!s || /^[-.\u2026]+$/.test(s)) return '';
+
+  const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    const monthIdx = parseInt(isoMatch[2], 10) - 1;
+    const dayNum = parseInt(isoMatch[3], 10);
+    if (monthIdx >= 0 && monthIdx < 12 && dayNum >= 1 && dayNum <= 31) {
+      return `${dayNum} ${SHORT_MONTH_ABBR_ID[monthIdx]}`;
+    }
+  }
+
+  const idLongMatch = s.match(/^(\d{1,2})\s+([A-Za-z]+)(?:\s+\d{4})?$/);
+  if (idLongMatch) {
+    const dayNum = parseInt(idLongMatch[1], 10);
+    const monUp = idLongMatch[2].toUpperCase();
+    const abbr = FULL_MONTH_NAME_TO_ABBR[monUp] || (SHORT_MONTH_ABBR_ID.includes(monUp) ? monUp : '');
+    if (dayNum >= 1 && dayNum <= 31 && abbr) {
+      return `${dayNum} ${abbr}`;
+    }
+  }
+
+  return sanitizeFilenameSegment(s).toUpperCase().slice(0, 14);
+}
+
+const MINDIK_DOWNLOAD_FILENAME_MAP = {
+  // === MINDIK OBJEK ORANG (TERSANGKA / SAKSI / KORBAN / PIHAK / TERLAPOR) ===
+  SPRIN_HAN_DAN_BA: { prefix: 'SP HAN', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_HAN: { prefix: 'SP HAN', mode: 'person', roleLabel: 'TSK' },
+  BA_HAN: { prefix: 'BA HAN', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_KAP_DAN_BA: { prefix: 'SP KAP', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_KAP: { prefix: 'SP KAP', mode: 'person', roleLabel: 'TSK' },
+  BA_KAP: { prefix: 'BA KAP', mode: 'person', roleLabel: 'TSK' },
+  TAP_TSK: { prefix: 'SP TAP', mode: 'person', roleLabel: 'TSK' },
+  SP_TAP_TSK: { prefix: 'SP TAP', mode: 'person', roleLabel: 'TSK' },
+  PEMBERITAHUAN_TAP_TSK: { prefix: 'PEMBERITAHUAN TAP', mode: 'person', roleLabel: 'TSK' },
+  PEMBERITAHUAN_TAP_TSK_JPU: { prefix: 'PEMBERITAHUAN TAP TSK JPU', mode: 'person', roleLabel: '' },
+  SPDP_TSK: { prefix: 'SPDP', mode: 'person', roleLabel: 'TSK' },
+  SPDP_TERLAPOR: { prefix: 'SPDP', mode: 'person', roleLabel: 'TERLAPOR' },
+  SPDP_KORPORASI: { prefix: 'SPDP KORPORASI', mode: 'person', roleLabel: '' },
+  SPDP_LANJUTAN_TSK: { prefix: 'SPDP LANJUTAN', mode: 'person', roleLabel: 'TSK' },
+  SPDP_LANJUTAN_KORPORASI: { prefix: 'SPDP LANJUTAN KORPORASI', mode: 'person', roleLabel: '' },
+  SPDP_KORWAS_PPNS_TSK_ORANG: { prefix: 'SPDP KORWAS PPNS', mode: 'person', roleLabel: 'TSK' },
+  SPDP_KORWAS_PPNS_TSK_KORPORASI: { prefix: 'SPDP KORWAS PPNS KORPORASI', mode: 'person', roleLabel: '' },
+  SPGL_SAKSI_1: { prefix: 'SPGL 1', mode: 'person', roleLabel: 'SAKSI' },
+  SPGL_SAKSI_2: { prefix: 'SPGL 2', mode: 'person', roleLabel: 'SAKSI' },
+  SPGL_TSK_1: { prefix: 'SPGL 1', mode: 'person', roleLabel: 'TSK' },
+  SPGL_TSK_2: { prefix: 'SPGL 2', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_BAWA_SAKSI_DAN_BA: { prefix: 'SP BAWA', mode: 'person', roleLabel: 'SAKSI' },
+  SPRIN_BAWA_TSK_DAN_BA: { prefix: 'SP BAWA', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_BAWA_LEWAT_KAP: { prefix: 'SP BAWA HADAP', mode: 'person', roleLabel: 'TSK' },
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA: { prefix: 'BA HAK', mode: 'person', roleLabel: 'TSK' },
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI: { prefix: 'BA HAK', mode: 'person', roleLabel: 'SAKSI' },
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN: { prefix: 'BA HAK', mode: 'person', roleLabel: 'KORBAN' },
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN: { prefix: 'BA HAK PEREMPUAN', mode: 'person', roleLabel: '' },
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA: { prefix: 'BA HAK LANSIA', mode: 'person', roleLabel: '' },
+  BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS: { prefix: 'BA HAK DISABILITAS', mode: 'person', roleLabel: '' },
+  BA_PEMULIHAN_HAK: { prefix: 'BA PULIH HAK', mode: 'person', roleLabel: '' },
+  BA_PENYITAAN: { prefix: 'BA SITA', mode: 'person', roleLabel: '', includeDate: true },
+  SURAT_TANDA_PENERIMAAN: { prefix: 'STP', mode: 'person', roleLabel: '' },
+  SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA: { prefix: 'PEMBERITAHUAN KAP', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PELEPASAN_PENANGKAPAN: { prefix: 'SP LEPAS KAP', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA: { prefix: 'PEMBERITAHUAN HAN', mode: 'person', roleLabel: 'TSK' },
+  MINTA_PANJANG_HAN_40_KN: { prefix: 'MOHON PANJANG HAN PU', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_PANJANG_HAN_40_KN_DAN_BA: { prefix: 'SP PANJANG HAN PU', mode: 'person', roleLabel: 'TSK' },
+  PEMBERITAHUAN_PANJANG_HAN_40_KN: { prefix: 'PEMBERITAHUAN PANJANG HAN PU', mode: 'person', roleLabel: 'TSK' },
+  MINTA_PANJANG_HAN_30_KPN1: { prefix: 'MOHON PANJANG HAN PN1', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_PANJANG_HAN_30_KPN1_DAN_BA: { prefix: 'SP PANJANG HAN PN1', mode: 'person', roleLabel: 'TSK' },
+  PEMBERITAHUAN_PANJANG_HAN_30_KPN1: { prefix: 'PEMBERITAHUAN PANJANG HAN PN1', mode: 'person', roleLabel: 'TSK' },
+  MINTA_PANJANG_HAN_30_KPN2: { prefix: 'MOHON PANJANG HAN PN2', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_PANJANG_HAN_30_KPN2_DAN_BA: { prefix: 'SP PANJANG HAN PN2', mode: 'person', roleLabel: 'TSK' },
+  PEMBERITAHUAN_PANJANG_HAN_30_KPN2: { prefix: 'PEMBERITAHUAN PANJANG HAN PN2', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_KELUAR_HAN: { prefix: 'SP KELUAR HAN', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENGELUARAN_TAHANAN: { prefix: 'SP KELUAR HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN: { prefix: 'TAP JAMINAN HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN: { prefix: 'TAP TANGGUNGAN HAN', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN: { prefix: 'SP TANGGUH HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA: { prefix: 'PEMBERITAHUAN TANGGUH HAN', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN: { prefix: 'SP CABUT TANGGUH HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA: { prefix: 'PEMBERITAHUAN CABUT TANGGUH', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN: { prefix: 'SP ALIH HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA: { prefix: 'PEMBERITAHUAN ALIH HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS: { prefix: 'MOHON RAWAT INAP', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN: { prefix: 'SP BANTAR HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA: { prefix: 'PEMBERITAHUAN BANTAR HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PENGAMBILAN_TAHANAN_SELESAI_RAWAT_INAP: { prefix: 'AMBIL TAHANAN RS', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN: { prefix: 'SP CABUT BANTAR HAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA: { prefix: 'PEMBERITAHUAN CABUT BANTAR', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENAHANAN_LANJUTAN: { prefix: 'SP HAN LANJUTAN', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA: { prefix: 'PEMBERITAHUAN HAN LANJUTAN', mode: 'person', roleLabel: 'TSK' },
+  BA_TAHANAN_MELARIKAN_DIRI: { prefix: 'BA TAHANAN KABUR', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN: { prefix: 'SP GELEDAH BADAN', mode: 'person', roleLabel: 'TSK' },
+  DAFTAR_PENCARIAN_ORANG_DPO: { prefix: 'DPO', mode: 'person', roleLabel: 'TSK' },
+  SURAT_BANTUAN_PENCARIAN_DPO_SATKER_LAIN: { prefix: 'BANTUAN DPO', mode: 'person', roleLabel: 'TSK' },
+  BERITA_ACARA_PENCARIAN_ORANG_DPO: { prefix: 'BA CARI DPO', mode: 'person', roleLabel: 'TSK' },
+  BERITA_ACARA_PENYERAHAN_DIRI_DPO: { prefix: 'BA SERAH DIRI DPO', mode: 'person', roleLabel: 'TSK' },
+  PENCABUTAN_DAFTAR_PENCARIAN_ORANG_DPO: { prefix: 'CABUT DPO', mode: 'person', roleLabel: 'TSK' },
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPO_SATKER_LAIN: { prefix: 'PEMBERITAHUAN CABUT DPO', mode: 'person', roleLabel: 'TSK' },
+  SURAT_UNDANGAN_KLARIFIKASI: { prefix: 'UNDANGAN KLARIFIKASI', mode: 'person', roleLabel: '' },
+  VER_LUKA: { prefix: 'VER LUKA', mode: 'person', roleLabel: '' },
+  VER_MAYAT: { prefix: 'VER MAYAT', mode: 'person', roleLabel: '' },
+  VER_PSIKIATRIKUM: { prefix: 'VER PSIKIATRIKUM', mode: 'person', roleLabel: '' },
+
+  // === MINDIK UMUM (LEVEL PERKARA / TIDAK BEROBJEK 1 ORANG) ===
+  SPRIN_SIDIK: { prefix: 'SP SIDIK', mode: 'general' },
+  SPRIN_SIDIK_MORE_5: { prefix: 'SP SIDIK', mode: 'general' },
+  SPRIN_SIDIK_TAMBAHAN: { prefix: 'SP SIDIK TAMBAHAN', mode: 'general' },
+  SPGAS_SIDIK: { prefix: 'SP GAS SIDIK', mode: 'general' },
+  SPGAS_SIDIK_MORE_5: { prefix: 'SP GAS SIDIK', mode: 'general' },
+  SPGAS_SIDIK_TAMBAHAN: { prefix: 'SP GAS SIDIK TAMBAHAN', mode: 'general' },
+  SPRIN_GAS_SIDIK: { prefix: 'SP GAS SIDIK', mode: 'general' },
+  SPRIN_LIDIK: { prefix: 'SP LIDIK', mode: 'general' },
+  SPGAS_LIDIK: { prefix: 'SP GAS LIDIK', mode: 'general' },
+  SPRIN_GAS_LIDIK: { prefix: 'SP GAS LIDIK', mode: 'general' },
+  SPRIN_SIDIK_LANJUTAN: { prefix: 'SP SIDIK LANJUTAN', mode: 'general' },
+  SPGAS_SIDIK_LANJUTAN: { prefix: 'SP GAS SIDIK LANJUTAN', mode: 'general' },
+  SPRIN_GAS_SIDIK_LANJUTAN: { prefix: 'SP GAS SIDIK LANJUTAN', mode: 'general' },
+  SPGAS_KAP: { prefix: 'SP GAS KAP', mode: 'person', roleLabel: 'TSK' },
+  SPRIN_SITA_UMUM: { prefix: 'SP SITA', mode: 'general' },
+  PERMOHONAN_PERSETUJUAN_SITA: { prefix: 'MOHON SETUJU SITA KPN', mode: 'general' },
+  SP2HP_PENYIDIKAN: { prefix: 'SP2HP SIDIK', mode: 'general' },
+  SP2HP_PENYELIDIKAN: { prefix: 'SP2HP LIDIK', mode: 'general' },
+  PENGANTAR_BP_TAHAP1: { prefix: 'PENGANTAR TAHAP 1', mode: 'general' },
+  PENGANTAR_BP_KEMBALI_P19: { prefix: 'PENGANTAR P19', mode: 'general' },
+  PENGANTAR_TAHAP2: { prefix: 'PENGANTAR TAHAP 2', mode: 'general' },
+  SAMPUL_BERKAS_PERKARA: { prefix: 'SAMPUL BERKAS PERKARA', mode: 'general' },
+  TANDA_TERIMA_BP_TAHAP1: { prefix: 'TANDA TERIMA TAHAP 1', mode: 'general' },
+  TANDA_TERIMA_BP_KEMBALI_P19: { prefix: 'TANDA TERIMA P19', mode: 'general' },
+  BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II: { prefix: 'BA SERAH TAHAP 2', mode: 'general' },
+  SPDP_TANPA_TERSANGKA: { prefix: 'SPDP TANPA TSK', mode: 'general' },
+  PENGIRIMAN_KEMBALI_SPDP_P20: { prefix: 'SPDP KEMBALI P20', mode: 'general' },
+  SPDP_KORWAS_PPNS_TANPA_TSK: { prefix: 'SPDP KORWAS PPNS', mode: 'general' },
+  SPRIN_BUNGKUS_SEGEL: { prefix: 'SP BUNGKUS SEGEL', mode: 'general' },
+  SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK: { prefix: 'SP GELEDAH RUMAH', mode: 'general' },
+  SURAT_PERMINTAAN_PERSETUJUAN_PENGGELEDAHAN_KPN: { prefix: 'MOHON SETUJU GELEDAH KPN', mode: 'general' },
+  SURAT_PERMINTAAN_IZIN_PENGGELEDAHAN_KPN: { prefix: 'MOHON IZIN GELEDAH KPN', mode: 'general' },
+  SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN: { prefix: 'SP GELEDAH RUMAH IZIN PN', mode: 'general' },
+  DAFTAR_PENCARIAN_BARANG_DPB: { prefix: 'DPB', mode: 'general' },
+  SURAT_BANTUAN_PENCARIAN_DPB_SATKER_LAIN: { prefix: 'BANTUAN DPB', mode: 'general' },
+  BERITA_ACARA_PENCARIAN_BARANG_DPB: { prefix: 'BA CARI DPB', mode: 'general' },
+  BERITA_ACARA_PENEMUAN_BARANG_DPB: { prefix: 'BA TEMU DPB', mode: 'general' },
+  PENCABUTAN_DAFTAR_PENCARIAN_BARANG_DPB: { prefix: 'CABUT DPB', mode: 'general' },
+  SURAT_PEMBERITAHUAN_PENCABUTAN_DPB_SATKER_LAIN: { prefix: 'PEMBERITAHUAN CABUT DPB', mode: 'general' },
+  SPRIN_PENGHENTIAN_PENYIDIKAN: { prefix: 'SP HENTI SIDIK', mode: 'general' },
+  SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN: { prefix: 'TAP HENTI SIDIK', mode: 'general' },
+  SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU: { prefix: 'PEMBERITAHUAN SP3 PU', mode: 'general' },
+  SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN: { prefix: 'SP CABUT HENTI SIDIK', mode: 'general' },
+  SURAT_KETETAPAN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN: { prefix: 'TAP CABUT HENTI SIDIK', mode: 'general' },
+  SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU: { prefix: 'SP HENTI SIDIK GELAR PU', mode: 'general' },
+  SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU: { prefix: 'TAP HENTI SIDIK GELAR PU', mode: 'general' },
+  SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU: { prefix: 'PEMBERITAHUAN SP3 GELAR PU', mode: 'general' },
+  SPRIN_PENGHENTIAN_PENYELIDIKAN_KEADILAN_RESTORATIF: { prefix: 'SP HENTI LIDIK RJ', mode: 'general' },
+  SURAT_KETETAPAN_PENGHENTIAN_PENYELIDIKAN_RJ: { prefix: 'TAP HENTI LIDIK RJ', mode: 'general' },
+  SPRIN_PENGHENTIAN_PENYIDIKAN_KEADILAN_RESTORATIF: { prefix: 'SP HENTI SIDIK RJ', mode: 'general' },
+  SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_RJ: { prefix: 'TAP HENTI SIDIK RJ', mode: 'general' },
+  SURAT_KESEPAKATAN_PENYELESAIAN_PERKARA_RJ: { prefix: 'KESEPAKATAN RJ', mode: 'general' }
+};
+
+function buildFallbackPrefixFromTitle(templateTitle = '', templateCode = '') {
+  const base = sanitizeFilenameSegment(templateTitle || templateCode || 'DOKUMEN MINDIK')
+    .toUpperCase()
+    .replace(/\bSURAT PERINTAH TUGAS\b/g, 'SP GAS')
+    .replace(/\bSURAT PERINTAH\b/g, 'SP')
+    .replace(/\bSURAT KETETAPAN\b/g, 'TAP')
+    .replace(/\bSURAT PANGGILAN\b/g, 'SPGL')
+    .replace(/\bBERITA ACARA\b/g, 'BA')
+    .replace(/\bPERMOHONAN\b/g, 'MOHON')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (base.length <= 30) return base || 'DOKUMEN MINDIK';
+  const cut = base.slice(0, 30);
+  const sp = cut.lastIndexOf(' ');
+  return (sp >= 15 ? cut.slice(0, sp) : cut).trim() || 'DOKUMEN MINDIK';
+}
+
+/**
+ * Builder nama file unduhan `.docx` standar terpusat untuk seluruh Mindik:
+ * - Mindik objek orang: `<SINGKATAN> [<PERAN>] <NAMA_SUBJEK> [<TGL_SINGKAT>] <LP_SINGKAT>.docx`
+ * - Mindik umum: `<SINGKATAN> [NOMOR <NO_SURAT_SINGKAT>] <LP_SINGKAT>.docx`
+ * Menggunakan spasi biasa dan aman untuk Windows File Explorer.
+ */
+export function buildMindikDownloadFilename({
+  templateCode = '',
+  templateTitle = '',
+  nomorSurat = '',
+  nomorLp = '',
+  targetSubjectName = '',
+  targetSubjectRole = '',
+  extraDateLabel = ''
+} = {}) {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canonical = toCanonicalMindikCode(rawUpper, templateTitle) || rawUpper;
+  const spec =
+    MINDIK_DOWNLOAD_FILENAME_MAP[canonical] ||
+    MINDIK_DOWNLOAD_FILENAME_MAP[rawUpper] ||
+    null;
+
+  const lpShort = extractShortLpLabel(nomorLp);
+  const docNoShort = extractShortDocNumber(nomorSurat);
+  const subjectClean = truncateSubjectForFilename(targetSubjectName, 35);
+  const shortDate = formatShortDateLabelForFilename(extraDateLabel);
+
+  const prefix = spec?.prefix || buildFallbackPrefixFromTitle(templateTitle, canonical);
+  const isPersonDoc = spec
+    ? spec.mode === 'person'
+    : Boolean(subjectClean);
+
+  const parts = [prefix];
+
+  if (isPersonDoc) {
+    if (subjectClean) {
+      let rolePart = spec?.roleLabel || '';
+      if (!spec && targetSubjectRole) {
+        const rUp = String(targetSubjectRole).toUpperCase().trim();
+        if (rUp === 'TERSANGKA' || rUp === 'TSK') rolePart = 'TSK';
+        else if (rUp === 'SAKSI' || rUp === 'KORBAN' || rUp === 'TERLAPOR') rolePart = rUp;
+      }
+      if (rolePart && !prefix.toUpperCase().includes(rolePart)) {
+        parts.push(rolePart);
+      }
+      parts.push(subjectClean);
+      if (spec?.includeDate && shortDate) {
+        parts.push(shortDate);
+      }
+    } else if (docNoShort) {
+      parts.push(`NOMOR ${docNoShort}`);
+    }
+  } else if (docNoShort) {
+    parts.push(`NOMOR ${docNoShort}`);
+  }
+
+  if (lpShort) {
+    parts.push(lpShort);
+  }
+
+  const baseName = sanitizeFilenameSegment(parts.filter(Boolean).join(' ')) || 'DOKUMEN MINDIK';
+  return `${baseName}.docx`;
 }
