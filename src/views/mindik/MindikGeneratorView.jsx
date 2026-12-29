@@ -33,7 +33,6 @@ import {
   isBaHakSubjectFlowCode,
   getDefaultRoleForBaHakCode,
   getApplicableRightsDocsForSubject,
-  isFemaleSubject,
   clearS383WitnessBiodataFields,
   readBaHakSubjectDraft,
   writeBaHakSubjectDraft,
@@ -2025,11 +2024,15 @@ export default function MindikGeneratorView({
       delete cleanScalarChained.doc_no;
       delete cleanScalarChained.NOMOR_SURAT_HEADER;
       delete cleanScalarChained.nomor_surat_header;
+      const isTahap8InitDoc = getTahap8Config(
+        rawUpperCode || canonicalCode,
+        currentTemplate?.title || currentTemplate?.name || ''
+      ).isTahap8Doc;
       Object.keys(cleanScalarChained).forEach((ck) => {
         if (/^(TERLAPOR|TERSANGKA|TSK|SUBJEK)(_?\d+)?_|_(TERLAPOR|TERSANGKA|TSK|SUBJEK)(_?\d+)?$/i.test(ck)) {
           delete cleanScalarChained[ck];
         } else if (
-          isBaHakSubjectFlowCode(canonicalCode) &&
+          (isBaHakSubjectFlowCode(canonicalCode) || isTahap8InitDoc) &&
           /^(SAKSI|PIHAK|KORBAN)_|_(SAKSI|PIHAK|KORBAN)(_[12])?$|^(URAIAN_PEMENUHAN_HAK|STATUS_PIHAK_HAK|NAMA_DIPANGGIL)$/i.test(ck)
         ) {
           delete cleanScalarChained[ck];
@@ -2038,9 +2041,17 @@ export default function MindikGeneratorView({
 
       setFormValues(prev => {
         const isNewTplState = prev._activeTemplateKey !== tplCaseKey || isTplOrCaseChanged;
+        const sanitizedPrev = { ...prev };
+        if (isTahap8InitDoc && isNewTplState) {
+          Object.keys(sanitizedPrev).forEach((pk) => {
+            if (/^(?:(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN)_SAKSI_[12]|SAKSI_[12]_(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN)|SAKSI_(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN)_[12])$/i.test(pk)) {
+              delete sanitizedPrev[pk];
+            }
+          });
+        }
         // Gabungkan chainedCtx sebagai basis lalu pertahankan input non-empty dari prev
         // Tanpa mengonversi tanggal ISO menjadi teks Indonesia di state form UI
-        const nextValues = mergeChainedWithForm(cleanScalarChained, prev, { formatDatesForDocx: false });
+        const nextValues = mergeChainedWithForm(cleanScalarChained, sanitizedPrev, { formatDatesForDocx: false });
         nextValues._activeTemplateKey = tplCaseKey;
         if (isNewTplState && selectedTargetSubjectKeys.length === 0) {
           delete nextValues.__SELECTED_SUBJECTS__;
@@ -3105,6 +3116,10 @@ export default function MindikGeneratorView({
     () => getPenyitaanS17Config(currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode, currentTemplate?.title || currentTemplate?.name || ''),
     [currentTemplate, activeCanonicalCode]
   );
+  const activeTahap8Cfg = useMemo(
+    () => getTahap8Config(currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode, currentTemplate?.title || currentTemplate?.name || ''),
+    [currentTemplate, activeCanonicalCode]
+  );
   const penyitaanValidationMessage = useMemo(() => {
     if (!activePenyitaanCfg.isPenyitaanS17Doc) return '';
     if (activePenyitaanCfg.isBaPenyitaan) {
@@ -3323,6 +3338,21 @@ export default function MindikGeneratorView({
     setS383WitnessId(nextId);
     setS383AutoHandoffNotice('');
     setIsSaved(false);
+    if (subject) {
+      const targetCat = effRole === 'Saksi' ? 'SAKSI' : (effRole === 'Korban' ? 'PELAPOR' : 'TERSANGKA');
+      const matchedSubj = allCaseSubjects.all.find((s) =>
+        s && (
+          (subject.id && s.id && String(s.id) === String(subject.id)) ||
+          (s._category === targetCat && s.nama && subject.nama && s.nama.trim().toLowerCase() === subject.nama.trim().toLowerCase())
+        )
+      );
+      if (matchedSubj?._uid) {
+        setSelectedTargetSubjectKeys([matchedSubj._uid]);
+      }
+      if (effRole === 'Tersangka' && subject.id) {
+        setSelectedSuspectId(String(subject.id));
+      }
+    }
     applyS383WitnessToForm(subject, activeCanonicalCode, effRole);
   };
 
@@ -3500,6 +3530,7 @@ export default function MindikGeneratorView({
     }
 
     if (!currentCase || !currentTemplate) return;
+    if (s383IsWitnessFlow) return;
 
     const rawTplCodeForLock = String(currentTemplate?.code || currentTemplate?.template_code || activeCanonicalCode || '').toUpperCase().trim();
     const rawTplTitleForLock = currentTemplate?.title || currentTemplate?.name || '';
@@ -4154,7 +4185,35 @@ export default function MindikGeneratorView({
         currentTemplate?.title || currentTemplate?.name || ''
       );
       if (tahap8DraftCfg.isTahap8Doc) {
+        if (/^(NAMA|PEKERJAAN|ALAMAT)_SAKSI_[12]$/.test(key)) {
+          next[key.toLowerCase()] = value;
+          const slotMatch = key.match(/_([12])$/);
+          if (slotMatch) {
+            const slotN = slotMatch[1];
+            if (key.startsWith('NAMA_SAKSI_')) {
+              next[`SAKSI_${slotN}_NAMA`] = value;
+              next[`saksi_${slotN}_nama`] = value;
+            } else if (key.startsWith('PEKERJAAN_SAKSI_')) {
+              next[`KERJA_SAKSI_${slotN}`] = value;
+              next[`kerja_saksi_${slotN}`] = value;
+              next[`SAKSI_${slotN}_PEKERJAAN`] = value;
+              next[`saksi_${slotN}_pekerjaan`] = value;
+            } else if (key.startsWith('ALAMAT_SAKSI_')) {
+              next[`SAKSI_${slotN}_ALAMAT`] = value;
+              next[`saksi_${slotN}_alamat`] = value;
+            }
+          }
+        }
         if (key === 'TANGGAL_BA_HAK_DATE' || key === 'JAM_BA_HAK_TIME') {
+          if (key === 'TANGGAL_BA_HAK_DATE' && value) {
+            const isoHak = toIsoDateString(value) || value;
+            next.TANGGAL_SURAT = isoHak;
+            next.tanggal_surat = isoHak;
+            next.DOC_DATE = isoHak;
+            next.doc_date = isoHak;
+            next.TGL_SURAT = isoHak;
+            next.tgl_surat = isoHak;
+          }
           Object.assign(
             next,
             buildWaktuBATags(next.TANGGAL_BA_HAK_DATE, next.JAM_BA_HAK_TIME || '10:00', 'BA_HAK', next.TANGGAL_SURAT)
@@ -5115,6 +5174,7 @@ export default function MindikGeneratorView({
   // Unduh Berkas Fisik .docx ke Komputer Pengguna
   const handleDownloadDocx = async () => {
     if (!currentCase || !currentTemplate) return;
+    if (s383IsWitnessFlow) return;
     if (missingKorwasSatker(currentTemplate, formValues)) {
       setFeedbackNotice({ type: 'warning', message: 'Lengkapi Satker PPNS sebelum menyimpan atau mengunduh dokumen.' });
       return;
@@ -6079,8 +6139,8 @@ export default function MindikGeneratorView({
                   </div>
                 </div>
 
-                {/* Pemilih Subjek Hukum Kontekstual (disembunyikan pada mode Penyitaan S-17 agar tidak ganda dengan pemilih Pihak Sita) */}
-                {!activePenyitaanCfg.isPenyitaanS17Doc && (currentSubjectMode === 'none' && !showOptionalSubjectPicker ? (
+                {/* Pemilih Subjek Hukum Kontekstual (disembunyikan pada Penyitaan S-17 dan seluruh BA Hak S-38.3 agar hanya 1 pemilih subjek tunggal) */}
+                {!activePenyitaanCfg.isPenyitaanS17Doc && !activeTahap8Cfg.isTahap8Doc && (currentSubjectMode === 'none' && !showOptionalSubjectPicker ? (
                   <div style={{
                     padding: '9px 13px',
                     borderRadius: '9px',
@@ -6650,7 +6710,7 @@ export default function MindikGeneratorView({
                       return true;
                     }
                     if (tahap8UiCfg.isTahap8Doc && (TAHAP_8_PERSIST_KEYS.includes(k) || [
-                      'NO_PUTUSAN_PRAPID', 'TGL_PUTUSAN_PRAPID', 'NO_SPRIN_PULIH_HAK', 'TGL_SPRIN_PULIH_HAK',
+                      'TEMPAT_SURAT', 'NO_PUTUSAN_PRAPID', 'TGL_PUTUSAN_PRAPID', 'NO_SPRIN_PULIH_HAK', 'TGL_SPRIN_PULIH_HAK',
                       'HARI_BA', 'TANGGAL_BA', 'BULAN_BA', 'TAHUN_BA', 'JAM_BA'
                     ].includes(k))) {
                       return true;
@@ -9205,130 +9265,7 @@ export default function MindikGeneratorView({
     activeSuspect={activeSuspectForShortcut}
     currentCase={currentCase}
   />
-  {/* PANEL KONDISIONAL KELOMPOK TAHAP 8 (7 BERITA ACARA HAK S-38.3) */}
-  {s383IsWitnessFlow && (
-    <div style={{ padding: '12px', background: '#161D2A', borderRadius: '8px', color: '#fff', border: '1px solid rgba(255, 42, 42, 0.28)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {s383IsWomen && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: '#94A3B8', marginRight: '4px' }}>Peran Subjek:</span>
-          {['Saksi', 'Tersangka', 'Korban'].map((roleOpt) => {
-            const activeRoleNow = baHakActiveRole === roleOpt;
-            return (
-              <button
-                key={roleOpt}
-                type="button"
-                onClick={() => handleBaHakRoleSwitch(roleOpt)}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  background: activeRoleNow ? '#FF2A2A' : '#0B0E14',
-                  color: '#FFFFFF',
-                  border: activeRoleNow ? '1px solid #FF2A2A' : '1px solid rgba(148, 163, 184, 0.28)'
-                }}
-              >
-                {roleOpt}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <label htmlFor="s383-witness" style={{ fontSize: '12px', fontWeight: 700, color: '#F8FAFC' }}>
-          Pilih {baHakActiveRole} untuk {currentTemplate?.title || currentTemplate?.name || 'Berita Acara Hak'} (data perkara tersimpan)
-        </label>
-        <select
-          id="s383-witness"
-          value={s383Witness?.id ? String(s383Witness.id) : ''}
-          onChange={(event) => selectS383Witness(event.target.value, baHakActiveRole)}
-          className="form-select"
-        >
-          <option value="">
-            {baHakActiveRole === 'Saksi'
-              ? 'Pilih saksi dengan ID permanen'
-              : `Pilih ${baHakActiveRole.toLowerCase()} terdaftar`}
-          </option>
-          {baHakActivePool.map((item) => {
-            const tags = [
-              isFemaleSubject(item) ? 'Perempuan' : null,
-              item.is_lansia ? 'Lansia' : null,
-              item.is_disabilitas ? 'Disabilitas' : null
-            ].filter(Boolean);
-            return (
-              <option key={item.id} value={String(item.id)}>
-                {item.nama || item.name || item.id} — {baHakActiveRole}{tags.length > 0 ? ` (${tags.join(', ')})` : ''}
-              </option>
-            );
-          })}
-        </select>
-      </div>
-
-      {s383Witness && baHakApplicableDocs.length > 0 && (
-        <div style={{ padding: '10px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(16, 185, 129, 0.28)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 800, color: '#6EE7B7', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-              Daftar BA Hak yang Berlaku ({baHakApplicableDocs.length} Dokumen)
-            </span>
-            <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-              Status Pihak: <strong style={{ color: '#FFFFFF' }}>{baHakActiveRole}</strong>
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {baHakApplicableDocs.map((docItem, idx) => {
-              const isCurrentDoc = activeCanonicalCode === docItem.code;
-              const isArchivedForSubj = (activeCaseDocs || []).some((d) => {
-                const c = toCanonicalMindikCode(d.template_code || d.code || '', d.doc_title || '');
-                const meta = d.meta_values || {};
-                const sid = String(s383Witness.id);
-                return c === docItem.code && (
-                  String(meta.target_subject_id || '') === sid ||
-                  (baHakActiveRole === 'Tersangka' && String(meta.target_suspect_id || '') === sid)
-                );
-              });
-              return (
-                <button
-                  key={docItem.code}
-                  type="button"
-                  onClick={() => setSelectedTemplateCode(docItem.code)}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '7px',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: isCurrentDoc
-                      ? 'rgba(255, 42, 42, 0.20)'
-                      : (isArchivedForSubj ? 'rgba(16, 185, 129, 0.14)' : '#161D2A'),
-                    color: '#FFFFFF',
-                    border: isCurrentDoc
-                      ? '1px solid #FF2A2A'
-                      : (isArchivedForSubj ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(148, 163, 184, 0.25)')
-                  }}
-                >
-                  <span>{idx + 1}. {docItem.label}</span>
-                  <span style={{ fontSize: '10px', color: isArchivedForSubj ? '#6EE7B7' : '#94A3B8' }}>
-                    {isCurrentDoc ? 'Aktif' : (isArchivedForSubj ? '✓ Dibuat' : (docItem.kind === 'utama' ? 'Utama' : 'Tambahan'))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {s383AutoHandoffNotice && (
-        <div style={{ fontSize: '11px', color: '#FDE68A', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', borderRadius: '6px', padding: '6px 10px' }}>
-          {s383AutoHandoffNotice}
-        </div>
-      )}
-    </div>
-  )}
+  {/* PANEL KONDISIONAL KELOMPOK TAHAP 8 (7 BERITA ACARA HAK S-38.3 — 1 PEMILIH SUBJEK TUNGGAL + 3 BLOK RINGKAS) */}
   <Tahap8FormPanel
     tahap8UiCfg={tahap8UiCfg}
     currentTemplate={currentTemplate}
@@ -9341,6 +9278,29 @@ export default function MindikGeneratorView({
     activeSuspect={activeSuspectForShortcut}
     currentCase={currentCase}
     lockedStatusPihak={s383IsWitnessFlow && s383Witness ? baHakActiveRole : ''}
+    isSubjectFlow={s383IsWitnessFlow}
+    isAdditionalRightsDoc={s383IsWomen}
+    activeRole={baHakActiveRole}
+    onRoleSwitch={handleBaHakRoleSwitch}
+    subjectPool={baHakActivePool}
+    selectedSubject={s383Witness}
+    onSelectSubject={(val) => {
+      if (s383IsWitnessFlow) {
+        selectS383Witness(val, baHakActiveRole);
+        return;
+      }
+      const fallbackPool = allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : allCaseSubjects.all;
+      const chosen = fallbackPool.find((item, idx) => String(item._uid || item.id || idx) === String(val));
+      if (!chosen) return;
+      if (chosen._uid) setSelectedTargetSubjectKeys([chosen._uid]);
+      if (chosen.id) setSelectedSuspectId(String(chosen.id));
+      applyUniversalSelectedSubjects([chosen]);
+    }}
+    applicableDocs={baHakApplicableDocs}
+    activeCanonicalCode={activeCanonicalCode}
+    activeCaseDocs={activeCaseDocs}
+    onSelectTemplateCode={setSelectedTemplateCode}
+    autoHandoffNotice={s383AutoHandoffNotice}
   />
   {/* PANEL KONDISIONAL SPDP KORWAS PPNS (121, 122, 123) */}
   {spdpVarianUiCfg.isKorwas && (

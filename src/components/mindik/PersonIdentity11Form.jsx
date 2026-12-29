@@ -69,9 +69,11 @@ export default function PersonIdentity11Form({
   poolLabel = '-- Pilih dari Data Perkara --',
   allCaseSubjects = null,
   activeSuspect = null,
-  currentCase = null
+  currentCase = null,
+  collapsibleSummary = false
 }) {
   const [copyFeedback, setCopyFeedback] = useState('');
+  const [isEditingBiodata, setIsEditingBiodata] = useState(false);
   const cleanSuffix = String(suffix || '').toUpperCase().trim();
   const safePool = useMemo(() => (Array.isArray(subjectPool) ? subjectPool : []), [subjectPool]);
 
@@ -153,6 +155,137 @@ export default function PersonIdentity11Form({
   const suspectBtnTitle = resolvedSuspectSource?.nama
     ? `Salin identitas Tersangka aktif (${resolvedSuspectSource.nama})`
     : 'Data tersangka aktif belum tersedia';
+
+  if (collapsibleSummary) {
+    const summaryNama = String(formValues[`NAMA_${cleanSuffix}`] || '').trim();
+    const summaryNik = String(formValues[`NIK_${cleanSuffix}`] || '').trim();
+    const summaryTtl = String(formValues[`TTL_${cleanSuffix}`] || '').trim();
+    const summaryAlamat = String(formValues[`ALAMAT_${cleanSuffix}`] || '').trim();
+    return (
+      <div
+        style={{
+          padding: '10px 12px',
+          borderRadius: '8px',
+          background: '#11161F',
+          border: `1px solid ${accentColor}`,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF' }}>
+                {summaryNama || 'Belum dipilih'}
+              </span>
+              {badge && (
+                <span
+                  className="mono"
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 700,
+                    padding: '1px 7px',
+                    borderRadius: '999px',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    color: '#6EE7B7'
+                  }}
+                >
+                  {badge}
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+              <span>NIK: <strong style={{ color: '#CBD5E1' }}>{summaryNik || '-'}</strong></span>
+              <span>TTL: <strong style={{ color: '#CBD5E1' }}>{summaryTtl || '-'}</strong></span>
+            </div>
+            <div style={{ fontSize: '11px', color: '#94A3B8' }}>
+              Alamat: <strong style={{ color: '#CBD5E1' }}>{summaryAlamat || '-'}</strong>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsEditingBiodata((prev) => !prev)}
+            style={{
+              padding: '4px 10px',
+              borderRadius: '6px',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              background: isEditingBiodata ? 'rgba(255, 42, 42, 0.18)' : '#161D2A',
+              border: isEditingBiodata ? '1px solid rgba(255, 42, 42, 0.45)' : '1px solid rgba(148, 163, 184, 0.3)',
+              color: isEditingBiodata ? '#FCA5A5' : '#CBD5E1',
+              flexShrink: 0
+            }}
+          >
+            {isEditingBiodata ? 'Tutup Ubah' : 'Ubah Biodata'}
+          </button>
+        </div>
+
+        {isEditingBiodata && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" style={{ paddingTop: '6px', borderTop: '1px solid rgba(148, 163, 184, 0.16)' }}>
+            {STANDARD_11_FIELDS.map((field) => {
+              const fullKey = `${field.keyPrefix}_${cleanSuffix}`;
+              const val = formValues[fullKey] ?? '';
+              return (
+                <div key={fullKey} className={field.fullWidth ? 'sm:col-span-2' : ''}>
+                  <label
+                    className="form-label"
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 600,
+                      color: '#94A3B8',
+                      marginBottom: '2px',
+                      display: 'block'
+                    }}
+                  >
+                    {field.label}
+                  </label>
+                  {field.type === 'select' ? (
+                    <select
+                      value={val}
+                      onChange={(e) => onChangeField && onChangeField(fullKey, e.target.value)}
+                      className="form-select"
+                      style={{
+                        width: '100%',
+                        fontSize: '11.5px',
+                        padding: '5px 8px',
+                        background: '#0B0E14',
+                        borderColor: 'rgba(148, 163, 184, 0.24)',
+                        color: '#FFFFFF'
+                      }}
+                    >
+                      <option value="">-- Pilih --</option>
+                      {field.options.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={val}
+                      onChange={(e) => onChangeField && onChangeField(fullKey, e.target.value)}
+                      placeholder={field.placeholder}
+                      className="form-input"
+                      style={{
+                        width: '100%',
+                        fontSize: '11.5px',
+                        padding: '5px 8px',
+                        background: '#0B0E14',
+                        borderColor: 'rgba(148, 163, 184, 0.24)',
+                        color: '#FFFFFF'
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -442,6 +575,44 @@ export function TwoWitnessBaCards({
           const tipe = String(formValues[tipeKey] || 'polri').toLowerCase();
           const isPolri = tipe === 'polri';
 
+          const buildSlotPatch = ({ nextTipe, nextPersonelId, nextNama, nextKerja, nextAlamat }) => {
+            const patch = {
+              [`NIK_SAKSI_${slotNum}`]: '',
+              [`nik_saksi_${slotNum}`]: '',
+              [`TTL_SAKSI_${slotNum}`]: '',
+              [`ttl_saksi_${slotNum}`]: '',
+              [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
+              [`kewarganegaraan_saksi_${slotNum}`]: '',
+              [`AGAMA_SAKSI_${slotNum}`]: '',
+              [`agama_saksi_${slotNum}`]: '',
+              [`JABATAN_SAKSI_${slotNum}`]: '',
+              [`jabatan_saksi_${slotNum}`]: ''
+            };
+            if (nextTipe !== undefined) patch[tipeKey] = nextTipe;
+            if (nextPersonelId !== undefined) patch[personelIdKey] = nextPersonelId;
+            if (nextNama !== undefined) {
+              patch[namaKey] = nextNama;
+              patch[namaKey.toLowerCase()] = nextNama;
+              patch[`SAKSI_${slotNum}_NAMA`] = nextNama;
+              patch[`saksi_${slotNum}_nama`] = nextNama;
+            }
+            if (nextKerja !== undefined) {
+              patch[kerjaKey] = nextKerja;
+              patch[kerjaKey.toLowerCase()] = nextKerja;
+              patch[`KERJA_SAKSI_${slotNum}`] = nextKerja;
+              patch[`kerja_saksi_${slotNum}`] = nextKerja;
+              patch[`SAKSI_${slotNum}_PEKERJAAN`] = nextKerja;
+              patch[`saksi_${slotNum}_pekerjaan`] = nextKerja;
+            }
+            if (nextAlamat !== undefined) {
+              patch[alamatKey] = nextAlamat;
+              patch[alamatKey.toLowerCase()] = nextAlamat;
+              patch[`SAKSI_${slotNum}_ALAMAT`] = nextAlamat;
+              patch[`saksi_${slotNum}_alamat`] = nextAlamat;
+            }
+            return patch;
+          };
+
           return (
             <div
               key={slotNum}
@@ -463,16 +634,11 @@ export function TwoWitnessBaCards({
                   <button
                     type="button"
                     onClick={() =>
-                      applyPatch({
-                        [tipeKey]: 'polri',
-                        [kerjaKey]: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
-                        [alamatKey]: PENYITAAN_POLRI_DEFAULT_ALAMAT,
-                        [`NIK_SAKSI_${slotNum}`]: '',
-                        [`TTL_SAKSI_${slotNum}`]: '',
-                        [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
-                        [`AGAMA_SAKSI_${slotNum}`]: '',
-                        [`JABATAN_SAKSI_${slotNum}`]: ''
-                      })
+                      applyPatch(buildSlotPatch({
+                        nextTipe: 'polri',
+                        nextKerja: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+                        nextAlamat: PENYITAAN_POLRI_DEFAULT_ALAMAT
+                      }))
                     }
                     style={{
                       padding: '3px 10px',
@@ -492,14 +658,18 @@ export function TwoWitnessBaCards({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      applyPatch({
-                        [tipeKey]: 'sipil',
-                        [personelIdKey]: '',
-                        ...(formValues[kerjaKey] === PENYITAAN_POLRI_DEFAULT_PEKERJAAN ? { [kerjaKey]: '' } : {}),
-                        ...(formValues[alamatKey] === PENYITAAN_POLRI_DEFAULT_ALAMAT ? { [alamatKey]: '' } : {})
-                      })
-                    }
+                    onClick={() => {
+                      const curKerjaLower = String(formValues[kerjaKey] || '').trim().toLowerCase();
+                      const curAlamatLower = String(formValues[alamatKey] || '').trim().toLowerCase();
+                      const isAutoPolriKerja = curKerjaLower === PENYITAAN_POLRI_DEFAULT_PEKERJAAN.toLowerCase();
+                      const isAutoPolriAlamat = curAlamatLower === PENYITAAN_POLRI_DEFAULT_ALAMAT.toLowerCase();
+                      applyPatch(buildSlotPatch({
+                        nextTipe: 'sipil',
+                        nextPersonelId: '',
+                        ...(isAutoPolriKerja ? { nextKerja: '' } : {}),
+                        ...(isAutoPolriAlamat ? { nextAlamat: '' } : {})
+                      }));
+                    }}
                     style={{
                       padding: '3px 10px',
                       fontSize: '10.5px',
@@ -535,18 +705,13 @@ export function TwoWitnessBaCards({
                         applyPatch({ [personelIdKey]: '' });
                         return;
                       }
-                      applyPatch({
-                        [tipeKey]: 'polri',
-                        [personelIdKey]: String(inv.id),
-                        [namaKey]: inv.nama || inv.fullLabel || '',
-                        [kerjaKey]: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
-                        [alamatKey]: PENYITAAN_POLRI_DEFAULT_ALAMAT,
-                        [`NIK_SAKSI_${slotNum}`]: '',
-                        [`TTL_SAKSI_${slotNum}`]: '',
-                        [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
-                        [`AGAMA_SAKSI_${slotNum}`]: '',
-                        [`JABATAN_SAKSI_${slotNum}`]: ''
-                      });
+                      applyPatch(buildSlotPatch({
+                        nextTipe: 'polri',
+                        nextPersonelId: String(inv.id),
+                        nextNama: inv.nama || inv.fullLabel || '',
+                        nextKerja: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+                        nextAlamat: PENYITAAN_POLRI_DEFAULT_ALAMAT
+                      }));
                     }}
                   >
                     <option value="">-- Pilih Personel Polri dari Direktori --</option>
@@ -560,7 +725,7 @@ export function TwoWitnessBaCards({
               ) : (
                 <div>
                   <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
-                    Isi Cepat dari Saksi Berkas Perkara (Opsional)
+                    Isi Cepat dari Saksi Perkara (Opsional)
                   </label>
                   <select
                     className="form-input"
@@ -571,18 +736,13 @@ export function TwoWitnessBaCards({
                       const chosen = civilianPool[idx];
                       if (!chosen) return;
                       const norm = normalizeSubjectRecord(chosen, slotNum - 1, 'Saksi') || chosen;
-                      applyPatch({
-                        [tipeKey]: 'sipil',
-                        [personelIdKey]: '',
-                        [namaKey]: norm.nama || chosen.nama || chosen.nama_lengkap || '',
-                        [kerjaKey]: norm.pekerjaan || chosen.pekerjaan || '',
-                        [alamatKey]: norm.alamat || chosen.alamat || '',
-                        [`NIK_SAKSI_${slotNum}`]: '',
-                        [`TTL_SAKSI_${slotNum}`]: '',
-                        [`KEWARGANEGARAAN_SAKSI_${slotNum}`]: '',
-                        [`AGAMA_SAKSI_${slotNum}`]: '',
-                        [`JABATAN_SAKSI_${slotNum}`]: ''
-                      });
+                      applyPatch(buildSlotPatch({
+                        nextTipe: 'sipil',
+                        nextPersonelId: '',
+                        nextNama: norm.nama || chosen.nama || chosen.nama_lengkap || '',
+                        nextKerja: norm.pekerjaan || chosen.pekerjaan || '',
+                        nextAlamat: norm.alamat || chosen.alamat || ''
+                      }));
                     }}
                   >
                     <option value="">-- Pilih Saksi Sipil dari Perkara atau ketik manual --</option>
@@ -598,14 +758,14 @@ export function TwoWitnessBaCards({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="form-label" style={{ fontSize: '10px', color: '#94A3B8', marginBottom: '2px', display: 'block' }}>
-                    Nama Saksi {slotNum}
+                    Nama
                   </label>
                   <input
                     type="text"
                     className="form-input"
                     style={compactInputStyle}
                     value={formValues[namaKey] ?? ''}
-                    onChange={(e) => onChangeField && onChangeField(namaKey, e.target.value)}
+                    onChange={(e) => applyPatch(buildSlotPatch({ nextNama: e.target.value }))}
                     placeholder={`Nama lengkap Saksi ${slotNum}`}
                   />
                 </div>
@@ -618,7 +778,7 @@ export function TwoWitnessBaCards({
                     className="form-input"
                     style={compactInputStyle}
                     value={formValues[kerjaKey] ?? ''}
-                    onChange={(e) => onChangeField && onChangeField(kerjaKey, e.target.value)}
+                    onChange={(e) => applyPatch(buildSlotPatch({ nextKerja: e.target.value }))}
                     placeholder={isPolri ? PENYITAAN_POLRI_DEFAULT_PEKERJAAN : 'Pekerjaan saksi'}
                   />
                 </div>
@@ -631,7 +791,7 @@ export function TwoWitnessBaCards({
                     className="form-input"
                     style={compactInputStyle}
                     value={formValues[alamatKey] ?? ''}
-                    onChange={(e) => onChangeField && onChangeField(alamatKey, e.target.value)}
+                    onChange={(e) => applyPatch(buildSlotPatch({ nextAlamat: e.target.value }))}
                     placeholder={isPolri ? PENYITAAN_POLRI_DEFAULT_ALAMAT : 'Alamat saksi'}
                   />
                 </div>

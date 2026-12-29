@@ -132,7 +132,7 @@ try {
   } = witnessSvc;
 
   const { upsertDocumentToSupabaseSafe } = syncSvc;
-  const { buildPerson11Tags, getTahap8Config, PENYITAAN_POLRI_DEFAULT_PEKERJAAN, PENYITAAN_POLRI_DEFAULT_ALAMAT } = stages;
+  const { buildPerson11Tags, getTahap8Config, isBaHakDoc, PENYITAAN_POLRI_DEFAULT_PEKERJAAN, PENYITAAN_POLRI_DEFAULT_ALAMAT } = stages;
   const { generateDocxBlob, buildWaktuBATags, buildMindikPayload } = gen;
   const treeMod = await server.ssrLoadModule('/src/components/mindikTree/mindikTreeConfig.js');
   const presetsMod = await server.ssrLoadModule('/src/constants/mindikPresets.js');
@@ -799,6 +799,302 @@ try {
 
     results.push(
       'PASS UJI 8 (Pohon Mindik Bersih 6 Node, 3-Field Saksi Polri/Sipil & Bebas URAIAN_PEMENUHAN_HAK 17-21): LULUS | 0 node (Lama)/(Format Awal), 0 undefined, 0 tag tersisa'
+    );
+  }
+
+  // =========================================================================
+  // UJI 9: Reproduksi Kasus Nyata (1 Saksi fdgndgn + 2 Korban RAHMA/RESKY + 2 Tersangka)
+  //        Anti-Overwrite Saksi 1 & 2 pada Preview & .docx untuk Seluruh 7 BA Hak + Alias
+  // =========================================================================
+  {
+    // 9a. isBaHakDoc mengenali seluruh 7 kode BA Hak beserta seluruh aliasnya (menyembunyikan pemilih subjek generik)
+    const allBaHakCodesAndAliases = [
+      BA_HAK_TERSANGKA_CODE,
+      '16_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',
+      'BA_HAK_TSK',
+      'BA_BERITAHU_HAK_TSK',
+      S383_WITNESS_ROLE_CODE,
+      '17_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',
+      'HAK_SAKSI',
+      BA_HAK_KORBAN_CODE,
+      '18_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN',
+      'HAK_KORBAN',
+      BA_HAK_DISABILITAS_CODE,
+      '19_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS',
+      S383_WOMEN_RIGHTS_CODE,
+      '20_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN',
+      'HAK_PEREMPUAN',
+      BA_HAK_LANSIA_CODE,
+      '21_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA',
+      'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_LANSIA',
+      'BA_PEMULIHAN_HAK',
+      '22_BA_PEMULIHAN_HAK',
+      'BA_PEMULIHAN_HAK_PASCA_PRAPERADILAN'
+    ];
+    for (const c of allBaHakCodesAndAliases) {
+      assert.equal(isBaHakDoc(c), true, `isBaHakDoc("${c}") wajib true agar pemilih subjek generik disembunyikan`);
+    }
+    for (const nonHak of ['SPRIN_SIDIK', 'BA_PENYITAAN', 'SPRIN_KAP_DAN_BA', 'SPDP_TSK']) {
+      assert.equal(isBaHakDoc(nonHak), false, `isBaHakDoc("${nonHak}") wajib false`);
+    }
+
+    // 9b. Perkara reproduksi nyata: 1 Saksi (fdgndgn), 2 Korban (RAHMA Perempuan, RESKY), 2 Tersangka
+    const reproSaksi = {
+      id: 'witness-v1-99999999-9999-4999-8999-999999999991',
+      nama: 'fdgndgn',
+      nik: '7407999999990001',
+      jenis_kelamin: 'Laki-laki',
+      ttl: 'Kolaka Timur, 01 Januari 1995',
+      pekerjaan: 'Wiraswasta',
+      kewarganegaraan: 'Indonesia',
+      pendidikan: 'SMA',
+      agama: 'Islam',
+      alamat: 'Desa Nelombu Kecamatan Mowewe Kabupaten Kolaka Timur',
+      status: 'saksi'
+    };
+    const reproKorbanRahma = {
+      id: 'vic-repro-rahma',
+      nama: 'RAHMA',
+      nik: '7407999999990002',
+      jenis_kelamin: 'Perempuan',
+      ttl: 'Tirawuta, 09 Januari 2009',
+      umur: '17',
+      pekerjaan: 'Pelajar',
+      kewarganegaraan: 'Indonesia',
+      pendidikan: 'SMA',
+      agama: 'Islam',
+      status_kawin: 'Belum Kawin',
+      alamat: 'Desa Tirawuta, Kab. Kolaka Timur',
+      status: 'korban'
+    };
+    const reproKorbanResky = {
+      id: 'vic-repro-resky',
+      nama: 'RESKY',
+      nik: '7407999999990003',
+      jenis_kelamin: 'Laki-laki',
+      ttl: 'Kolaka, 12 Februari 2000',
+      pekerjaan: 'Mahasiswa',
+      kewarganegaraan: 'Indonesia',
+      pendidikan: 'SMA',
+      agama: 'Islam',
+      alamat: 'Desa Rate-Rate, Kab. Kolaka Timur',
+      status: 'korban'
+    };
+    const reproTsk1 = {
+      id: 'suspect-v1-99999999-9999-4999-8999-999999999901',
+      nama: 'Tersangka Repro Satu',
+      nik: '7407999999990004',
+      jenis_kelamin: 'Laki-laki',
+      ttl: 'Kendari, 05 Mei 1990',
+      pekerjaan: 'Swasta',
+      kewarganegaraan: 'Indonesia',
+      pendidikan: 'SMA',
+      agama: 'Islam',
+      alamat: 'Desa Ladongi, Kab. Kolaka Timur',
+      status: 'tersangka'
+    };
+    const reproTsk2 = {
+      id: 'suspect-v1-99999999-9999-4999-8999-999999999902',
+      nama: 'Tersangka Repro Dua',
+      nik: '7407999999990005',
+      jenis_kelamin: 'Laki-laki',
+      ttl: 'Kolaka, 07 Juli 1992',
+      pekerjaan: 'Petani',
+      kewarganegaraan: 'Indonesia',
+      pendidikan: 'SMA',
+      agama: 'Islam',
+      alamat: 'Desa Poli-Polia, Kab. Kolaka Timur',
+      status: 'tersangka'
+    };
+
+    const reproCase = {
+      ...syntheticCase,
+      id: 'CASE-REPRO-BA-HAK-01',
+      pelapor_name: reproKorbanRahma.nama,
+      nama_pelapor: reproKorbanRahma.nama,
+      saksi_list: [reproSaksi],
+      saksi: [reproSaksi],
+      victims: [reproKorbanRahma, reproKorbanResky],
+      pelapor_list: [reproKorbanRahma, reproKorbanResky],
+      tersangka_list: [reproTsk1, reproTsk2],
+      references: {
+        saksi_list: [reproSaksi],
+        saksi: [reproSaksi],
+        victims: [reproKorbanRahma, reproKorbanResky],
+        pelapor_list: [reproKorbanRahma, reproKorbanResky],
+        tersangka_list: [reproTsk1, reproTsk2]
+      }
+    };
+
+    // Sertakan pula stale lowercase keys dari template sebelumnya untuk membuktikan anti-overwrite 100%
+    const reproPolriCompanion = {
+      SAKSI_1_TIPE: 'polri',
+      SAKSI_1_PERSONEL_ID: 'pers-gabriel',
+      NAMA_SAKSI_1: 'GABRIEL BAYU KURNIAWAN',
+      PEKERJAAN_SAKSI_1: 'Polri',
+      ALAMAT_SAKSI_1: 'Aspolres Kolaka Timur',
+      // Simulasi stale lowercase keys dari template sebelumnya yang pernah memicu overwrite fdgndgn
+      nama_saksi_1: 'fdgndgn',
+      pekerjaan_saksi_1: 'Wiraswasta',
+      alamat_saksi_1: 'Desa Nelombu Kecamatan Mowewe Kabupaten Kolaka Timur',
+      SAKSI_2_TIPE: 'polri',
+      SAKSI_2_PERSONEL_ID: 'pers-ashar',
+      NAMA_SAKSI_2: 'MUH. ASHAR, S.H.',
+      PEKERJAAN_SAKSI_2: 'Polri',
+      ALAMAT_SAKSI_2: 'Aspolres Kolaka Timur'
+    };
+
+    const all7ReproScenarios = [
+      [BA_HAK_TERSANGKA_CODE, reproTsk1, 'Tersangka'],
+      [S383_WITNESS_ROLE_CODE, reproSaksi, 'Saksi'],
+      [BA_HAK_KORBAN_CODE, reproKorbanRahma, 'Korban'],
+      [BA_HAK_DISABILITAS_CODE, reproKorbanRahma, 'Korban'],
+      [S383_WOMEN_RIGHTS_CODE, reproKorbanRahma, 'Korban'],
+      [BA_HAK_LANSIA_CODE, reproKorbanRahma, 'Korban'],
+      ['BA_PEMULIHAN_HAK', reproTsk1, 'Tersangka']
+    ];
+
+    for (const [rCode, rSubj, rRole] of all7ReproScenarios) {
+      const baseForm = {
+        ...buildBaHakSubjectFormState({
+          previousValues: {
+            TANGGAL_SURAT: '2026-05-09',
+            TEMPAT_SURAT: 'Tirawuta',
+            nama_saksi_1: 'fdgndgn',
+            pekerjaan_saksi_1: 'Wiraswasta',
+            alamat_saksi_1: 'Desa Nelombu Kecamatan Mowewe Kabupaten Kolaka Timur'
+          },
+          subject: rSubj,
+          role: rRole,
+          caseId: reproCase.id,
+          templateCode: rCode,
+          buildPerson11TagsFn: buildPerson11Tags,
+          storage: createMemoryStorage()
+        }),
+        ...buildWaktuBATags('2026-05-09', '10:00', 'BA_HAK', '2026-05-09'),
+        ...reproPolriCompanion
+      };
+
+      // 1) Payload pratinjau langsung (buildMindikPayload)
+      const previewPayload = buildMindikPayload({
+        activeCase: reproCase,
+        activeSuspect: rRole === 'Tersangka' ? rSubj : null,
+        suspectsList: [reproTsk1, reproTsk2, reproSaksi],
+        archivedDocs: [],
+        template: { code: rCode, title: `BA Hak ${rCode}` },
+        formValues: baseForm
+      });
+      assert.equal(previewPayload.NAMA_SAKSI_1, 'GABRIEL BAYU KURNIAWAN', `${rCode}: preview NAMA_SAKSI_1 wajib GABRIEL`);
+      assert.equal(previewPayload.PEKERJAAN_SAKSI_1, 'Polri', `${rCode}: preview PEKERJAAN_SAKSI_1 wajib Polri`);
+      assert.equal(previewPayload.ALAMAT_SAKSI_1, 'Aspolres Kolaka Timur', `${rCode}: preview ALAMAT_SAKSI_1 wajib Aspolres`);
+      assert.equal(previewPayload.NAMA_SAKSI_2, 'MUH. ASHAR, S.H.', `${rCode}: preview NAMA_SAKSI_2 wajib MUH. ASHAR`);
+      assert.equal(previewPayload.PEKERJAAN_SAKSI_2, 'Polri');
+      assert.equal(previewPayload.ALAMAT_SAKSI_2, 'Aspolres Kolaka Timur');
+      assert.notEqual(previewPayload.NAMA_SAKSI_1, 'fdgndgn');
+      assert.notEqual(previewPayload.PEKERJAAN_SAKSI_1, 'Wiraswasta');
+      assert.equal(String(previewPayload.ALAMAT_SAKSI_1).includes('Desa Nelombu'), false);
+      if (rCode === S383_WITNESS_ROLE_CODE) {
+        assert.equal(previewPayload.NAMA_SAKSI, 'fdgndgn', '17_BA_HAK_SAKSI: pihak penerima hak tetap terpisah dari Saksi Pendamping 1');
+      }
+
+      // 2) Render penuh generateDocxBlob (jalur OfficialDocPreview & unduh .docx)
+      const dlTpl = allMockTpls.find((t) => t.code === rCode);
+      const blobRes = await generateDocxBlob({
+        template: dlTpl,
+        caseData: reproCase,
+        activeCase: reproCase,
+        activeSuspect: rRole === 'Tersangka' ? rSubj : null,
+        suspectsList: rRole === 'Tersangka' ? [rSubj] : [],
+        formValues: baseForm,
+        docDate: '2026-05-09',
+        personnelList: []
+      });
+      assert.equal(blobRes.dataMap.NAMA_SAKSI_1, 'GABRIEL BAYU KURNIAWAN', `${rCode}: dataMap NAMA_SAKSI_1 wajib GABRIEL`);
+      assert.equal(blobRes.dataMap.PEKERJAAN_SAKSI_1, 'Polri');
+      assert.equal(blobRes.dataMap.ALAMAT_SAKSI_1, 'Aspolres Kolaka Timur');
+      assert.equal(blobRes.dataMap.NAMA_SAKSI_2, 'MUH. ASHAR, S.H.');
+      assert.equal(blobRes.dataMap.PEKERJAAN_SAKSI_2, 'Polri');
+      assert.equal(blobRes.dataMap.ALAMAT_SAKSI_2, 'Aspolres Kolaka Timur');
+
+      const xmlOut = extractXmlTextFromBuffer(Buffer.from(await blobRes.blob.arrayBuffer()));
+      assert.equal(xmlOut.includes('GABRIEL BAYU KURNIAWAN'), true, `${rCode}: XML wajib memuat GABRIEL BAYU KURNIAWAN`);
+      assert.equal(xmlOut.includes('MUH. ASHAR, S.H.'), true, `${rCode}: XML wajib memuat MUH. ASHAR, S.H.`);
+      assert.equal([...xmlOut.matchAll(/\{[A-Z0-9_#/]+\}/g)].length, 0, `${rCode}: XML wajib 0 sisa tag`);
+      if (rCode !== S383_WITNESS_ROLE_CODE) {
+        assert.equal(xmlOut.includes('fdgndgn'), false, `${rCode}: XML tidak boleh membocorkan saksi perkara fdgndgn`);
+        assert.equal(xmlOut.includes('Desa Nelombu'), false, `${rCode}: XML tidak boleh membocorkan alamat saksi perkara`);
+      }
+    }
+
+    // 9c. Uji kombinasi Saksi 1 = Saksi Sipil manual & Saksi 2 = Personel Polri + perpindahan Polri -> Sipil bebas bocor
+    const sipilAfterPolriForm = {
+      ...buildBaHakSubjectFormState({
+        previousValues: { TANGGAL_SURAT: '2026-05-09', TEMPAT_SURAT: 'Tirawuta' },
+        subject: reproKorbanRahma,
+        role: 'Korban',
+        caseId: reproCase.id,
+        templateCode: BA_HAK_KORBAN_CODE,
+        buildPerson11TagsFn: buildPerson11Tags,
+        storage: createMemoryStorage()
+      }),
+      ...buildWaktuBATags('2026-05-09', '11:00', 'BA_HAK', '2026-05-09'),
+      SAKSI_1_TIPE: 'sipil',
+      SAKSI_1_PERSONEL_ID: '',
+      NAMA_SAKSI_1: 'Saksi Sipil Manual Satu',
+      PEKERJAAN_SAKSI_1: 'Petani',
+      ALAMAT_SAKSI_1: 'Desa Rate-Rate, Kab. Kolaka Timur',
+      SAKSI_2_TIPE: 'polri',
+      SAKSI_2_PERSONEL_ID: 'pers-ashar',
+      NAMA_SAKSI_2: 'MUH. ASHAR, S.H.',
+      PEKERJAAN_SAKSI_2: 'Polri',
+      ALAMAT_SAKSI_2: 'Aspolres Kolaka Timur'
+    };
+    const korbTpl = allMockTpls.find((t) => t.code === BA_HAK_KORBAN_CODE);
+    const mixedRes = await generateDocxBlob({
+      template: korbTpl,
+      caseData: reproCase,
+      activeCase: reproCase,
+      activeSuspect: null,
+      suspectsList: [],
+      formValues: sipilAfterPolriForm,
+      docDate: '2026-05-09',
+      personnelList: []
+    });
+    assert.equal(mixedRes.dataMap.NAMA_SAKSI_1, 'Saksi Sipil Manual Satu');
+    assert.equal(mixedRes.dataMap.PEKERJAAN_SAKSI_1, 'Petani');
+    assert.equal(mixedRes.dataMap.ALAMAT_SAKSI_1, 'Desa Rate-Rate, Kab. Kolaka Timur');
+    assert.notEqual(mixedRes.dataMap.PEKERJAAN_SAKSI_1, 'Polri');
+    assert.notEqual(mixedRes.dataMap.ALAMAT_SAKSI_1, 'Aspolres Kolaka Timur');
+    assert.equal(mixedRes.dataMap.NAMA_SAKSI_2, 'MUH. ASHAR, S.H.');
+    assert.equal(mixedRes.dataMap.PEKERJAAN_SAKSI_2, 'Polri');
+    assert.equal(mixedRes.dataMap.ALAMAT_SAKSI_2, 'Aspolres Kolaka Timur');
+
+    // Simulasi perpindahan Polri -> Sipil tanpa mengisi manual pekerjaan/alamat: wajib kosong (tidak menempel Polri/Aspolres)
+    const switchToSipilBlankForm = {
+      ...sipilAfterPolriForm,
+      SAKSI_1_TIPE: 'sipil',
+      SAKSI_1_PERSONEL_ID: '',
+      NAMA_SAKSI_1: 'Warga Baru Sipil',
+      PEKERJAAN_SAKSI_1: '',
+      ALAMAT_SAKSI_1: ''
+    };
+    const blankSipilRes = await generateDocxBlob({
+      template: korbTpl,
+      caseData: reproCase,
+      activeCase: reproCase,
+      activeSuspect: null,
+      suspectsList: [],
+      formValues: switchToSipilBlankForm,
+      docDate: '2026-05-09',
+      personnelList: []
+    });
+    assert.equal(blankSipilRes.dataMap.NAMA_SAKSI_1, 'Warga Baru Sipil');
+    assert.equal(blankSipilRes.dataMap.PEKERJAAN_SAKSI_1, '');
+    assert.equal(blankSipilRes.dataMap.ALAMAT_SAKSI_1, '');
+    assert.equal(blankSipilRes.dataMap.NAMA_SAKSI_1.includes('fdgndgn'), false);
+
+    results.push(
+      'PASS UJI 9 (Reproduksi Nyata 1 Saksi fdgndgn + 2 Korban RAHMA/RESKY + 2 Tersangka pada 7/7 BA Hak + Alias): LULUS | 0 overwrite Saksi 1/2 di preview & .docx, mode Sipil+Polri & switch Polri->Sipil bersih'
     );
   }
 

@@ -823,7 +823,15 @@ export function mergeChainedWithForm(chainedContext = {}, formValues = {}, optio
   const { formatDatesForDocx = false } = options || {};
   const merged = { ...(chainedContext || {}) };
 
-  Object.keys(formValues || {}).forEach((rawKey) => {
+  // Proses kunci lowercase terlebih dahulu lalu kunci UPPERCASE agar nilai aktif form
+  // (mis. NAMA_SAKSI_1 yang baru dipilih operator) tidak pernah tertimpa kunci lowercase lama.
+  const orderedKeys = Object.keys(formValues || {}).sort((a, b) => {
+    const aUpper = a === a.toUpperCase() ? 1 : 0;
+    const bUpper = b === b.toUpperCase() ? 1 : 0;
+    return aUpper - bUpper;
+  });
+
+  orderedKeys.forEach((rawKey) => {
     const cleanKey = rawKey.replace(/[{}]/g, '').trim();
     if (!cleanKey) return;
     const value = formValues[rawKey];
@@ -1997,19 +2005,22 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     if (wv) setBothCase(wk, wv);
   });
 
-  // Fallback 2 Saksi BA (12 tag) dari daftar saksi perkara jika tersedia
-  [0, 1].forEach((sIdx) => {
-    const num = sIdx + 1;
-    const saksiItem = saksiClean[sIdx] ? normalizeSubjectRecord(saksiClean[sIdx], sIdx, 'Saksi') : null;
-    if (saksiItem) {
-      if (!context[`NAMA_SAKSI_${num}`]) setBothCase(`NAMA_SAKSI_${num}`, saksiItem.nama || '');
-      if (!context[`TTL_SAKSI_${num}`]) setBothCase(`TTL_SAKSI_${num}`, saksiItem.ttl || '');
-      if (!context[`PEKERJAAN_SAKSI_${num}`]) setBothCase(`PEKERJAAN_SAKSI_${num}`, saksiItem.pekerjaan || '');
-      if (!context[`KEWARGANEGARAAN_SAKSI_${num}`]) setBothCase(`KEWARGANEGARAAN_SAKSI_${num}`, saksiItem.kewarganegaraan || '');
-      if (!context[`AGAMA_SAKSI_${num}`]) setBothCase(`AGAMA_SAKSI_${num}`, saksiItem.agama || '');
-      if (!context[`ALAMAT_SAKSI_${num}`]) setBothCase(`ALAMAT_SAKSI_${num}`, saksiItem.alamat || '');
-    }
-  });
+  // Fallback 2 Saksi BA (12 tag) dari daftar saksi perkara jika tersedia (dikecualikan pada keluarga BA Hak S-38.3)
+  const isTahap8CtxForWitnessFallback = getTahap8Config(options?.templateCode || '', options?.templateTitle || '').isTahap8Doc;
+  if (!isTahap8CtxForWitnessFallback) {
+    [0, 1].forEach((sIdx) => {
+      const num = sIdx + 1;
+      const saksiItem = saksiClean[sIdx] ? normalizeSubjectRecord(saksiClean[sIdx], sIdx, 'Saksi') : null;
+      if (saksiItem) {
+        if (!context[`NAMA_SAKSI_${num}`]) setBothCase(`NAMA_SAKSI_${num}`, saksiItem.nama || '');
+        if (!context[`TTL_SAKSI_${num}`]) setBothCase(`TTL_SAKSI_${num}`, saksiItem.ttl || '');
+        if (!context[`PEKERJAAN_SAKSI_${num}`]) setBothCase(`PEKERJAAN_SAKSI_${num}`, saksiItem.pekerjaan || '');
+        if (!context[`KEWARGANEGARAAN_SAKSI_${num}`]) setBothCase(`KEWARGANEGARAAN_SAKSI_${num}`, saksiItem.kewarganegaraan || '');
+        if (!context[`AGAMA_SAKSI_${num}`]) setBothCase(`AGAMA_SAKSI_${num}`, saksiItem.agama || '');
+        if (!context[`ALAMAT_SAKSI_${num}`]) setBothCase(`ALAMAT_SAKSI_${num}`, saksiItem.alamat || '');
+      }
+    });
+  }
 
   // Rujukan Pengantar Tahap 1, Surat P-19, & Pengantar Tahap 2 via getDokumenRef
   const tahap1RefCtx = getDokumenRef(arsipDocs, ['PENGANTAR_BP_TAHAP1', 'PENGANTAR_TAHAP_1', 'PENGANTAR_TAHAP1', 'PENGANTAR_BP_TAHAP_1']);
@@ -3807,10 +3818,9 @@ const templateArrayBufferCache = new Map();
     ];
     const cleanSaksiPoolPayload = deduplicateSubjectRecords(rawSaksiListPayload, 'Saksi');
     const resolveSaksiBaSlot = (num) => {
-      const hasExplicitWitnessInput =
-        !isPlaceholderVal(cleanInput[`NAMA_SAKSI_${num}`] ?? cleanInput[`nama_saksi_${num}`]) ||
-        !isPlaceholderVal(cleanInput[`SAKSI_${num}_TIPE`]);
-      const suppressPoolFallback = Boolean(tahap8CfgForSaksi.isTahap8Doc && hasExplicitWitnessInput);
+      // Pada seluruh keluarga BA Hak (Tahap 8), Saksi 1 & Saksi 2 WAJIB 100% bersumber dari
+      // kartu Saksi Pendamping operator (Personel Polri / Saksi Sipil) — DILARANG fallback ke saksi perkara.
+      const suppressPoolFallback = Boolean(tahap8CfgForSaksi.isTahap8Doc);
       const sObj = suppressPoolFallback
         ? null
         : (cleanInput[`__SAKSI_BA_${num}__`] && typeof cleanInput[`__SAKSI_BA_${num}__`] === 'object'
@@ -7158,8 +7168,8 @@ const templateArrayBufferCache = new Map();
       }
     }
 
-    // Pada keluarga BA Hak (Tahap 8), slot *_SAKSI_1 & *_SAKSI_2 adalah 2 Saksi Pendamping BA
-    // (Personel Polri / Saksi Sipil), sehingga wajib dipertahankan agar tidak tertimpa subjek Saksi.
+    // Pada keluarga BA Hak (Tahap 8), slot *_SAKSI_1 & *_SAKSI_2 (serta permutasi SAKSI_1_* / SAKSI_2_*)
+    // adalah 2 Saksi Pendamping BA (Personel Polri / Saksi Sipil), sehingga wajib dikunci ketat dari saksiBa1 & saksiBa2.
     if (tahap8CfgPayload.isTahap8Doc) {
       const assignCompanionWitness = (num, wObj) => {
         const setPair = (keyUpper, val) => {
@@ -7168,14 +7178,24 @@ const templateArrayBufferCache = new Map();
           finalPayload[keyUpper.toLowerCase()] = strVal;
         };
         setPair(`NAMA_SAKSI_${num}`, wObj.nama);
+        setPair(`SAKSI_${num}_NAMA`, wObj.nama);
+        setPair(`SAKSI_NAMA_${num}`, wObj.nama);
         setPair(`NIK_SAKSI_${num}`, wObj.nik);
+        setPair(`SAKSI_${num}_NIK`, wObj.nik);
         setPair(`TTL_SAKSI_${num}`, wObj.ttl);
+        setPair(`SAKSI_${num}_TTL`, wObj.ttl);
         setPair(`PEKERJAAN_SAKSI_${num}`, wObj.pekerjaan);
+        setPair(`SAKSI_${num}_PEKERJAAN`, wObj.pekerjaan);
         setPair(`KERJA_SAKSI_${num}`, wObj.pekerjaan);
+        setPair(`SAKSI_${num}_KERJA`, wObj.pekerjaan);
         setPair(`KEWARGANEGARAAN_SAKSI_${num}`, wObj.kewarganegaraan);
+        setPair(`SAKSI_${num}_KEWARGANEGARAAN`, wObj.kewarganegaraan);
         setPair(`AGAMA_SAKSI_${num}`, wObj.agama);
+        setPair(`SAKSI_${num}_AGAMA`, wObj.agama);
         setPair(`ALAMAT_SAKSI_${num}`, wObj.alamat);
+        setPair(`SAKSI_${num}_ALAMAT`, wObj.alamat);
         setPair(`JABATAN_SAKSI_${num}`, wObj.jabatan);
+        setPair(`SAKSI_${num}_JABATAN`, wObj.jabatan);
       };
       assignCompanionWitness(1, saksiBa1);
       assignCompanionWitness(2, saksiBa2);
@@ -8024,18 +8044,24 @@ const templateArrayBufferCache = new Map();
     await syncDataFromArchive(currentCase || caseData, suspectsList, normalizedFormValues);
 
     // 2c. Bangun konteks rantai universal dari arsip tanpa menimpa key generik surat aktif
+    const rawTplCodeForBlob = String(template?.code || template?.template_code || '').toUpperCase().trim();
+    const rawTplTitleForBlob = template?.title || template?.name || '';
+    const tahap8CfgForBlob = getTahap8Config(rawTplCodeForBlob, rawTplTitleForBlob);
+    const BA_HAK_COMPANION_WITNESS_KEY_RE = /^(?:(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN|NO_IDENTITAS|NOMOR_IDENTITAS|NO_KTP|NOMOR_KTP|IDENTITAS|TEMPAT_LAHIR|TANGGAL_LAHIR|TGL_LAHIR|TEMPAT_TANGGAL_LAHIR|TEMPAT_TGL_LAHIR|UMUR|USIA|JENIS_KELAMIN|JK|KELAMIN|WARGA_NEGARA|WN|PENDIDIKAN|PENDIDIKAN_TERAKHIR|STATUS_PERNIKAHAN|STATUS_KAWIN|STATUS_NIKAH|PERKAWINAN|TEMPAT_TINGGAL|KEDIAMAN|ALAMAT_TINGGAL|DOMISILI|NO_HP|KONTAK|ALIAS|NAMA_ALIAS|NAMA_LENGKAP)_SAKSI_[12]|SAKSI_[12]_(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN|NO_IDENTITAS|NOMOR_IDENTITAS|NO_KTP|NOMOR_KTP|IDENTITAS|TEMPAT_LAHIR|TANGGAL_LAHIR|TGL_LAHIR|TEMPAT_TANGGAL_LAHIR|TEMPAT_TGL_LAHIR|UMUR|USIA|JENIS_KELAMIN|JK|KELAMIN|WARGA_NEGARA|WN|PENDIDIKAN|PENDIDIKAN_TERAKHIR|STATUS_PERNIKAHAN|STATUS_KAWIN|STATUS_NIKAH|PERKAWINAN|TEMPAT_TINGGAL|KEDIAMAN|ALAMAT_TINGGAL|DOMISILI|NO_HP|KONTAK|ALIAS|NAMA_ALIAS|NAMA_LENGKAP)|SAKSI_(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN)_[12])$/i;
+
     const universalContext = await buildUniversalCaseContext(currentCase || caseData, {}, {
       suspectsList,
       activeSuspect,
       activeVictim,
       victimsList,
-      personnelList
+      personnelList,
+      templateCode: rawTplCodeForBlob,
+      templateTitle: rawTplTitleForBlob
     });
 
     // 2d. Gabungkan universalContext dengan normalizedFormValues menggunakan mergeChainedWithForm
     //     agar buildMindikVariables menerima nilai rantai arsip + input aktif yang sedang diketik.
     //     Cegah kebocoran NO_SP_TAP_TSK/TGL_SP_TAP_TSK tingkat kasus dari universalContext ke template tersangka orang.
-    const rawTplCodeForBlob = String(template?.code || template?.template_code || '').toUpperCase().trim();
     const isCorpTplForBlob =
       rawTplCodeForBlob === 'SPDP_KORPORASI' ||
       rawTplCodeForBlob === 'SPDP_LANJUTAN_KORPORASI' ||
@@ -8050,6 +8076,13 @@ const templateArrayBufferCache = new Map();
         'TANGGAL_SP_TAP_TSK', 'tanggal_sp_tap_tsk',
         'TANGGAL_SP_TAP', 'tanggal_sp_tap'
       ].forEach((k) => { delete sanitizedUniversalForMerge[k]; });
+    }
+    if (tahap8CfgForBlob.isTahap8Doc) {
+      Object.keys(sanitizedUniversalForMerge).forEach((uk) => {
+        if (BA_HAK_COMPANION_WITNESS_KEY_RE.test(uk)) {
+          delete sanitizedUniversalForMerge[uk];
+        }
+      });
     }
     const explicitSelectedSubjects = Array.isArray(normalizedFormValues.__SELECTED_SUBJECTS__)
       ? normalizedFormValues.__SELECTED_SUBJECTS__
@@ -8171,6 +8204,7 @@ const templateArrayBufferCache = new Map();
     ]);
     Object.keys(sanitizedUniversalForMerge).forEach((uKey) => {
       if (ACTIVE_SURAT_PROTECTED_KEYS.has(uKey)) return;
+      if (tahap8CfgForBlob.isTahap8Doc && BA_HAK_COMPANION_WITNESS_KEY_RE.test(uKey)) return;
       if (
         /^(TERLAPOR|SUBJEK|TSK|TERSANGKA)_?\d+_|_(TERLAPOR|SUBJEK|TSK|TERSANGKA)_?\d+$/i.test(uKey) &&
         (explicitSelectedSubjects.length > 0 || Object.prototype.hasOwnProperty.call(baseDataMap, uKey))
@@ -8556,6 +8590,28 @@ const templateArrayBufferCache = new Map();
         dataMap[k] = baseDataMap[k];
       }
     });
+
+    // Pada keluarga BA Hak (S-38.3), kunci ketat seluruh tag Saksi Pendamping 1 & 2 dari baseDataMap
+    // (termasuk string kosong '') agar tidak pernah tertimpa data saksi perkara.
+    if (tahap8CfgForBlob.isTahap8Doc) {
+      [1, 2].forEach((slotNum) => {
+        [
+          `NAMA_SAKSI_${slotNum}`, `SAKSI_${slotNum}_NAMA`, `SAKSI_NAMA_${slotNum}`,
+          `NIK_SAKSI_${slotNum}`, `SAKSI_${slotNum}_NIK`,
+          `TTL_SAKSI_${slotNum}`, `SAKSI_${slotNum}_TTL`,
+          `PEKERJAAN_SAKSI_${slotNum}`, `SAKSI_${slotNum}_PEKERJAAN`,
+          `KERJA_SAKSI_${slotNum}`, `SAKSI_${slotNum}_KERJA`,
+          `KEWARGANEGARAAN_SAKSI_${slotNum}`, `SAKSI_${slotNum}_KEWARGANEGARAAN`,
+          `AGAMA_SAKSI_${slotNum}`, `SAKSI_${slotNum}_AGAMA`,
+          `ALAMAT_SAKSI_${slotNum}`, `SAKSI_${slotNum}_ALAMAT`,
+          `JABATAN_SAKSI_${slotNum}`, `SAKSI_${slotNum}_JABATAN`
+        ].forEach((wk) => {
+          const val = baseDataMap[wk] !== undefined ? String(baseDataMap[wk]) : '';
+          dataMap[wk] = val;
+          dataMap[wk.toLowerCase()] = val;
+        });
+      });
+    }
 
     // Pastikan array loop S-17 (BARANG_BUKTI_SITA & DAFTAR_BA_SITA) dan bebas nomor S-17.1/S-17.2 terjaga utuh
     if (Array.isArray(baseDataMap.BARANG_BUKTI_SITA)) {

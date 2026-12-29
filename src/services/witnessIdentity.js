@@ -375,7 +375,34 @@ export function buildBaHakSubjectFormState({
   const next = clearS383WitnessBiodataFields(previousValues);
   for (const draftKey of S383_RESET_ON_SWITCH_KEYS) {
     next[draftKey] = '';
+    delete next[draftKey.toLowerCase()];
   }
+  [1, 2].forEach((slotNum) => {
+    [
+      `KERJA_SAKSI_${slotNum}`,
+      `kerja_saksi_${slotNum}`,
+      `SAKSI_${slotNum}_NAMA`,
+      `saksi_${slotNum}_nama`,
+      `SAKSI_${slotNum}_PEKERJAAN`,
+      `saksi_${slotNum}_pekerjaan`,
+      `SAKSI_${slotNum}_KERJA`,
+      `saksi_${slotNum}_kerja`,
+      `SAKSI_${slotNum}_ALAMAT`,
+      `saksi_${slotNum}_alamat`,
+      `SAKSI_${slotNum}_NIK`,
+      `saksi_${slotNum}_nik`,
+      `SAKSI_${slotNum}_TTL`,
+      `saksi_${slotNum}_ttl`,
+      `SAKSI_${slotNum}_KEWARGANEGARAAN`,
+      `saksi_${slotNum}_kewarganegaraan`,
+      `SAKSI_${slotNum}_AGAMA`,
+      `saksi_${slotNum}_agama`,
+      `SAKSI_${slotNum}_JABATAN`,
+      `saksi_${slotNum}_jabatan`
+    ].forEach((staleKey) => {
+      delete next[staleKey];
+    });
+  });
   if (isBaHakNoNumberCode(templateCode)) {
     next.NOMOR_SURAT = '';
     next.nomor_surat = '';
@@ -392,6 +419,20 @@ export function buildBaHakSubjectFormState({
 
   const draft = readBaHakSubjectDraft(storage, caseId, subject.id, templateCode, normalizedRole);
   Object.assign(next, draft);
+  [1, 2].forEach((slotNum) => {
+    const tipeKey = `SAKSI_${slotNum}_TIPE`;
+    const namaKey = `NAMA_SAKSI_${slotNum}`;
+    const kerjaKey = `PEKERJAAN_SAKSI_${slotNum}`;
+    const alamatKey = `ALAMAT_SAKSI_${slotNum}`;
+    const curTipe = String(next[tipeKey] || '').trim().toLowerCase();
+    if (!curTipe) {
+      next[tipeKey] = 'polri';
+    }
+    if (String(next[tipeKey]).toLowerCase() === 'polri' && !String(next[namaKey] || '').trim()) {
+      if (!String(next[kerjaKey] || '').trim()) next[kerjaKey] = 'Polri';
+      if (!String(next[alamatKey] || '').trim()) next[alamatKey] = 'Aspolres Kolaka Timur';
+    }
+  });
 
   const category = normalizedRole === 'Saksi'
     ? 'SAKSI'
@@ -462,10 +503,12 @@ export function buildS383IsolatedCaseForRender(activeCase, options = {}) {
     : {};
   delete refs.tahap8Case;
   refs.saksi_list = [];
+  refs.saksi = [];
   refs.tersangka_list = keepSuspect ? [keepSuspect] : [];
   return {
     ...activeCase,
     saksi_list: [],
+    saksi: [],
     saksi_name: '',
     tersangka_list: keepSuspect ? [keepSuspect] : [],
     nama_tersangka: keepSuspect ? (keepSuspect.nama || '') : '',
