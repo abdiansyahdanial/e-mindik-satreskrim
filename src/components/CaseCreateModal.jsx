@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { X, FolderPlus, Check, Shield, Award, Users, Plus, Trash2, Info, UserCheck } from 'lucide-react';
 import { mockPersonnel } from '../data/mockPersonnel';
 import { createWitnessId } from '../services/witnessIdentity';
+import {
+  createSuspectId,
+  transferTerlaporToTersangkaState,
+  buildCaseSubjectsSavePayload
+} from '../services/mindikCoreUtils';
 
 export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) {
   const activePersonnel = personnel.length > 0 ? personnel : mockPersonnel;
@@ -28,9 +33,9 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
     tempus: '08 September 2026, Pukul 14.00 WITA',
 
     // Bagian A: Data Kasat Reskrim (Atasan Penyidik / Pemberi Perintah)
-    kasat_nama: defaultKasat?.nama || 'IPTU Wahyu Hidayat, S.H.',
-    kasat_pangkat: defaultKasat?.pangkat || 'IPTU',
-    kasat_nrp: defaultKasat?.nrp || '78120567',
+    kasat_nama: defaultKasat?.nama || '',
+    kasat_pangkat: defaultKasat?.pangkat || '',
+    kasat_nrp: defaultKasat?.nrp || '',
 
     // Bagian B: Data Tim Penyidik (Penyidik 1 s.d. 5)
     penyidik_penangan_index: 1, // Default ke Penyidik 1 jika tidak diubah
@@ -85,7 +90,9 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
   };
 
   const createEmptySubject = (prefix, defaultName = '') => ({
-    id: prefix === 'saksi' ? createWitnessId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: prefix === 'saksi'
+      ? createWitnessId()
+      : (prefix === 'tsk' ? createSuspectId() : `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
     nama: defaultName,
     alias: '',
     nik: '',
@@ -249,10 +256,6 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
   };
 
   const handleRemoveTerlapor = (index) => {
-    if (terlaporList.length <= 1) {
-      alert('Minimal harus ada 1 pihak terlapor pada berkas perkara.');
-      return;
-    }
     setTerlaporList((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -260,7 +263,18 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
   const [tersangkaList, setTersangkaList] = useState([]);
 
   const handleAddTersangka = () => {
-    setTersangkaList((prev) => [...prev, { ...createEmptySubject('tsk', ''), status: 'tersangka' }]);
+    setTersangkaList((prev) => [
+      ...prev,
+      {
+        ...createEmptySubject('tsk', ''),
+        status: 'tersangka',
+        tap_status: 'menunggu_tap_tsk',
+        nomor_sp_tap: null,
+        no_sp_tap_tsk: null,
+        tanggal_sp_tap: null,
+        tgl_sp_tap_tsk: null,
+      },
+    ]);
   };
 
   const handleUpdateTersangka = (index, prop, value) => {
@@ -295,26 +309,19 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
     setTersangkaList((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Quick-Action: Tetapkan Terlapor menjadi Tersangka tanpa mengetik ulang
-  const handlePromoteTerlaporToTersangka = (terlaporItem) => {
-    if (!terlaporItem || !terlaporItem.nama?.trim()) {
-      alert('Mohon isi Nama Lengkap Terlapor terlebih dahulu sebelum menetapkan sebagai Tersangka.');
-      return;
-    }
-    const alreadyExists = tersangkaList.some(
-      (tsk) => tsk.nama?.trim().toLowerCase() === terlaporItem.nama.trim().toLowerCase()
+  // Quick-Action: Alihkan penuh Terlapor ke Daftar Tersangka (hapus dari Terlapor, status awal Menunggu S.Tap.Tsk)
+  const handlePromoteTerlaporToTersangka = (terlaporItem, idx) => {
+    const res = transferTerlaporToTersangkaState(
+      terlaporList,
+      tersangkaList,
+      typeof idx === 'number' ? idx : terlaporItem
     );
-    if (alreadyExists) {
-      alert(`Subjek "${terlaporItem.nama}" sudah terdaftar di Daftar Tersangka.`);
-      setActiveSubjectTab('tersangka');
+    if (!res.ok) {
+      alert(res.error);
       return;
     }
-    const promoted = {
-      ...terlaporItem,
-      id: `tsk-${Date.now()}-${tersangkaList.length + 1}`,
-      status: 'tersangka',
-    };
-    setTersangkaList((prev) => [...prev, promoted]);
+    setTerlaporList(res.nextTerlaporList);
+    setTersangkaList(res.nextTersangkaList);
     setActiveSubjectTab('tersangka');
   };
 
@@ -451,20 +458,21 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
       tgl_sp_tap_tsk: s.tgl_sp_tap_tsk || null,
     });
 
-    const cleanedTerlaporList = terlaporList.map((t, idx) =>
-      cleanSubject(t, idx, idx === 0 ? 'Dalam Penyelidikan' : `Terlapor ${idx + 1}`, 'terlapor')
-    );
+    const subjectsSave = buildCaseSubjectsSavePayload({
+      terlaporList,
+      tersangkaList,
+      locus: formData.locus.trim(),
+    });
+    const cleanedTerlaporList = subjectsSave.cleanedTerlapor;
+    const cleanedTersangkaList = subjectsSave.cleanedTersangka;
     const cleanedSaksiList = saksiList
       .filter((s) => s && s.nama?.trim())
       .map((s, idx) => cleanSubject(s, idx, `Saksi ${idx + 1}`, 'saksi'));
-    const cleanedTersangkaList = tersangkaList
-      .filter((s) => s && s.nama?.trim())
-      .map((s, idx) => cleanSubject(s, idx, `Tersangka ${idx + 1}`, 'tersangka'));
     const cleanedVictimsList = victims
       .filter((v) => v && v.nama?.trim())
       .map((v, idx) => cleanSubject(v, idx, formData.nama_pelapor.trim(), 'pelapor'));
 
-    const namaTerlaporJoined = cleanedTerlaporList.map((t) => t.nama).filter(Boolean).join(', ') || 'Dalam Penyelidikan';
+    const namaTerlaporJoined = subjectsSave.nama_terlapor;
 
     const newCase = {
       id: `case-${Date.now().toString().slice(-6)}`,
@@ -533,15 +541,7 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
       sprin_date: formData.tanggal_lp,
       status: 'active',
       created_at: new Date().toISOString(),
-      person: {
-        nama: cleanedTerlaporList[0]?.nama || 'Dalam Penyelidikan',
-        nik: cleanedTerlaporList[0]?.nik || '-',
-        gender: cleanedTerlaporList[0]?.jenis_kelamin || 'Laki-laki',
-        alamat: cleanedTerlaporList[0]?.alamat || formData.locus.trim(),
-        pob_dob: `${cleanedTerlaporList[0]?.tempat_lahir || 'Kolaka Timur'}, ${cleanedTerlaporList[0]?.tgl_lahir || ''}`,
-        pekerjaan: cleanedTerlaporList[0]?.pekerjaan || 'Wiraswasta',
-        agama: cleanedTerlaporList[0]?.agama || 'Islam',
-      },
+      person: subjectsSave.person,
       // 4 Kategori Subjek Hukum Terpadu
       terlapor_list: cleanedTerlaporList,
       saksi_list: cleanedSaksiList,
@@ -939,7 +939,7 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
                     onAdd: handleAddTerlapor,
                     onUpdate: handleUpdateTerlapor,
                     onRemove: handleRemoveTerlapor,
-                    emptyText: 'Belum ada Terlapor.',
+                    emptyText: 'Belum ada Terlapor terdaftar. Klik "+ Tambah Terlapor" untuk menambahkan calon tersangka.',
                     addLabel: '+ Tambah Terlapor',
                     canPromote: true,
                   },
@@ -949,7 +949,7 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
                     onAdd: handleAddTersangka,
                     onUpdate: handleUpdateTersangka,
                     onRemove: handleRemoveTersangka,
-                    emptyText: 'Belum ada Tersangka resmi. Anda dapat menetapkan Terlapor menjadi Tersangka dengan tombol "Tetapkan Jadi Tersangka" pada tab Terlapor atau otomatis saat menerbitkan SP.Tap Tersangka.',
+                    emptyText: 'Belum ada Tersangka terdaftar. Gunakan tombol "Alihkan ke Daftar Tersangka" pada tab Terlapor atau tambah langsung di sini (status awal: Menunggu S.Tap.Tsk).',
                     addLabel: '+ Tambah Tersangka Baru',
                     canPromote: false,
                   },
@@ -1036,12 +1036,27 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
                                     Utama
                                   </span>
                                 )}
+                                {activeSubjectTab === 'tersangka' && (
+                                  <span
+                                    style={{
+                                      fontSize: '10px',
+                                      padding: '2px 8px',
+                                      borderRadius: '999px',
+                                      background: 'rgba(245, 158, 11, 0.16)',
+                                      color: '#FDE68A',
+                                      border: '1px solid rgba(245, 158, 11, 0.42)',
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    Menunggu S.Tap.Tsk
+                                  </span>
+                                )}
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 {tabConfig.canPromote && (
                                   <button
                                     type="button"
-                                    onClick={() => handlePromoteTerlaporToTersangka(subj)}
+                                    onClick={() => handlePromoteTerlaporToTersangka(subj, idx)}
                                     style={{
                                       padding: '4px 10px',
                                       fontSize: '11px',
@@ -1055,33 +1070,31 @@ export default function CaseCreateModal({ onClose, onAddCase, personnel = [] }) 
                                       border: '1px solid #FF2A2A',
                                       cursor: 'pointer',
                                     }}
-                                    title="Salin seluruh biodata Terlapor ini ke Daftar Tersangka tanpa mengetik ulang"
+                                    title="Pindahkan seluruh biodata Terlapor ini ke Daftar Tersangka (status awal: Menunggu S.Tap.Tsk)"
                                   >
                                     <UserCheck size={13} color="#FF2A2A" />
-                                    <span>Tetapkan Jadi Tersangka</span>
+                                    <span>Alihkan ke Daftar Tersangka</span>
                                   </button>
                                 )}
-                                {(activeSubjectTab !== 'terlapor' || tabConfig.list.length > 1) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => tabConfig.onRemove(idx)}
-                                    className="btn-danger-ghost"
-                                    style={{
-                                      padding: '4px 8px',
-                                      fontSize: '11px',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '4px',
-                                      cursor: 'pointer',
-                                      color: '#FF2A2A',
-                                      background: 'transparent',
-                                      border: 'none',
-                                    }}
-                                  >
-                                    <Trash2 size={13} />
-                                    <span>Hapus</span>
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => tabConfig.onRemove(idx)}
+                                  className="btn-danger-ghost"
+                                  style={{
+                                    padding: '4px 8px',
+                                    fontSize: '11px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    cursor: 'pointer',
+                                    color: '#FF2A2A',
+                                    background: 'transparent',
+                                    border: 'none',
+                                  }}
+                                >
+                                  <Trash2 size={13} />
+                                  <span>Hapus</span>
+                                </button>
                               </div>
                             </div>
 

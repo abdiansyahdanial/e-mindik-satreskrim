@@ -3,10 +3,12 @@ import Docxtemplater from 'docxtemplater';
 import fileSaver from 'file-saver';
 const saveAs = fileSaver.saveAs || fileSaver;
 import { supabase } from '../supabaseClient.js';
-import { toCanonicalMindikCode, normalizeCanonicalTemplateCode, isValidOfficialDocNumber } from '../constants/mindikChainRegistry.js';
+import { toCanonicalMindikCode, normalizeCanonicalTemplateCode, isValidOfficialDocNumber, getChainRuleForCode } from '../constants/mindikChainRegistry.js';
 import {
   filterArchivedDocsForCase,
   inspectSuspectActiveTapDocs,
+  doesArchiveDocMatchSuspect,
+  getSuspectTapStatus,
   normalizeSubjectRecord,
   enrichSubjectWithPool,
   deduplicateSubjectRecords,
@@ -404,43 +406,12 @@ export function getIssuedDocumentForSuspect(caseDocuments = [], templateCode = '
     .map((doc) => {
       const ext = extractArchivedDocNumberAndDate(doc);
       const mv = ext.metaObj || {};
-      const targetInfo = extractDocTargetSuspectInfo(mv);
-      const candidateIds = new Set(targetInfo.ids);
-      [doc.target_suspect_id, doc.suspect_id, doc.target_subject_id].forEach((idVal) => {
-        const cleanId = String(idVal || '').trim();
-        if (cleanId && cleanId !== 'null' && cleanId !== 'undefined') candidateIds.add(cleanId);
-      });
-      const candidateNames = new Set(targetInfo.names.map(normalizeName).filter(Boolean));
-      [
-        doc.target_subject,
-        doc.target_suspect_name,
-        mv.target_subject,
-        mv.target_subject_name,
-        mv.target_suspect_name,
-        mv.NAMA_TERSANGKA,
-        mv.nama_tersangka,
-        mv.TERSANGKA_NAMA,
-        mv.tersangka_nama,
-        mv.NAMA_TSK,
-        mv.nama_tsk,
-        mv.NAMA_DIPANGGIL,
-        mv.nama_dipanggil,
-        mv.SUBJEK_NAMA,
-        mv.subjek_nama
-      ].forEach((n) => {
-        const cleanN = normalizeName(n);
-        if (cleanN && cleanN !== '-' && cleanN !== 'null' && cleanN !== 'undefined') {
-          candidateNames.add(cleanN);
-        }
-      });
-
       return {
         doc,
         docNo: ext.docNo,
         rawDocDate: ext.rawDocDate,
         formattedDocDate: ext.formattedDocDate,
-        ids: Array.from(candidateIds),
-        names: Array.from(candidateNames)
+        metaObj: mv
       };
     })
     .filter((entry) => isValidOfficialDocNumber(entry.docNo))
@@ -448,15 +419,7 @@ export function getIssuedDocumentForSuspect(caseDocuments = [], templateCode = '
 
   for (let i = matchingDocs.length - 1; i >= 0; i--) {
     const entry = matchingDocs[i];
-    if (suspectId && entry.ids.includes(suspectId)) {
-      return {
-        ...entry.doc,
-        doc_number: entry.docNo,
-        nomor_surat: entry.docNo,
-        formatted_date: entry.formattedDocDate
-      };
-    }
-    if (suspectName && entry.names.includes(suspectName)) {
+    if (doesArchiveDocMatchSuspect(entry.doc, entry.metaObj, suspectRecord)) {
       return {
         ...entry.doc,
         doc_number: entry.docNo,
@@ -582,21 +545,74 @@ export function checkMissingAtasanSigner({
 }
 
 /**
- * Validasi aturan keras TAP_TSK:
- * 1. Saat menerbitkan TAP_TSK: blokir jika tersangka sudah memiliki TAP_TSK aktif pada perkara ini (kecuali dicabut S-4.3 lebih baru).
- * 2. Saat menerbitkan dokumen turunan: blokir jika terdeteksi anomali >1 arsip TAP_TSK aktif untuk tersangka yang sama.
+ * Menentukan apakah suatu template dokumen turunan mewajibkan tersangka target
+ * sudah memiliki arsip TAP_TSK aktif (status Tersangka Resmi / Terbit S.Tap.Tsk).
+ */
+export function requiresSuspectActiveTap(template = null) {
+  if (!template || typeof template !== 'object') return false;
+  const rawCode = String(template.code || template.template_code || '').toUpperCase().trim();
+  const title = template.title || template.name || '';
+  const canonicalCode = toCanonicalMindikCode(rawCode, title);
+  if (!rawCode && !canonicalCode) return false;
+  if (canonicalCode === 'TAP_TSK') return false;
+
+  const nonSuspectTapExempt = new Set([
+    'SPDP_KORPORASI',
+    'SPDP_LANJUTAN_KORPORASI',
+    'SPDP_KORWAS_PPNS_TSK_KORPORASI',
+    'SPDP_TANPA_TERSANGKA',
+    'SPDP_KORWAS_PPNS_TANPA_TSK',
+    'SPDP_TERLAPOR',
+    'SPDP_LIDIK_ANON',
+    'SPRIN_SIDIK',
+    'SPRIN_SIDIK_MORE_5',
+    'SPGAS_SIDIK',
+    'SPGAS_SIDIK_MORE_5',
+    'SPRIN_LIDIK',
+    'SPGAS_LIDIK',
+    'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',
+    'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN',
+    'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN',
+    'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA',
+    'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS'
+  ]);
+  if (nonSuspectTapExempt.has(rawCode) || nonSuspectTapExempt.has(canonicalCode)) {
+    return false;
+  }
+
+  if (
+    canonicalCode === 'SPDP_TSK' ||
+    canonicalCode === 'SPDP_LANJUTAN_TSK' ||
+    rawCode === 'SPDP_KORWAS_PPNS_TSK_ORANG'
+  ) {
+    return true;
+  }
+
+  const rule = getChainRuleForCode(rawCode || canonicalCode, title);
+  return Boolean(Array.isArray(rule?.required) && rule.required.includes('TAP_TSK'));
+}
+
+/**
+ * Validasi aturan keras TAP_TSK per tersangka:
+ * 1. Saat membuat TAP_TSK: blokir HANYA jika tersangka target itu sendiri sudah memiliki TAP_TSK aktif pada perkara ini (kecuali dicabut S-4.3 lebih baru).
+ * 2. Saat membuat dokumen turunan:
+ *    a) Blokir jika terdeteksi anomali >1 arsip TAP_TSK aktif untuk 1 tersangka yang sama.
+ *    b) Untuk dokumen turunan yang mewajibkan TAP_TSK (SP.Kap, SP.Han, SPDP Tersangka, BA Hak Tersangka, dll.),
+ *       blokir jika tersangka target masih berstatus Menunggu S.Tap.Tsk (belum memiliki arsip TAP_TSK miliknya sendiri).
  */
 export function validateSuspectTapRules({
   template = null,
   activeCase = null,
   archivedDocs = [],
-  targetSuspects = []
+  targetSuspects = [],
+  enforceMissingTap = true
 } = {}) {
   const okResult = {
     blocked: false,
     reasonCode: '',
     duplicateTapConflict: false,
     existingTap: null,
+    missingTapSuspect: null,
     duplicateTapDocs: [],
     message: ''
   };
@@ -617,7 +633,12 @@ export function validateSuspectTapRules({
     canonicalCode === 'SPRIN_SIDIK' ||
     canonicalCode === 'SPGAS_SIDIK' ||
     canonicalCode === 'SPRIN_LIDIK' ||
-    canonicalCode === 'SPGAS_LIDIK';
+    canonicalCode === 'SPGAS_LIDIK' ||
+    canonicalCode === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI' ||
+    canonicalCode === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN' ||
+    canonicalCode === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN' ||
+    canonicalCode === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA' ||
+    canonicalCode === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS';
   if (isCorporateOrNoSuspect) return okResult;
 
   const suspects = (Array.isArray(targetSuspects) ? targetSuspects : []).filter(Boolean);
@@ -633,6 +654,7 @@ export function validateSuspectTapRules({
         reasonCode: 'EXISTING_ACTIVE_TAP_TSK',
         duplicateTapConflict: info.duplicateTapConflict,
         existingTap: info.existingTap || info.activeTapDocs[info.activeTapDocs.length - 1] || null,
+        missingTapSuspect: null,
         duplicateTapDocs: info.duplicates,
         message: info.blockDuplicateIssueMessage
       };
@@ -643,9 +665,29 @@ export function validateSuspectTapRules({
         reasonCode: 'DUPLICATE_TAP_CONFLICT',
         duplicateTapConflict: true,
         existingTap: null,
+        missingTapSuspect: null,
         duplicateTapDocs: info.duplicates,
         message: info.duplicateConflictMessage
       };
+    }
+  }
+
+  if (!isTapTskDoc && enforceMissingTap && requiresSuspectActiveTap(template)) {
+    for (const subj of suspects) {
+      const catUpper = String(subj._category || subj.status || '').toUpperCase().trim();
+      if (catUpper === 'SAKSI' || catUpper === 'PELAPOR' || catUpper === 'KORBAN') continue;
+      const tapStatus = getSuspectTapStatus(subj, archivedDocs, activeCase);
+      if (!tapStatus.hasActiveTap) {
+        return {
+          blocked: true,
+          reasonCode: 'MISSING_SUSPECT_TAP_TSK',
+          duplicateTapConflict: false,
+          existingTap: null,
+          missingTapSuspect: subj,
+          duplicateTapDocs: [],
+          message: tapStatus.message
+        };
+      }
     }
   }
 

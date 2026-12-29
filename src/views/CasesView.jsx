@@ -15,6 +15,11 @@ import { getPersonnelById } from '../data/mockPersonnel';
 import CaseEditModal from '../components/CaseEditModal';
 import CaseTimelineModal from '../components/cases/CaseTimelineModal';
 import { isDocumentLinkedToCase } from '../constants/mindikChainRegistry';
+import {
+  hydrateCaseTerlaporList,
+  hydrateCaseTersangkaList,
+  getSuspectTapStatus
+} from '../services/mindikCoreUtils';
 
 export default function CasesView({ 
   cases = [], 
@@ -53,14 +58,17 @@ export default function CasesView({
 
   const filteredCases = cases.filter((item) => {
     const s = searchTerm.toLowerCase();
+    const activeTsk = hydrateCaseTersangkaList(item);
+    const activeTer = hydrateCaseTerlaporList(item);
     const matchesSearch = 
       (item.no_lp || item.nomor_lp || '').toLowerCase().includes(s) ||
       (item.tindak_pidana || '').toLowerCase().includes(s) ||
       (item.pelapor_name || item.nama_pelapor || '').toLowerCase().includes(s) ||
       (item.terlapor_name || item.nama_terlapor || '').toLowerCase().includes(s) ||
+      activeTsk.some((t) => (t.nama || '').toLowerCase().includes(s)) ||
+      activeTer.some((t) => (t.nama || '').toLowerCase().includes(s)) ||
       (Array.isArray(item.victims) && item.victims.some(v => (v.nama || '').toLowerCase().includes(s))) ||
-      (Array.isArray(item.references?.victims) && item.references.victims.some(v => (v.nama || '').toLowerCase().includes(s))) ||
-      (item.person?.nama && item.person.nama.toLowerCase().includes(s));
+      (Array.isArray(item.references?.victims) && item.references.victims.some(v => (v.nama || '').toLowerCase().includes(s)));
 
     const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -227,13 +235,59 @@ export default function CasesView({
                     </td>
 
                     <td className="p-3.5 align-middle">
-                      <div className="font-semibold text-[#CBD5E1]">
-                        {item.person?.nama || item.nama_terlapor || item.terlapor_name || '-'}
-                      </div>
-                      <div className="text-[11px] text-[#94A3B8] mt-0.5">
-                        {item.person?.umur ? `${item.person.umur} • ` : ''}
-                        {item.person?.alamat ? `${item.person.alamat.slice(0, 26)}...` : (item.locus || '-')}
-                      </div>
+                      {(() => {
+                        const activeTskList = hydrateCaseTersangkaList(item);
+                        const activeTerList = hydrateCaseTerlaporList(item);
+                        if (activeTskList.length > 0) {
+                          const leadTsk = activeTskList[0];
+                          const leadTapStatus = getSuspectTapStatus(leadTsk, documents, item);
+                          const establishedCount = activeTskList.filter(
+                            (t) => getSuspectTapStatus(t, documents, item).hasActiveTap
+                          ).length;
+                          const allEst = establishedCount === activeTskList.length;
+                          return (
+                            <div>
+                              <div className="font-semibold text-[#CBD5E1]">
+                                {activeTskList.map((t) => t.nama).join(', ')}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    allEst
+                                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                                      : 'bg-amber-500/15 text-amber-200 border-amber-500/40'
+                                  }`}
+                                  title={leadTapStatus.hasActiveTap ? `${leadTapStatus.tapDocNo}${leadTapStatus.tapDocDate ? ` (${leadTapStatus.tapDocDate})` : ''}` : leadTapStatus.message}
+                                >
+                                  {activeTskList.length === 1
+                                    ? leadTapStatus.badgeLabel
+                                    : (allEst
+                                      ? `Tersangka Resmi (Terbit S.Tap.Tsk: ${establishedCount}/${activeTskList.length})`
+                                      : `Menunggu S.Tap.Tsk (${establishedCount}/${activeTskList.length} Terbit)`)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        }
+                        if (activeTerList.length > 0) {
+                          return (
+                            <div>
+                              <div className="font-semibold text-[#CBD5E1]">
+                                {activeTerList.map((t) => t.nama).join(', ')}
+                              </div>
+                              <div className="text-[11px] text-[#94A3B8] mt-0.5">
+                                Terlapor • {activeTerList[0]?.alamat ? `${activeTerList[0].alamat.slice(0, 26)}...` : (item.locus || '-')}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div>
+                            <div className="font-semibold text-[#94A3B8]">-</div>
+                            <div className="text-[11px] text-[#64748B] mt-0.5">{item.locus || '-'}</div>
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="p-3.5 align-middle">
@@ -370,7 +424,7 @@ export default function CasesView({
                   {caseToDelete.tindak_pidana}
                 </div>
                 <div className="text-[11px] text-[#94A3B8] mt-0.5">
-                  Terlapor: {caseToDelete.person?.nama || caseToDelete.terlapor_name} • Pelapor: {caseToDelete.pelapor_name}
+                  Subjek: {hydrateCaseTersangkaList(caseToDelete).map((t) => t.nama).join(', ') || hydrateCaseTerlaporList(caseToDelete).map((t) => t.nama).join(', ') || '-'} • Pelapor: {caseToDelete.pelapor_name || caseToDelete.nama_pelapor || '-'}
                 </div>
               </div>
 
@@ -406,6 +460,7 @@ export default function CasesView({
           isOpen={Boolean(caseToEdit)}
           caseItem={caseToEdit}
           personnel={personnel}
+          documents={documents}
           onClose={() => setCaseToEdit(null)}
           onSaveSuccess={(updated) => {
             if (onUpdateCase) onUpdateCase(updated);

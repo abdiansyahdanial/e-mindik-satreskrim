@@ -10,6 +10,68 @@ export const S383_HARNESS_SAKSI_C_ID = 'witness-v1-33333333-3333-4333-8333-33333
 export const S383_HARNESS_TSK_D_ID = 'suspect-uji-s383-female';
 export const S383_HARNESS_KORBAN_E_ID = 'victim-uji-s383-disab';
 
+export const LIFECYCLE_HARNESS_CASE_ID = 'UJI-LIFECYCLE-01';
+export const LIFECYCLE_TSK_1_ID = 'suspect-v1-aaaa1111-1111-4111-8111-111111111111';
+export const LIFECYCLE_TSK_2_ID = 'suspect-v1-bbbb2222-2222-4222-8222-222222222222';
+export const LIFECYCLE_TSK_3_ID = 'suspect-v1-cccc3333-3333-4333-8333-333333333333';
+
+export const lifecycleHarnessSuspects = [
+  {
+    id: LIFECYCLE_TSK_1_ID,
+    case_id: LIFECYCLE_HARNESS_CASE_ID,
+    nama: 'Tersangka Satu Sintetis',
+    status: 'tersangka',
+    nik: '7405000000000037',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    tempat_lahir: 'Kolaka Timur',
+    tgl_lahir: '1991-03-10',
+    ttl: 'Kolaka Timur, 10 Maret 1991',
+    umur: '35',
+    pekerjaan: 'Wiraswasta',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_pernikahan: 'Kawin',
+    alamat: 'Desa Satu, Kec. Tirawuta, Kab. Kolaka Timur'
+  },
+  {
+    id: LIFECYCLE_TSK_2_ID,
+    case_id: LIFECYCLE_HARNESS_CASE_ID,
+    nama: 'Tersangka Dua Sintetis',
+    status: 'tersangka',
+    nik: '7405000000000038',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Laki-laki',
+    tempat_lahir: 'Kendari',
+    tgl_lahir: '1993-07-15',
+    ttl: 'Kendari, 15 Juli 1993',
+    umur: '33',
+    pekerjaan: 'Karyawan',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_pernikahan: 'Belum Kawin',
+    alamat: 'Desa Dua, Kec. Rate-Rate, Kab. Kolaka Timur'
+  },
+  {
+    id: LIFECYCLE_TSK_3_ID,
+    case_id: LIFECYCLE_HARNESS_CASE_ID,
+    nama: 'Tersangka Tiga Menunggu',
+    status: 'tersangka',
+    nik: '7405000000000039',
+    kewarganegaraan: 'Indonesia',
+    jenis_kelamin: 'Perempuan',
+    tempat_lahir: 'Kolaka',
+    tgl_lahir: '1995-01-20',
+    ttl: 'Kolaka, 20 Januari 1995',
+    umur: '31',
+    pekerjaan: 'Pedagang',
+    pendidikan: 'SMA',
+    agama: 'Islam',
+    status_pernikahan: 'Kawin',
+    alamat: 'Desa Tiga, Kec. Ladongi, Kab. Kolaka Timur'
+  }
+];
+
 export const s383HarnessWitnesses = [
   {
     id: S383_HARNESS_SAKSI_A_ID,
@@ -155,12 +217,16 @@ const records = {
     {id:'fixture-s383-tap-delta',case_id:S383_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/S383-02/V/2026/Reskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-07',target_suspect_id:S383_HARNESS_TSK_D_ID,target_suspect_name:'Tersangka Delta Perempuan'},created_at:'2026-05-07T00:05:00Z'},
     {id:'fixture-s383-hak-saksi-a',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Saksi',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_SAKSI_A_ID,target_subject_name:'Saksi Alfa Perempuan',STATUS_PIHAK_HAK:'Saksi'},created_at:'2026-05-08T00:00:00Z'},
     {id:'fixture-s383-hak-saksi-c',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Saksi',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_SAKSI_C_ID,target_subject_name:'Saksi Citra Perempuan Lansia',STATUS_PIHAK_HAK:'Saksi'},created_at:'2026-05-08T00:05:00Z'},
-    {id:'fixture-s383-hak-tsk-d',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Tersangka',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_TSK_D_ID,target_suspect_id:S383_HARNESS_TSK_D_ID,target_subject_name:'Tersangka Delta Perempuan',STATUS_PIHAK_HAK:'Tersangka'},created_at:'2026-05-08T00:10:00Z'}
+    {id:'fixture-s383-hak-tsk-d',case_id:S383_HARNESS_CASE_ID,template_code:'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',doc_number:'',doc_title:'BA Pemberitahuan & Pembacaan Hak Tersangka',meta_values:{NOMOR_SURAT:'',TANGGAL_SURAT:'2026-05-08',target_subject_id:S383_HARNESS_TSK_D_ID,target_suspect_id:S383_HARNESS_TSK_D_ID,target_subject_name:'Tersangka Delta Perempuan',STATUS_PIHAK_HAK:'Tersangka'},created_at:'2026-05-08T00:10:00Z'},
+    {id:'fixture-lc-sidik',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/36/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-10'},created_at:'2026-05-10T08:00:00Z'},
+    {id:'fixture-lc-tap-37',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/37/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_1_ID,target_suspect_id:LIFECYCLE_TSK_1_ID,target_suspect_name:'Tersangka Satu Sintetis',target_subject_name:'Tersangka Satu Sintetis',NAMA_TERSANGKA:'Tersangka Satu Sintetis'},created_at:'2026-05-11T08:00:00Z'},
+    {id:'fixture-lc-tap-38',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/38/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_2_ID,target_suspect_id:LIFECYCLE_TSK_2_ID,target_suspect_name:'Tersangka Dua Sintetis',target_subject_name:'Tersangka Dua Sintetis',NAMA_TERSANGKA:'Tersangka Dua Sintetis'},created_at:'2026-05-11T09:00:00Z'}
   ],
   case_suspects:[
     {id:'suspect-a',case_id:'UJI-01',nama:'Tersangka Alfa Sintetis',status:'tersangka',nik:'7400000000000001',pekerjaan:'Wiraswasta',alamat:'Alamat Alfa Sintetis'},
     {id:'suspect-b',case_id:'UJI-01',nama:'Tersangka Beta Sintetis',status:'tersangka',nik:'7400000000000002',pekerjaan:'Karyawan',alamat:'Alamat Beta Sintetis'},
-    ...s383HarnessSuspects.map((s) => ({ ...s }))
+    ...s383HarnessSuspects.map((s) => ({ ...s })),
+    ...lifecycleHarnessSuspects.map((s) => ({ ...s }))
   ],
   cases:[
     {
@@ -173,6 +239,18 @@ const records = {
         victims: s383HarnessVictims.map((v) => ({ ...v })),
         pelapor_list: s383HarnessVictims.map((v) => ({ ...v })),
         tahap8Case: { NAMA_PIHAK: 'Biodata Lama Bocor', NAMA_SAKSI: 'Biodata Lama Bocor' }
+      }
+    },
+    {
+      id: LIFECYCLE_HARNESS_CASE_ID,
+      no_lp: 'LP/SINTETIS-MULTI/37/V/2026',
+      tanggal_lp: '2026-05-09',
+      nama_terlapor: '',
+      terlapor_name: '',
+      terlapor_list: [],
+      references: {
+        terlapor_list: [],
+        tersangka_list: lifecycleHarnessSuspects.map((s) => ({ ...s }))
       }
     }
   ],

@@ -12,6 +12,8 @@ import {
   s383HarnessWitnesses,
   s383HarnessSuspects,
   s383HarnessVictims,
+  LIFECYCLE_HARNESS_CASE_ID,
+  lifecycleHarnessSuspects,
   mockDocumentTemplates,
   setSimulatedMockWriteFailure
 } from './supabase-mock.js';
@@ -35,6 +37,14 @@ const s383Codes = [
   'BA_PEMULIHAN_HAK'
 ];
 
+const lifecycleCodes = [
+  'TAP_TSK',
+  'SPDP_TSK',
+  'SPRIN_KAP_DAN_BA',
+  'SPRIN_HAN_DAN_BA',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA'
+];
+
 const originBase = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:5187';
 const buildTemplates = (list, category) =>
   list.map((code) => ({
@@ -53,9 +63,10 @@ const buildTemplates = (list, category) =>
 
 const spdpTemplates = buildTemplates(spdpCodes, 'SURAT');
 const s383Templates = buildTemplates(s383Codes, 'BERITA ACARA');
+const lifecycleTemplates = buildTemplates(lifecycleCodes, 'SURAT PERINTAH');
 const allHarnessTemplates = (() => {
   const byCode = new Map();
-  for (const tpl of [...mockDocumentTemplates, ...spdpTemplates, ...s383Templates]) {
+  for (const tpl of [...mockDocumentTemplates, ...spdpTemplates, ...s383Templates, ...lifecycleTemplates]) {
     if (tpl?.code) byCode.set(tpl.code, tpl);
   }
   return Array.from(byCode.values());
@@ -116,10 +127,37 @@ const s383TestCase = {
   status: 'active'
 };
 
+const lifecycleTestCase = {
+  id: LIFECYCLE_HARNESS_CASE_ID,
+  no_lp: 'LP/SINTETIS-MULTI/37/V/2026',
+  tanggal_lp: '2026-05-09',
+  tindak_pidana: 'Tindak pidana uji multi-tersangka & TAP_TSK',
+  pasal_uu: 'Pasal 170 KUHP (Sintetis)',
+  pelapor_name: 'Pelapor Sintetis Multi',
+  nama_terlapor: '',
+  terlapor_name: '',
+  terlapor_list: [],
+  tersangka_list: lifecycleHarnessSuspects,
+  kasat_nama: 'KASAT SINTETIS ALFA',
+  kasat_pangkat: 'AKP',
+  kasat_nrp: '12345001',
+  penyidik_1_nama: 'PENYIDIK SINTETIS BETA',
+  penyidik_1_pangkat: 'IPDA',
+  penyidik_1_nrp: '12345002',
+  penyidik_1_jabatan: 'Penyidik',
+  investigators: [],
+  references: {
+    terlapor_list: [],
+    tersangka_list: lifecycleHarnessSuspects
+  },
+  status: 'active'
+};
+
 function App() {
   const [mode, setMode] = useState('spdp');
   const [spdpCode, setSpdpCode] = useState(spdpCodes[0]);
   const [s383Code, setS383Code] = useState(s383Codes[0]);
+  const [lifecycleCode, setLifecycleCode] = useState(lifecycleCodes[0]);
   const [failDocsWrite, setFailDocsWrite] = useState(false);
   const [writeCount, setWriteCount] = useState(0);
 
@@ -139,9 +177,11 @@ function App() {
   };
 
   const isS383 = mode === 's383';
-  const activeTemplates = isS383 ? s383Templates : spdpTemplates;
-  const activeCase = isS383 ? s383TestCase : spdpTestCase;
-  const activeCode = isS383 ? s383Code : spdpCode;
+  const isLifecycle = mode === 'lifecycle';
+  const activeTemplates = isS383 ? s383Templates : (isLifecycle ? lifecycleTemplates : spdpTemplates);
+  const activeCase = isS383 ? s383TestCase : (isLifecycle ? lifecycleTestCase : spdpTestCase);
+  const activeCode = isS383 ? s383Code : (isLifecycle ? lifecycleCode : spdpCode);
+  const activeCodes = isS383 ? s383Codes : (isLifecycle ? lifecycleCodes : spdpCodes);
   const selected = activeTemplates.find((t) => t.code === activeCode) || activeTemplates[0];
 
   return (
@@ -151,7 +191,7 @@ function App() {
         <button
           type="button"
           onClick={() => setMode('spdp')}
-          style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #475569', background: !isS383 ? '#FF2A2A' : '#1E293B', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+          style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #475569', background: mode === 'spdp' ? '#FF2A2A' : '#1E293B', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
         >
           Uji SPDP Korwas PPNS
         </button>
@@ -162,18 +202,34 @@ function App() {
         >
           Uji S-38.3 (BA Hak Tanpa Nomor &amp; Kerentanan)
         </button>
+        <button
+          type="button"
+          onClick={() => setMode('lifecycle')}
+          style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #475569', background: isLifecycle ? '#FF2A2A' : '#1E293B', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+        >
+          Uji Multi-Tersangka &amp; Siklus TAP_TSK
+        </button>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span>Varian</span>
           <select
             value={activeCode}
-            onChange={(e) => (isS383 ? setS383Code(e.target.value) : setSpdpCode(e.target.value))}
+            onChange={(e) => {
+              if (isS383) setS383Code(e.target.value);
+              else if (isLifecycle) setLifecycleCode(e.target.value);
+              else setSpdpCode(e.target.value);
+            }}
             style={{ background: '#0B0E14', color: '#fff', border: '1px solid #475569', borderRadius: 4, padding: '3px 6px' }}
           >
-            {(isS383 ? s383Codes : spdpCodes).map((c) => (
+            {activeCodes.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
         </label>
+        {isLifecycle && (
+          <span style={{ fontSize: 12, color: '#94A3B8' }}>
+            2 Tersangka Resmi (S.Tap.Tsk/37 &amp; S.Tap.Tsk/38) + 1 Tersangka Menunggu S.Tap.Tsk. Terlapor: 0.
+          </span>
+        )}
         {isS383 && (
           <>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
