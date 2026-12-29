@@ -94,8 +94,20 @@ async function run() {
       penyidik_1_nama: 'PENYIDIK SINTETIS S17',
       penyidik_1_pangkat: 'IPDA',
       penyidik_1_nrp: '85020002',
-      penyidik_1_jabatan: 'Penyidik',
+      penyidik_1_jabatan: 'PENYIDIK',
+      penyidik_1_hp: '081277889900',
+      tersangka_list: [{ id: 'suspect-v1-s17-1', nama: 'Tersangka Satu Sita', status: 'tersangka' }],
       references: {}
+    };
+
+    const spdpDoc = {
+      id: 'doc-s17-spdp',
+      case_id: baseCase.id,
+      template_code: 'SPDP_TSK',
+      doc_number: 'B/21/V/RES.1.24./2026/Satreskrim',
+      doc_title: 'SPDP Tersangka',
+      meta_values: { TANGGAL_SURAT: '2026-05-02' },
+      created_at: '2026-05-02T08:30:00Z'
     };
 
     const sprinSidikDoc = {
@@ -493,6 +505,25 @@ async function run() {
           { NO_BB: 2, URAIAN_BARANG: '1 (satu) buah flashdisk 32 GB warna biru' }
         ]
       );
+      assert.equal(ba1Payload.PENYIDIK_PENANGAN_JABATAN, 'Penyidik', 'S-17.2 PENYIDIK_PENANGAN_JABATAN wajib Title Case "Penyidik"');
+
+      // Override Penyidik Pelaksana Bintara -> PENYIDIK_PENANGAN_JABATAN wajib "Penyidik Pembantu"
+      const baBintaraPayload = buildMindikPayload({
+        activeCase: { ...baseCase, documents: [sprinSidikDoc, sprinSitaDoc] },
+        archivedDocs: [sprinSidikDoc, sprinSitaDoc],
+        template: { code: 'BA_PENYITAAN', title: 'Berita Acara Penyitaan (S-17.2)' },
+        formValues: {
+          TANGGAL_SITA_ISO: '2026-05-05',
+          TANGGAL_SURAT: '2026-05-05',
+          PENYIDIK_PENANGAN_NAMA: 'PELAKSANA BINTARA SINTETIS',
+          PENYIDIK_PENANGAN_PANGKAT: 'BRIPKA',
+          PENYIDIK_PENANGAN_NRP: '88030003',
+          PENYIDIK_PENANGAN_JABATAN: 'PENYIDIK PEMBANTU',
+          NAMA_PIHAK_SITA: saksi1Pihak.nama,
+          BARANG_BUKTI_SITA: ['1 (satu) unit gawai sintetis']
+        }
+      });
+      assert.equal(baBintaraPayload.PENYIDIK_PENANGAN_JABATAN, 'Penyidik Pembantu', 'S-17.2 pelaksana Bintara wajib "Penyidik Pembantu"');
       assert.equal(requiresAtasanSigner({ code: 'BA_PENYITAAN', title: 'Berita Acara Penyitaan (S-17.2)' }), false);
 
       console.log('[PASS] Uji 2: Multi-BA Penyitaan (4 BA termasuk subjek sama), auto-fill Polri/Sipil, strip nomor BB, & tanpa NOMOR_SURAT');
@@ -534,6 +565,15 @@ async function run() {
         ],
         'STP wajib mewarisi tepat 1-ke-1 barang bukti BA #2 tanpa tercampur BA #1/#3/#4'
       );
+      assert.equal(stpPayload.PENYIDIK_PENANGAN_JABATAN, 'Penyidik', 'S-17.1 PENYIDIK_PENANGAN_JABATAN wajib Title Case');
+      assert.equal(stpPayload.NAMA_TERLAPOR, 'Tersangka Satu Sita', 'S-17.1 NAMA_TERLAPOR wajib fallback ke tersangka aktif bila ada');
+      const stpDalamLidikPayload = buildMindikPayload({
+        activeCase: { ...baseCase, tersangka_list: [], terlapor_list: [], nama_terlapor: '', terlapor_name: '', documents: docsWithAll4Ba },
+        archivedDocs: docsWithAll4Ba,
+        template: { code: 'SURAT_TANDA_PENERIMAAN', title: 'Surat Tanda Penerimaan (S-17.1)' },
+        formValues: { SOURCE_BA_SITA_ID: 'ba-sita-2', TANGGAL_SURAT: '2026-05-06' }
+      });
+      assert.equal(stpDalamLidikPayload.NAMA_TERLAPOR, 'dalam penyelidikan', 'S-17.1 NAMA_TERLAPOR wajib fallback "dalam penyelidikan" bila kosong');
       assert.equal(
         requiresAtasanSigner({ code: 'SURAT_TANDA_PENERIMAAN', title: 'Surat Tanda Penerimaan (S-17.1)' }),
         false,
@@ -581,14 +621,15 @@ async function run() {
       assertNoForbiddenWords(d8.label, 'd8.label');
 
       // Bundel BA #1 (Saksi 1, 2 BB) + BA #3 (Saksi 2, 3 BB) + BA #4 (Tersangka 1, 1 BB)
-      const docsWithAll4Ba = [sprinSidikDoc, sprinSitaDoc, ba1Doc, ba2Doc, ba3Doc, ba4Doc];
+      const docsWithAll4Ba = [sprinSidikDoc, spdpDoc, sprinSitaDoc, ba1Doc, ba2Doc, ba3Doc, ba4Doc];
       const kpnFormValues = {
-        NOMOR_SURAT: 'B/45/V/RES.1.24./2026/Satreskrim',
+        NOMOR_SURAT: 'B/45/V/RES.1.24./2026/Satreskrim/Polres Koltim',
         TANGGAL_SURAT: '2026-05-09',
         TANGGAL_RESUME: '2026-05-08',
         TEMPAT_SURAT: 'Tirawuta',
         TUJUAN_SURAT: 'KETUA PENGADILAN NEGERI KOLAKA',
         ALAMAT_TUJUAN: 'Kolaka',
+        PENYIDIK_PENANGAN_NO_HP: '081277889900',
         SELECTED_BA_SITA_IDS: ['ba-sita-1', 'ba-sita-3', 'ba-sita-4'],
         NAMA_SAKSI_DASAR: saksi1Pihak.nama,
         NIK_SAKSI_DASAR: saksi1Pihak.nik,
@@ -608,10 +649,18 @@ async function run() {
         formValues: kpnFormValues
       });
 
-      assert.equal(kpnPayload.NOMOR_SURAT, 'B/45/V/RES.1.24./2026/Satreskrim');
+      assert.equal(kpnPayload.NOMOR_SURAT, 'B/45/V/RES.1.24./2026/Satreskrim/Polres Koltim');
+      assert.equal(kpnPayload.NOMOR_SURAT_HEADER, 'B/45/V/RES.1.24./2026/SATRESKRIM', 'S-17.3 NOMOR_SURAT_HEADER wajib kapital format kop');
+      assert.equal(kpnPayload.TANGGAL_SURAT_HEADER, '9 MEI 2026', 'S-17.3 TANGGAL_SURAT_HEADER wajib tanggal panjang kapital');
+      assert.equal(kpnPayload.TANGGAL_SURAT_UPPER, '9 MEI 2026');
+      assert.equal(kpnPayload.NO_SPRIN_SIDIK, 'SP.Sidik/12/V/RES.1.24./2026/Satreskrim');
+      assert.equal(kpnPayload.TGL_SPRIN_SIDIK, '1 Mei 2026');
+      assert.equal(kpnPayload.NO_SPDP, 'B/21/V/RES.1.24./2026/Satreskrim');
+      assert.equal(kpnPayload.TGL_SPDP, '2 Mei 2026');
       assert.equal(kpnPayload.NO_SPRIN_SITA, 'SP.Sita/12/V/RES.1.24./2026/Satreskrim');
       assert.equal(kpnPayload.TGL_SPRIN_SITA, '2 Mei 2026');
-      assert.equal(kpnPayload.TANGGAL_SURAT_UPPER, '9 MEI 2026');
+      assert.equal(kpnPayload.PENYIDIK_PENANGAN_JABATAN, 'Penyidik', 'S-17.3 PENYIDIK_PENANGAN_JABATAN wajib Title Case');
+      assert.equal(kpnPayload.PENYIDIK_PENANGAN_NO_HP, '081277889900');
       assert.equal(kpnPayload.TANGGAL_RESUME, '8 Mei 2026');
       assert.equal(kpnPayload.TUJUAN_SURAT, 'KETUA PENGADILAN NEGERI KOLAKA');
       assert.equal(kpnPayload.ALAMAT_TUJUAN, 'Kolaka');
@@ -688,7 +737,7 @@ async function run() {
     // UJI 5 — RENDER IN-MEMORY WORD XML (.docx) TANPA TULIS FILE KE REPO
     // =========================================================================
     {
-      const docsWithAll4Ba = [sprinSidikDoc, sprinSitaDoc, ba1Doc, ba2Doc, ba3Doc, ba4Doc];
+      const docsWithAll4Ba = [sprinSidikDoc, spdpDoc, sprinSitaDoc, ba1Doc, ba2Doc, ba3Doc, ba4Doc];
       await mockDb.supabase.from('documents').insert(docsWithAll4Ba);
       const caseWithDocs = { ...baseCase, documents: docsWithAll4Ba };
 
@@ -791,7 +840,11 @@ async function run() {
       assert.equal(kpnRes.hasPhysicalFile, true);
       const kpnXmlText = extractXmlTextFromDocxUint8(new Uint8Array(await kpnRes.blob.arrayBuffer()));
       assert.ok(!/\{[A-Z0-9_#/]+\}/.test(kpnXmlText), `Permohonan KPN tidak boleh menyisakan tag mentah: ${kpnXmlText}`);
+      assert.ok(kpnXmlText.includes('HEADER: B/45/V/RES.1.24./2026/SATRESKRIM | 9 MEI 2026'));
       assert.ok(kpnXmlText.includes('9 MEI 2026'));
+      assert.ok(kpnXmlText.includes('SP.Sidik/12/V/RES.1.24./2026/Satreskrim'));
+      assert.ok(kpnXmlText.includes('B/21/V/RES.1.24./2026/Satreskrim'));
+      assert.ok(kpnXmlText.includes('Kontak Penyidik: Penyidik IPDA PENYIDIK SINTETIS S17 (081277889900)'));
       assert.ok(kpnXmlText.includes('Rumah Saksi Satu, Desa Tirawuta, Toko Saksi Dua, Kec. Ladongi, dan Bengkel Tersangka, Kec. Poli-Polia'));
       assert.ok(kpnXmlText.includes('1. Saksi: Saksi Satu Sita (4 Mei 2026)'));
       assert.ok(kpnXmlText.includes('2. Saksi: Saksi Dua Sita (7 Mei 2026)'));
@@ -800,10 +853,50 @@ async function run() {
       assert.ok(kpnXmlText.includes('1. 1 (satu) buah kunci inggris ukuran 12 inci'));
       assert.ok(kpnXmlText.includes('KASAT SINTETIS S17'));
 
-      console.log('[PASS] Uji 5: Render Word XML in-memory S-17.2, S-17.1 & S-17.3 (nested loop {#DAFTAR_BA_SITA} -> {#BARANG_BUKTI_SITA}) 0 tag tersisa');
+      console.log('[PASS] Uji 5: Render Word XML in-memory S-17.2, S-17.1 & S-17.3 (termasuk NOMOR_SURAT_HEADER, TANGGAL_SURAT_HEADER, nested loop) 0 tag tersisa');
     }
 
-    console.log('\nSEMUA UJI ALUR PENYITAAN TERPADU S-17 LULUS (5/5 SKENARIO, 0 ERROR).');
+    // =========================================================================
+    // UJI 6 — SKENARIO 0 ARSIP BA PENYITAAN (ANTI-CRASH & PESAN JELAS)
+    // =========================================================================
+    {
+      const docsZeroBa = [sprinSidikDoc, sprinSitaDoc];
+      assert.deepEqual(extractCaseBaSitaList(docsZeroBa, baseCase), []);
+      const subZero = getSubmittedBaSitaIds(docsZeroBa, baseCase);
+      assert.equal(subZero.submittedIds.size, 0);
+
+      const prStpZero = checkPrerequisite('SURAT_TANDA_PENERIMAAN', baseCase, docsZeroBa);
+      assert.equal(prStpZero.allowed, false);
+      assertNoForbiddenWords(prStpZero.reason, 'prStpZero.reason');
+
+      const prKpnZero = checkPrerequisite('PERMOHONAN_PERSETUJUAN_SITA', baseCase, docsZeroBa);
+      assert.equal(prKpnZero.allowed, false);
+      assertNoForbiddenWords(prKpnZero.reason, 'prKpnZero.reason');
+
+      const stpZeroPayload = buildMindikPayload({
+        activeCase: { ...baseCase, documents: docsZeroBa },
+        archivedDocs: docsZeroBa,
+        template: { code: 'SURAT_TANDA_PENERIMAAN', title: 'Surat Tanda Penerimaan (S-17.1)' },
+        formValues: { TANGGAL_SURAT: '2026-05-09' }
+      });
+      assert.equal(stpZeroPayload.NOMOR_SURAT, '');
+      assert.equal(stpZeroPayload.PENYIDIK_PENANGAN_JABATAN, 'Penyidik');
+
+      const kpnZeroPayload = buildMindikPayload({
+        activeCase: { ...baseCase, documents: docsZeroBa },
+        archivedDocs: docsZeroBa,
+        template: { code: 'PERMOHONAN_PERSETUJUAN_SITA', title: 'Surat Permohonan Persetujuan Penyitaan ke KPN (S-17.3)' },
+        formValues: { NOMOR_SURAT: 'B/46/V/RES.1.24./2026/Satreskrim', TANGGAL_SURAT: '2026-05-09' }
+      });
+      assert.deepEqual(kpnZeroPayload.DAFTAR_BA_SITA, []);
+      assert.equal(kpnZeroPayload.NOMOR_SURAT_HEADER, 'B/46/V/RES.1.24./2026/SATRESKRIM');
+      assert.equal(kpnZeroPayload.TANGGAL_SURAT_HEADER, '9 MEI 2026');
+      assert.equal(kpnZeroPayload.PENYIDIK_PENANGAN_JABATAN, 'Penyidik');
+
+      console.log('[PASS] Uji 6: Skenario 0 arsip BA Penyitaan (prasyarat & payload STP/S-17.3 bebas crash)');
+    }
+
+    console.log('\nSEMUA UJI ALUR PENYITAAN TERPADU S-17 LULUS (6/6 SKENARIO, 0 ERROR).');
   } finally {
     await server.close();
   }

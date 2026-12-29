@@ -5,6 +5,7 @@ import testMetadata from '../../docs/spdp-korwas-metadata-uji.json';
 import { getMindikPreset, convertPresetToDynamicFields } from '../../src/constants/mindikPresets.js';
 
 export const PENYITAAN_HARNESS_CASE_ID = 'UJI-SITA-01';
+export const PENYITAAN_EMPTY_HARNESS_CASE_ID = 'UJI-SITA-00';
 export const PENYITAAN_BA_1_ID = 'fixture-s17-ba-1';
 export const PENYITAAN_BA_2_ID = 'fixture-s17-ba-2';
 
@@ -84,7 +85,8 @@ function buildSyntheticS17DocxBlob(code) {
     BA_PENYITAAN: [
       'BERITA ACARA PENYITAAN (S-17.2)',
       'Pada hari ini {HARI_BA_SITA} tanggal {TANGGAL_BA_SITA} bulan {BULAN_BA_SITA} tahun {TAHUN_BA_SITA} ({TERBILANG_TAHUN_BA_SITA}) pukul {JAM_BA_SITA} WITA',
-      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA}',
+      'Penyidik Pelaksana: {PENYIDIK_PENANGAN_NAMA} | {PENYIDIK_PENANGAN_PANGKAT} / {PENYIDIK_PENANGAN_NRP} | jabatan selaku {PENYIDIK_PENANGAN_JABATAN}',
+      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA} | TP: {TINDAK_PIDANA} ({DASAR_PASAL_UU}) di {TEMPAT_KEJADIAN} ({WAKTU_KEJADIAN})',
       'Lokasi Penyitaan: {LOKASI_SITA}',
       'Pihak ({PERAN_PIHAK_SITA}): {NAMA_PIHAK_SITA} | NIK: {NIK_PIHAK_SITA} | JK: {JK_PIHAK_SITA} | TTL: {TTL_PIHAK_SITA} | Kerja: {PEKERJAAN_PIHAK_SITA} | WN: {KEWARGANEGARAAN_PIHAK_SITA} | Pend: {PENDIDIKAN_PIHAK_SITA} | Agama: {AGAMA_PIHAK_SITA} | Alamat: {ALAMAT_PIHAK_SITA}',
       'Barang Bukti Disita:',
@@ -97,7 +99,8 @@ function buildSyntheticS17DocxBlob(code) {
     ],
     SURAT_TANDA_PENERIMAAN: [
       'SURAT TANDA PENERIMAAN (S-17.1)',
-      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA}',
+      'Dasar LP: {NOMOR_LP} tanggal {TANGGAL_LP} | Pelapor: {NAMA_PELAPOR} | Terlapor: {NAMA_TERLAPOR}',
+      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA} | Penyidik: {PENYIDIK_PENANGAN_NAMA} ({PENYIDIK_PENANGAN_JABATAN})',
       'Diterima dari: {NAMA_PIHAK_SITA} ({NIK_PIHAK_SITA}) | {JK_PIHAK_SITA} | {TTL_PIHAK_SITA} | {PEKERJAAN_PIHAK_SITA} | {KEWARGANEGARAAN_PIHAK_SITA} | {PENDIDIKAN_PIHAK_SITA} | {AGAMA_PIHAK_SITA} | {ALAMAT_PIHAK_SITA}',
       'Barang Bukti:',
       '{#BARANG_BUKTI_SITA}',
@@ -109,10 +112,12 @@ function buildSyntheticS17DocxBlob(code) {
     ],
     PERMOHONAN_PERSETUJUAN_SITA: [
       'SURAT PERMOHONAN PERSETUJUAN PENYITAAN (S-17.3)',
+      'HEADER: {NOMOR_SURAT_HEADER} | {TANGGAL_SURAT_HEADER}',
       'Nomor: {NOMOR_SURAT}',
       '{TEMPAT_SURAT}, {TANGGAL_SURAT_UPPER}',
       'Kepada Yth: {TUJUAN_SURAT} di {ALAMAT_TUJUAN}',
-      'Dasar SP.Sita: {NO_SPRIN_SITA} tanggal {TGL_SPRIN_SITA} | Resume tanggal: {TANGGAL_RESUME}',
+      'Dasar LP: {NOMOR_LP} ({TANGGAL_LP}) | SP.Sidik: {NO_SPRIN_SIDIK} ({TGL_SPRIN_SIDIK}) | SPDP: {NO_SPDP} ({TGL_SPDP}) | SP.Sita: {NO_SPRIN_SITA} ({TGL_SPRIN_SITA}) | Resume: {TANGGAL_RESUME}',
+      'Peristiwa: {TINDAK_PIDANA} ({DASAR_PASAL_UU}) di {TEMPAT_KEJADIAN} pada {WAKTU_KEJADIAN}',
       'Lokasi Penyitaan Gabungan: {GABUNGAN_LOKASI_SITA}',
       'Saksi Dasar: {NAMA_SAKSI_DASAR} | {NIK_SAKSI_DASAR} | {JK_SAKSI_DASAR} | {TTL_SAKSI_DASAR} | {PEKERJAAN_SAKSI_DASAR} | {KEWARGANEGARAAN_SAKSI_DASAR} | {PENDIDIKAN_SAKSI_DASAR} | {AGAMA_SAKSI_DASAR} | {ALAMAT_SAKSI_DASAR}',
       'Daftar BA Penyitaan:',
@@ -122,6 +127,7 @@ function buildSyntheticS17DocxBlob(code) {
       '   {NO_BB}. {URAIAN_BARANG}',
       '{/BARANG_BUKTI_SITA}',
       '{/DAFTAR_BA_SITA}',
+      'Kontak Penyidik: {PENYIDIK_PENANGAN_JABATAN} {PENYIDIK_PENANGAN_PANGKAT} {PENYIDIK_PENANGAN_NAMA} ({PENYIDIK_PENANGAN_NO_HP})',
       'Kasat Reskrim: {ATASAN_NAMA} ({ATASAN_PANGKAT} NRP {ATASAN_NRP})'
     ]
   };
@@ -401,7 +407,10 @@ const records = {
     {id:'fixture-lc-tap-37',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/37/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_1_ID,target_suspect_id:LIFECYCLE_TSK_1_ID,target_suspect_name:'Tersangka Satu Sintetis',target_subject_name:'Tersangka Satu Sintetis',NAMA_TERSANGKA:'Tersangka Satu Sintetis'},created_at:'2026-05-11T08:00:00Z'},
     {id:'fixture-lc-tap-38',case_id:LIFECYCLE_HARNESS_CASE_ID,template_code:'TAP_TSK',doc_number:'S.Tap.Tsk/38/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Ketetapan Penetapan Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-11',target_subject_id:LIFECYCLE_TSK_2_ID,target_suspect_id:LIFECYCLE_TSK_2_ID,target_suspect_name:'Tersangka Dua Sintetis',target_subject_name:'Tersangka Dua Sintetis',NAMA_TERSANGKA:'Tersangka Dua Sintetis'},created_at:'2026-05-11T09:00:00Z'},
     {id:'fixture-s17-sidik',case_id:PENYITAAN_HARNESS_CASE_ID,template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/S17-01/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-01'},created_at:'2026-05-01T08:00:00Z'},
+    {id:'fixture-s17-spdp',case_id:PENYITAAN_HARNESS_CASE_ID,template_code:'SPDP_TSK',doc_number:'B/S17-SPDP/V/RES.1.24./2026/Satreskrim',doc_title:'SPDP Tersangka',meta_values:{TANGGAL_SURAT:'2026-05-02'},created_at:'2026-05-02T08:30:00Z'},
     {id:'fixture-s17-sprin-sita',case_id:PENYITAAN_HARNESS_CASE_ID,template_code:'SPRIN_SITA_UMUM',doc_number:'SP.Sita/S17-01/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyitaan',meta_values:{TANGGAL_SURAT:'2026-05-02'},created_at:'2026-05-02T09:00:00Z'},
+    {id:'fixture-s17-empty-sidik',case_id:PENYITAAN_EMPTY_HARNESS_CASE_ID,template_code:'SPRIN_SIDIK',doc_number:'SP.Sidik/S17-00/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyidikan',meta_values:{TANGGAL_SURAT:'2026-05-01'},created_at:'2026-05-01T08:00:00Z'},
+    {id:'fixture-s17-empty-sprin-sita',case_id:PENYITAAN_EMPTY_HARNESS_CASE_ID,template_code:'SPRIN_SITA_UMUM',doc_number:'SP.Sita/S17-00/V/RES.1.24./2026/Satreskrim',doc_title:'Surat Perintah Penyitaan',meta_values:{TANGGAL_SURAT:'2026-05-02'},created_at:'2026-05-02T09:00:00Z'},
     {
       id: PENYITAAN_BA_1_ID,
       case_id: PENYITAAN_HARNESS_CASE_ID,
@@ -550,6 +559,17 @@ const records = {
     {
       id: PENYITAAN_HARNESS_CASE_ID,
       no_lp: 'LP/B/S17/V/2026/SPKT/Polres Koltim',
+      tanggal_lp: '2026-05-01',
+      references: {
+        saksi_list: penyitaanHarnessWitnesses.map((w) => ({ ...w })),
+        tersangka_list: penyitaanHarnessSuspects.map((s) => ({ ...s })),
+        victims: penyitaanHarnessVictims.map((v) => ({ ...v })),
+        pelapor_list: penyitaanHarnessVictims.map((v) => ({ ...v }))
+      }
+    },
+    {
+      id: PENYITAAN_EMPTY_HARNESS_CASE_ID,
+      no_lp: 'LP/B/S17-0/V/2026/SPKT/Polres Koltim',
       tanggal_lp: '2026-05-01',
       references: {
         saksi_list: penyitaanHarnessWitnesses.map((w) => ({ ...w })),

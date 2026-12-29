@@ -5,6 +5,8 @@ import {
   formatTanggalIndonesia,
   formatJamPolri,
   buildWaktuBATags,
+  formatJabatanPenyidikTitleCase,
+  resolveJabatanPenyidikByPangkat,
   normalizeSubjectRecord,
   extractCaseBaSitaList,
   getSubmittedBaSitaIds,
@@ -136,6 +138,14 @@ export default function PenyitaanFormPanel({
         NAMA_SAKSI_2: latest.saksi_2.nama,
         PEKERJAAN_SAKSI_2: latest.saksi_2.pekerjaan,
         ALAMAT_SAKSI_2: latest.saksi_2.alamat,
+        ...(latest.penyidik_pelaksana?.nama ? {
+          PENYIDIK_PENANGAN_ID: latest.penyidik_pelaksana.id || '',
+          PENYIDIK_PENANGAN_NAMA: latest.penyidik_pelaksana.nama,
+          PENYIDIK_PENANGAN_PANGKAT: latest.penyidik_pelaksana.pangkat || '',
+          PENYIDIK_PENANGAN_NRP: latest.penyidik_pelaksana.nrp || '',
+          PENYIDIK_PENANGAN_JABATAN: formatJabatanPenyidikTitleCase(latest.penyidik_pelaksana.jabatan || ''),
+          PENYIDIK_PENANGAN_NO_HP: latest.penyidik_pelaksana.no_hp || ''
+        } : {}),
         BARANG_BUKTI_SITA: [...latest.barang_bukti_sita]
       });
     }
@@ -210,7 +220,46 @@ export default function PenyitaanFormPanel({
         AGAMA_PIHAK_SITA: 'Islam',
         ALAMAT_PIHAK_SITA: '',
         LOKASI_SITA: currentCase?.locus || '',
-        BARANG_BUKTI_SITA: ['']
+        BARANG_BUKTI_SITA: [''],
+        SAKSI_1_TIPE: 'polri',
+        SAKSI_1_PERSONEL_ID: '',
+        NAMA_SAKSI_1: '',
+        PEKERJAAN_SAKSI_1: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+        ALAMAT_SAKSI_1: PENYITAAN_POLRI_DEFAULT_ALAMAT,
+        SAKSI_2_TIPE: 'polri',
+        SAKSI_2_PERSONEL_ID: '',
+        NAMA_SAKSI_2: '',
+        PEKERJAAN_SAKSI_2: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+        ALAMAT_SAKSI_2: PENYITAAN_POLRI_DEFAULT_ALAMAT
+      });
+    };
+
+    const selectedPelaksanaInv =
+      directoryInvestigatorsList.find((inv) => String(inv.id) === String(formValues.PENYIDIK_PENANGAN_ID || '')) ||
+      directoryInvestigatorsList.find(
+        (inv) =>
+          (formValues.PENYIDIK_PENANGAN_NRP && inv.nrp && String(inv.nrp) === String(formValues.PENYIDIK_PENANGAN_NRP)) ||
+          (formValues.PENYIDIK_PENANGAN_NAMA && inv.nama && inv.nama.toLowerCase() === String(formValues.PENYIDIK_PENANGAN_NAMA).trim().toLowerCase())
+      ) ||
+      directoryInvestigatorsList[0] ||
+      null;
+
+    const handleSelectPelaksanaOfficer = (selId) => {
+      const inv = directoryInvestigatorsList.find((p) => String(p.id) === String(selId));
+      if (!inv) {
+        handleInputChange('PENYIDIK_PENANGAN_ID', '');
+        return;
+      }
+      const jabTitle = formatJabatanPenyidikTitleCase(
+        resolveJabatanPenyidikByPangkat(inv.pangkatSingkat || inv.pangkat, inv.jabatan)
+      );
+      handleBatchInputChange({
+        PENYIDIK_PENANGAN_ID: String(inv.id),
+        PENYIDIK_PENANGAN_NAMA: inv.nama || '',
+        PENYIDIK_PENANGAN_PANGKAT: inv.pangkatSingkat || inv.pangkat || '',
+        PENYIDIK_PENANGAN_NRP: inv.nrp || '',
+        PENYIDIK_PENANGAN_JABATAN: jabTitle,
+        PENYIDIK_PENANGAN_NO_HP: inv.phone || formValues.PENYIDIK_PENANGAN_NO_HP || ''
       });
     };
 
@@ -453,7 +502,7 @@ export default function PenyitaanFormPanel({
             }}
           >
             <RotateCcw size={11} />
-            <span>Kosongkan Form (Buat BA Baru)</span>
+            <span>Buat BA Sita Baru (Reset Form)</span>
           </button>
         </div>
 
@@ -490,66 +539,11 @@ export default function PenyitaanFormPanel({
           )}
         </div>
 
-        {/* Waktu & Lokasi Penyitaan */}
-        <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, color: '#FCA5A5' }}>Waktu &amp; Lokasi Pelaksanaan Penyitaan</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div>
-              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Penyitaan</label>
-              <MindikDatePicker
-                compact
-                value={effSitaIso}
-                onChange={(iso) =>
-                  handleBatchInputChange({
-                    TANGGAL_SITA_ISO: iso,
-                    TANGGAL_SURAT: iso
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jam Penyitaan (WITA)</label>
-              <MindikTimePicker
-                value={effJamSita}
-                onChange={(t) => handleInputChange('JAM_BA_SITA', formatJamPolri(t) || t)}
-              />
-            </div>
-            <div>
-              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Kota Penutupan BA</label>
-              <input
-                type="text"
-                className="form-input"
-                style={inputStyle}
-                value={formValues.TEMPAT_SURAT ?? 'Tirawuta'}
-                onChange={(e) => handleInputChange('TEMPAT_SURAT', e.target.value)}
-                placeholder="Tirawuta"
-              />
-            </div>
-            <div>
-              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Lokasi Penyitaan</label>
-              <input
-                type="text"
-                className="form-input"
-                style={inputStyle}
-                value={formValues.LOKASI_SITA ?? ''}
-                onChange={(e) => handleInputChange('LOKASI_SITA', e.target.value)}
-                placeholder="Contoh: Ruang Satreskrim Polres Koltim"
-              />
-            </div>
-          </div>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>
-            Terurai di BA:{' '}
-            <strong style={{ color: '#FFFFFF' }}>
-              Hari {waktuPreview.HARI_BA_SITA || '-'} tanggal {waktuPreview.TANGGAL_BA_SITA || '-'} {waktuPreview.BULAN_BA_SITA || '-'} {waktuPreview.TAHUN_BA_SITA || '-'} ({waktuPreview.TERBILANG_TAHUN_BA_SITA || '-'}), Pukul {waktuPreview.JAM_BA_SITA || '10.00'} WITA
-            </strong>
-          </div>
-        </div>
-
-        {/* Pihak yang Menguasai (9 Butir) */}
+        {/* Bagian 1: Identitas Pihak yang Menguasai Barang Bukti (9 Butir) */}
         <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <span style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
-              Pihak yang Menguasai Barang Bukti (9 Butir Identitas)
+              1. Identitas Pihak yang Menguasai Barang Bukti (9 Butir)
             </span>
             <div style={{ display: 'inline-flex', gap: '5px' }}>
               {['Saksi', 'Tersangka', 'Korban'].map((roleOpt) => {
@@ -579,7 +573,7 @@ export default function PenyitaanFormPanel({
 
           <div>
             <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
-              Isi Otomatis dari Data Berkas Perkara ({peranAktif})
+              Isi Cepat dari Subjek Berkas Perkara ({peranAktif}) — atau ketik manual di bawah
             </label>
             <select
               className="form-input"
@@ -639,12 +633,102 @@ export default function PenyitaanFormPanel({
           </div>
         </div>
 
-        {/* Daftar Barang Bukti Khusus BA Ini */}
+        {/* Bagian 2: Waktu, Lokasi & Penyidik Pelaksana */}
+        <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: '#FCA5A5' }}>2. Waktu, Lokasi &amp; Penyidik Pelaksana</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div>
+              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Tanggal Penyitaan</label>
+              <MindikDatePicker
+                compact
+                value={effSitaIso}
+                onChange={(iso) =>
+                  handleBatchInputChange({
+                    TANGGAL_SITA_ISO: iso,
+                    TANGGAL_SURAT: iso
+                  })
+                }
+              />
+            </div>
+            <div>
+              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Jam Penyitaan (WITA)</label>
+              <MindikTimePicker
+                value={effJamSita}
+                onChange={(t) => handleInputChange('JAM_BA_SITA', formatJamPolri(t) || t)}
+              />
+            </div>
+            <div>
+              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Kota Penutupan BA</label>
+              <input
+                type="text"
+                className="form-input"
+                style={inputStyle}
+                value={formValues.TEMPAT_SURAT ?? 'Tirawuta'}
+                onChange={(e) => handleInputChange('TEMPAT_SURAT', e.target.value)}
+                placeholder="Tirawuta"
+              />
+            </div>
+            <div>
+              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>Lokasi Penyitaan</label>
+              <input
+                type="text"
+                className="form-input"
+                style={inputStyle}
+                value={formValues.LOKASI_SITA ?? ''}
+                onChange={(e) => handleInputChange('LOKASI_SITA', e.target.value)}
+                placeholder="Contoh: Ruang Satreskrim Polres Koltim"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" style={{ marginTop: '2px' }}>
+            <div>
+              <label className="form-label" style={{ fontSize: '10.5px', color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
+                Penyidik / Penyidik Pembantu Pelaksana ({directoryInvestigatorsList.length} personel)
+              </label>
+              <select
+                className="form-input"
+                style={inputStyle}
+                value={selectedPelaksanaInv?.id || ''}
+                onChange={(e) => handleSelectPelaksanaOfficer(e.target.value)}
+              >
+                <option value="">-- Gunakan Penyidik Penangan Perkara --</option>
+                {directoryInvestigatorsList.map((inv) => {
+                  const invJab = formatJabatanPenyidikTitleCase(
+                    resolveJabatanPenyidikByPangkat(inv.pangkatSingkat || inv.pangkat, inv.jabatan)
+                  );
+                  return (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.fullLabel || inv.nama}{inv.nrp ? ` • NRP ${inv.nrp}` : ''} ({invJab})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', fontSize: '11px', color: '#CBD5E1', padding: '6px 10px', borderRadius: '6px', background: '#11161F', border: '1px solid rgba(148, 163, 184, 0.18)' }}>
+              <div>
+                <strong>Pelaksana:</strong> {formValues.PENYIDIK_PENANGAN_NAMA || selectedPelaksanaInv?.nama || '-'} ({formValues.PENYIDIK_PENANGAN_PANGKAT || selectedPelaksanaInv?.pangkatSingkat || '-'} / NRP {formValues.PENYIDIK_PENANGAN_NRP || selectedPelaksanaInv?.nrp || '-'})
+              </div>
+              <div style={{ color: '#6EE7B7', fontSize: '10.5px' }}>
+                Jabatan di BA: <strong>{formatJabatanPenyidikTitleCase(formValues.PENYIDIK_PENANGAN_JABATAN || resolveJabatanPenyidikByPangkat(selectedPelaksanaInv?.pangkatSingkat || '', selectedPelaksanaInv?.jabatan || 'Penyidik'))}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>
+            Terurai di BA:{' '}
+            <strong style={{ color: '#FFFFFF' }}>
+              Hari {waktuPreview.HARI_BA_SITA || '-'} tanggal {waktuPreview.TANGGAL_BA_SITA || '-'} {waktuPreview.BULAN_BA_SITA || '-'} {waktuPreview.TAHUN_BA_SITA || '-'} ({waktuPreview.TERBILANG_TAHUN_BA_SITA || '-'}), Pukul {waktuPreview.JAM_BA_SITA || '10.00'} WITA
+            </strong>
+          </div>
+        </div>
+
+        {/* Bagian 3: Daftar Barang Bukti Khusus BA Ini */}
         <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div>
               <span style={{ fontSize: '11px', fontWeight: 800, color: '#6EE7B7' }}>
-                Daftar Barang Bukti Disita pada BA Ini ({nonEmptyBbCount} item)
+                3. Daftar Barang Bukti yang Disita ({nonEmptyBbCount} item)
               </span>
               <div style={{ fontSize: '10px', color: '#94A3B8' }}>
                 Ketik uraian tanpa angka di depan (penomoran 1., 2., ... otomatis oleh Word).
@@ -715,10 +799,15 @@ export default function PenyitaanFormPanel({
           )}
         </div>
 
-        {/* Saksi Penyitaan 1 & 2 (Personel Polri vs Saksi Sipil) */}
-        <div className="grid grid-cols-1 gap-2.5">
-          {renderWitnessCard(1)}
-          {renderWitnessCard(2)}
+        {/* Bagian 4: Saksi Penyitaan 1 & 2 (Personel Polri vs Saksi Sipil) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: '#CBD5E1' }}>
+            4. Saksi Penyitaan (Saksi 1 &amp; Saksi 2)
+          </div>
+          <div className="grid grid-cols-1 gap-2.5">
+            {renderWitnessCard(1)}
+            {renderWitnessCard(2)}
+          </div>
         </div>
       </div>
     );
@@ -758,6 +847,14 @@ export default function PenyitaanFormPanel({
         NAMA_SAKSI_2: ba.saksi_2.nama,
         PEKERJAAN_SAKSI_2: ba.saksi_2.pekerjaan,
         ALAMAT_SAKSI_2: ba.saksi_2.alamat,
+        ...(ba.penyidik_pelaksana?.nama ? {
+          PENYIDIK_PENANGAN_ID: ba.penyidik_pelaksana.id || '',
+          PENYIDIK_PENANGAN_NAMA: ba.penyidik_pelaksana.nama,
+          PENYIDIK_PENANGAN_PANGKAT: ba.penyidik_pelaksana.pangkat || '',
+          PENYIDIK_PENANGAN_NRP: ba.penyidik_pelaksana.nrp || '',
+          PENYIDIK_PENANGAN_JABATAN: formatJabatanPenyidikTitleCase(ba.penyidik_pelaksana.jabatan || ''),
+          PENYIDIK_PENANGAN_NO_HP: ba.penyidik_pelaksana.no_hp || ''
+        } : {}),
         BARANG_BUKTI_SITA: [...ba.barang_bukti_sita]
       });
     };
@@ -783,6 +880,15 @@ export default function PenyitaanFormPanel({
           </span>
         </div>
 
+        {baSitaList.length === 0 ? (
+          <div style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.42)', display: 'flex', alignItems: 'flex-start', gap: '9px', fontSize: '11.5px', color: '#FDE68A', lineHeight: 1.5 }}>
+            <AlertTriangle size={16} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />
+            <div>
+              <strong>Belum Ada Arsip BA Penyitaan (S-17.2):</strong>
+              <div>Buat dan simpan minimal 1 arsip BA Penyitaan (S-17.2) terlebih dahulu agar data pihak, saksi, dan barang bukti dapat ditarik otomatis ke STP.</div>
+            </div>
+          </div>
+        ) : (
         <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
             <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 700, color: '#6EE7B7', marginBottom: '4px', display: 'block' }}>
@@ -794,15 +900,11 @@ export default function PenyitaanFormPanel({
               value={selectedBa?.ba_sita_id || ''}
               onChange={(e) => handleSelectSourceBa(e.target.value)}
             >
-              {baSitaList.length === 0 ? (
-                <option value="">-- Belum ada arsip BA Penyitaan pada perkara ini --</option>
-              ) : (
-                baSitaList.map((ba) => (
-                  <option key={ba.ba_sita_id} value={ba.ba_sita_id}>
-                    BA #{ba.urutan} — {ba.pihak_sita.nama || '-'} ({ba.peran_pihak_sita}) • {ba.tanggal_sita_lengkap || '-'} • {ba.barang_bukti_sita.length} item BB
-                  </option>
-                ))
-              )}
+              {baSitaList.map((ba) => (
+                <option key={ba.ba_sita_id} value={ba.ba_sita_id}>
+                  BA #{ba.urutan} — {ba.pihak_sita.nama || '-'} ({ba.peran_pihak_sita}) • {ba.tanggal_sita_lengkap || '-'} • {ba.barang_bukti_sita.length} item BB
+                </option>
+              ))}
             </select>
           </div>
 
@@ -838,6 +940,11 @@ export default function PenyitaanFormPanel({
                 <strong>Pihak yang Menyerahkan ({selectedBa.peran_pihak_sita}):</strong> {selectedBa.pihak_sita.nama || '-'} • NIK: {selectedBa.pihak_sita.nik || '-'} • {selectedBa.pihak_sita.alamat || '-'}
               </div>
               <div>
+                <strong>Penyidik Penerima:</strong>{' '}
+                {selectedBa.penyidik_pelaksana?.nama || formValues.PENYIDIK_PENANGAN_NAMA || currentCase?.penyidik_1_nama || '-'}{' '}
+                ({formatJabatanPenyidikTitleCase(selectedBa.penyidik_pelaksana?.jabatan || formValues.PENYIDIK_PENANGAN_JABATAN || 'Penyidik')})
+              </div>
+              <div>
                 <strong>Saksi 1:</strong> {selectedBa.saksi_1.nama || '-'} ({selectedBa.saksi_1.pekerjaan || '-'}, {selectedBa.saksi_1.alamat || '-'}) |{' '}
                 <strong>Saksi 2:</strong> {selectedBa.saksi_2.nama || '-'} ({selectedBa.saksi_2.pekerjaan || '-'}, {selectedBa.saksi_2.alamat || '-'})
               </div>
@@ -852,6 +959,7 @@ export default function PenyitaanFormPanel({
             </div>
           )}
         </div>
+        )}
       </div>
     );
   }
@@ -904,6 +1012,15 @@ export default function PenyitaanFormPanel({
       </div>
 
       {/* Multi-Checkbox Daftar Arsip BA Penyitaan */}
+      {baSitaList.length === 0 ? (
+        <div style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.42)', display: 'flex', alignItems: 'flex-start', gap: '9px', fontSize: '11.5px', color: '#FDE68A', lineHeight: 1.5 }}>
+          <AlertTriangle size={16} color="#F59E0B" style={{ flexShrink: 0, marginTop: '1px' }} />
+          <div>
+            <strong>Belum Ada Arsip BA Penyitaan (S-17.2):</strong>
+            <div>Buat dan simpan minimal 1 arsip BA Penyitaan (S-17.2) terlebih dahulu sebelum mengajukan Permohonan Persetujuan Penyitaan ke KPN (tenggat 5 hari KUHAP).</div>
+          </div>
+        </div>
+      ) : (
       <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#FDE68A' }}>
@@ -915,7 +1032,7 @@ export default function PenyitaanFormPanel({
               onClick={selectAllUnsubmitted}
               style={{ padding: '3px 9px', borderRadius: '6px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', background: '#11161F', border: '1px solid rgba(148, 163, 184, 0.3)', color: '#CBD5E1' }}
             >
-              Pilih Belum Diajukan
+              Pilih Semua yang Belum Diajukan
             </button>
             <button
               type="button"
@@ -1013,10 +1130,11 @@ export default function PenyitaanFormPanel({
           </div>
         )}
       </div>
+      )}
 
-      {/* Tanggal Resume & Saksi Dasar Pemeriksaan (9 Butir) */}
+      {/* Tanggal Resume, Kontak Penyidik & Saksi Dasar Pemeriksaan (9 Butir) */}
       <div style={{ padding: '12px', borderRadius: '8px', background: '#0B0E14', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 700, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
               Tanggal Resume / Laporan Singkat
@@ -1025,6 +1143,23 @@ export default function PenyitaanFormPanel({
               compact
               value={toIsoDateString(formValues.TANGGAL_RESUME || formValues.TANGGAL_SURAT) || ''}
               onChange={(iso) => handleInputChange('TANGGAL_RESUME', iso)}
+            />
+          </div>
+          <div>
+            <label className="form-label" style={{ fontSize: '10.5px', fontWeight: 700, color: '#CBD5E1', marginBottom: '2px', display: 'block' }}>
+              No. HP Penyidik Penangan (Koordinasi KPN)
+            </label>
+            <input
+              type="text"
+              className="form-input"
+              style={inputStyle}
+              value={
+                formValues.PENYIDIK_PENANGAN_NO_HP ??
+                directoryInvestigatorsList.find((inv) => inv.phone)?.phone ??
+                ''
+              }
+              onChange={(e) => handleInputChange('PENYIDIK_PENANGAN_NO_HP', e.target.value)}
+              placeholder="Contoh: 0812xxxxxxxx"
             />
           </div>
           <div>
