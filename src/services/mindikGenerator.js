@@ -3797,6 +3797,7 @@ const templateArrayBufferCache = new Map();
 
     // Resolusi 2 Saksi BA (12 tag reusable untuk 10.2 & Tahap 2 + Jabatan Saksi Penggeledahan)
     const penggeledahanCfg = getPenggeledahanConfig(canonicalTplCode || tplCode, tplName);
+    const tahap8CfgForSaksi = getTahap8Config(canonicalTplCode || tplCode, tplName);
     const geledahStatePayload = extractCaseGeledahRefs(archivedDocs, activeCase);
     const rawSaksiListPayload = [
       ...(Array.isArray(activeCase?.saksi_list) ? activeCase.saksi_list : []),
@@ -3806,9 +3807,15 @@ const templateArrayBufferCache = new Map();
     ];
     const cleanSaksiPoolPayload = deduplicateSubjectRecords(rawSaksiListPayload, 'Saksi');
     const resolveSaksiBaSlot = (num) => {
-      const sObj = cleanInput[`__SAKSI_BA_${num}__`] && typeof cleanInput[`__SAKSI_BA_${num}__`] === 'object'
-        ? normalizeSubjectRecord(cleanInput[`__SAKSI_BA_${num}__`], num - 1, 'Saksi')
-        : (cleanSaksiPoolPayload[num - 1] ? normalizeSubjectRecord(cleanSaksiPoolPayload[num - 1], num - 1, 'Saksi') : null);
+      const hasExplicitWitnessInput =
+        !isPlaceholderVal(cleanInput[`NAMA_SAKSI_${num}`] ?? cleanInput[`nama_saksi_${num}`]) ||
+        !isPlaceholderVal(cleanInput[`SAKSI_${num}_TIPE`]);
+      const suppressPoolFallback = Boolean(tahap8CfgForSaksi.isTahap8Doc && hasExplicitWitnessInput);
+      const sObj = suppressPoolFallback
+        ? null
+        : (cleanInput[`__SAKSI_BA_${num}__`] && typeof cleanInput[`__SAKSI_BA_${num}__`] === 'object'
+          ? normalizeSubjectRecord(cleanInput[`__SAKSI_BA_${num}__`], num - 1, 'Saksi')
+          : (cleanSaksiPoolPayload[num - 1] ? normalizeSubjectRecord(cleanSaksiPoolPayload[num - 1], num - 1, 'Saksi') : null));
       const valOrFallback = (keys, geledahVal = '', objVal = '') => {
         for (const k of keys) {
           const v = cleanInput[k] ?? cleanInput[k.toLowerCase()];
@@ -3824,8 +3831,8 @@ const templateArrayBufferCache = new Map();
       const ttl = valOrFallback([`TTL_SAKSI_${num}`, `TTL_SAKSI_${num}_BA`, `SAKSI_${num}_TTL`], geledahStatePayload[`TTL_SAKSI_${num}`], sObj?.ttl);
       const pekerjaan = valOrFallback([`PEKERJAAN_SAKSI_${num}`, `KERJA_SAKSI_${num}`, `PEKERJAAN_SAKSI_${num}_BA`, `KERJA_SAKSI_${num}_BA`, `SAKSI_${num}_PEKERJAAN`, `SAKSI_${num}_KERJA`], geledahStatePayload[`PEKERJAAN_SAKSI_${num}`], sObj?.pekerjaan);
       const jabatan = valOrFallback([`JABATAN_SAKSI_${num}`, `SAKSI_${num}_JABATAN`], geledahStatePayload[`JABATAN_SAKSI_${num}`], sObj?.jabatan);
-      const kewarganegaraan = valOrFallback([`KEWARGANEGARAAN_SAKSI_${num}`, `KEWARGANEGARAAN_SAKSI_${num}_BA`, `SAKSI_${num}_KEWARGANEGARAAN`], geledahStatePayload[`KEWARGANEGARAAN_SAKSI_${num}`], sObj?.kewarganegaraan || (nama ? 'Indonesia' : ''));
-      const agama = valOrFallback([`AGAMA_SAKSI_${num}`, `AGAMA_SAKSI_${num}_BA`, `SAKSI_${num}_AGAMA`], geledahStatePayload[`AGAMA_SAKSI_${num}`], sObj?.agama || (nama ? 'Islam' : ''));
+      const kewarganegaraan = valOrFallback([`KEWARGANEGARAAN_SAKSI_${num}`, `KEWARGANEGARAAN_SAKSI_${num}_BA`, `SAKSI_${num}_KEWARGANEGARAAN`], geledahStatePayload[`KEWARGANEGARAAN_SAKSI_${num}`], suppressPoolFallback ? '' : (sObj?.kewarganegaraan || (nama ? 'Indonesia' : '')));
+      const agama = valOrFallback([`AGAMA_SAKSI_${num}`, `AGAMA_SAKSI_${num}_BA`, `SAKSI_${num}_AGAMA`], geledahStatePayload[`AGAMA_SAKSI_${num}`], suppressPoolFallback ? '' : (sObj?.agama || (nama ? 'Islam' : '')));
       const alamat = valOrFallback([`ALAMAT_SAKSI_${num}`, `ALAMAT_SAKSI_${num}_BA`, `SAKSI_${num}_ALAMAT`], geledahStatePayload[`ALAMAT_SAKSI_${num}`], sObj?.alamat);
       return { nama, nik, ttl, pekerjaan, jabatan, kewarganegaraan, agama, alamat };
     };
@@ -7093,7 +7100,12 @@ const templateArrayBufferCache = new Map();
     if (targetSaksiListForSpgl.length > 0 && (isSpglSaksiDoc || (selectedSubjectsClean.length > 0 && selectedSubjectsClean[0]?._category === 'SAKSI'))) {
       const primarySaksi = normalizeSubjectRecord(enrichSubjectWithPool(targetSaksiListForSpgl[0], allKnownSubjectsPool), 0, 'Saksi');
       populateSubjectPrefixVariables(finalPayload, 'SAKSI', targetSaksiListForSpgl, primarySaksi);
-      populateIndexedSubjectGroup(finalPayload, targetSaksiListForSpgl, ['SAKSI', 'SUBJEK'], allKnownSubjectsPool);
+      populateIndexedSubjectGroup(
+        finalPayload,
+        targetSaksiListForSpgl,
+        tahap8CfgPayload.isTahap8Doc ? ['SUBJEK'] : ['SAKSI', 'SUBJEK'],
+        allKnownSubjectsPool
+      );
       if (primarySaksi) {
         const isPerson11SaksiEditor = !isSpglSaksiDoc && (
           tahap6CfgPayload.person11Suffix === 'SAKSI' ||
@@ -7144,6 +7156,29 @@ const templateArrayBufferCache = new Map();
           }
         });
       }
+    }
+
+    // Pada keluarga BA Hak (Tahap 8), slot *_SAKSI_1 & *_SAKSI_2 adalah 2 Saksi Pendamping BA
+    // (Personel Polri / Saksi Sipil), sehingga wajib dipertahankan agar tidak tertimpa subjek Saksi.
+    if (tahap8CfgPayload.isTahap8Doc) {
+      const assignCompanionWitness = (num, wObj) => {
+        const setPair = (keyUpper, val) => {
+          const strVal = String(val ?? '');
+          finalPayload[keyUpper] = strVal;
+          finalPayload[keyUpper.toLowerCase()] = strVal;
+        };
+        setPair(`NAMA_SAKSI_${num}`, wObj.nama);
+        setPair(`NIK_SAKSI_${num}`, wObj.nik);
+        setPair(`TTL_SAKSI_${num}`, wObj.ttl);
+        setPair(`PEKERJAAN_SAKSI_${num}`, wObj.pekerjaan);
+        setPair(`KERJA_SAKSI_${num}`, wObj.pekerjaan);
+        setPair(`KEWARGANEGARAAN_SAKSI_${num}`, wObj.kewarganegaraan);
+        setPair(`AGAMA_SAKSI_${num}`, wObj.agama);
+        setPair(`ALAMAT_SAKSI_${num}`, wObj.alamat);
+        setPair(`JABATAN_SAKSI_${num}`, wObj.jabatan);
+      };
+      assignCompanionWitness(1, saksiBa1);
+      assignCompanionWitness(2, saksiBa2);
     }
 
     const targetTskListForSpgl = selectedSubjectsClean.length > 0

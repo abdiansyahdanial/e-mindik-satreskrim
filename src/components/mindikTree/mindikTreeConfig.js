@@ -608,21 +608,6 @@ export const MINDIK_TREE_STAGES = [
             shortTitle: 'Berita Acara Pemulihan Hak (Pasca Praperadilan)',
             requiresDocs: ['SPRIN_SIDIK', 'TAP_TSK'],
             perSuspect: true
-          },
-          {
-            code: 'HAK_SAKSI',
-            badge: 'BA Hak Saksi (Lama)',
-            shortTitle: 'BA Pemberitahuan Hak Saksi (Format Awal)'
-          },
-          {
-            code: 'HAK_KORBAN',
-            badge: 'BA Hak Korban (Lama)',
-            shortTitle: 'BA Pemberitahuan Hak Korban (Format Awal)'
-          },
-          {
-            code: 'HAK_PEREMPUAN',
-            badge: 'BA Hak Perempuan (Lama)',
-            shortTitle: 'BA Pemberitahuan Hak Perempuan (Format Awal)'
           }
         ]
       }
@@ -679,12 +664,6 @@ export const MINDIK_TREE_STAGES = [
             code: 'SPRIN_BAWA_LEWAT_KAP',
             badge: 'S-5.14 & S-5.15 (07)',
             shortTitle: 'Sprin & BA Membawa Tsk Lewat Waktu Penangkapan',
-            perSuspect: true
-          },
-          {
-            code: 'BA_HAK_TSK',
-            badge: 'BA Hak Tsk (Lama)',
-            shortTitle: 'BA Pemberitahuan Hak Tersangka (Format Awal)',
             perSuspect: true
           }
         ]

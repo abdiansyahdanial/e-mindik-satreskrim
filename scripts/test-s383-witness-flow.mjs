@@ -132,8 +132,12 @@ try {
   } = witnessSvc;
 
   const { upsertDocumentToSupabaseSafe } = syncSvc;
-  const { buildPerson11Tags } = stages;
-  const { generateDocxBlob, buildWaktuBATags } = gen;
+  const { buildPerson11Tags, getTahap8Config, PENYITAAN_POLRI_DEFAULT_PEKERJAAN, PENYITAAN_POLRI_DEFAULT_ALAMAT } = stages;
+  const { generateDocxBlob, buildWaktuBATags, buildMindikPayload } = gen;
+  const treeMod = await server.ssrLoadModule('/src/components/mindikTree/mindikTreeConfig.js');
+  const presetsMod = await server.ssrLoadModule('/src/constants/mindikPresets.js');
+  const { MINDIK_TREE_STAGES } = treeMod;
+  const { MINDIK_PRESETS } = presetsMod;
 
   const saksiA = s383HarnessWitnesses[0]; // Perempuan (punya 028)
   const saksiB = s383HarnessWitnesses[1]; // Laki-laki + Lansia + Disabilitas (belum 028)
@@ -646,6 +650,157 @@ try {
   results.push(
     `PASS UJI 7 (Jalur Unduh 7/7 Kode BA Hak 027-033): LULUS | seluruh 027-033 lolos prereq + signer + TAP + guard + generateDocxBlob (size > 0, .docx valid tanpa NOMOR_SURAT)`
   );
+
+  // =========================================================================
+  // UJI 8: Pembersihan Pohon Mindik, 3 Field Saksi (Polri vs Sipil), & Bebas URAIAN_PEMENUHAN_HAK
+  // =========================================================================
+  {
+    // 8a. Tidak ada lagi node BA Hak (Lama) / (Format Awal) di seluruh Pohon Mindik
+    const allTreeNodes = [];
+    for (const st of MINDIK_TREE_STAGES) {
+      for (const rd of st.rootDocs || []) allTreeNodes.push({ stage: st.id, branch: 'root', ...rd });
+      for (const br of st.branches || []) {
+        for (const d of br.docs || []) allTreeNodes.push({ stage: st.id, branch: br.id, ...d });
+      }
+    }
+    const legacyNodes = allTreeNodes.filter((n) =>
+      /\((lama|format awal)\)/i.test(`${n.badge || ''} ${n.shortTitle || ''}`) ||
+      ['HAK_SAKSI', 'HAK_KORBAN', 'HAK_PEREMPUAN', 'BA_HAK_TSK'].includes(n.code)
+    );
+    assert.deepEqual(legacyNodes, [], `Tidak boleh ada node BA Hak (Lama)/(Format Awal) tersisa di Pohon Mindik: ${JSON.stringify(legacyNodes)}`);
+
+    const stage3 = MINDIK_TREE_STAGES.find((st) => st.id === 'STAGE_3_PANGGIL_GELEDAH_SITA');
+    const branchHak = stage3?.branches?.find((b) => b.id === 'BRANCH_3_PEMENUHAN_PEMULIHAN_HAK');
+    assert.ok(branchHak, 'Cabang BRANCH_3_PEMENUHAN_PEMULIHAN_HAK harus tersedia di Tahap 3');
+    assert.equal(branchHak.docs.length, 6, 'Cabang BA Pemenuhan & Pemulihan Hak wajib berisi tepat 6 dokumen bersih');
+
+    // 8b. Tidak ada field URAIAN_PEMENUHAN_HAK pada MINDIK_PRESETS untuk ke-7 BA Hak
+    const baHakPresetCodes = [
+      BA_HAK_TERSANGKA_CODE,
+      S383_WITNESS_ROLE_CODE,
+      BA_HAK_KORBAN_CODE,
+      BA_HAK_DISABILITAS_CODE,
+      S383_WOMEN_RIGHTS_CODE,
+      BA_HAK_LANSIA_CODE,
+      'BA_PEMULIHAN_HAK'
+    ];
+    for (const code of baHakPresetCodes) {
+      const cfgT8 = getTahap8Config(code);
+      assert.equal(cfgT8.isTahap8Doc, true, `${code} wajib terdeteksi oleh getTahap8Config`);
+      assert.equal(cfgT8.needs2Saksi, true, `${code} wajib menampilkan 2 saksi pendamping`);
+      const presetFields = MINDIK_PRESETS[code] || [];
+      assert.equal(
+        presetFields.some((f) => String(f.tag || '').toUpperCase() === 'URAIAN_PEMENUHAN_HAK'),
+        false,
+        `Preset ${code} tidak boleh lagi menampilkan field URAIAN_PEMENUHAN_HAK`
+      );
+    }
+    // Alias BA Hak Tersangka tetap terdeteksi
+    assert.equal(getTahap8Config('BA_HAK_TSK').isTahap8Doc, true);
+    assert.equal(getTahap8Config('BA_HAK_TSK').needs2Saksi, true);
+
+    // 8c. Payload BA Hak 17-21 lulus penuh tanpa URAIAN_PEMENUHAN_HAK & hanya 3 field saksi (Polri vs Sipil)
+    const saksi3FieldPolriDanSipil = {
+      SAKSI_1_TIPE: 'polri',
+      SAKSI_1_PERSONEL_ID: 'pers-polri-u8-1',
+      NAMA_SAKSI_1: 'BRIPKA SAKSI POLRI SATU',
+      PEKERJAAN_SAKSI_1: PENYITAAN_POLRI_DEFAULT_PEKERJAAN,
+      ALAMAT_SAKSI_1: PENYITAAN_POLRI_DEFAULT_ALAMAT,
+      SAKSI_2_TIPE: 'sipil',
+      SAKSI_2_PERSONEL_ID: '',
+      NAMA_SAKSI_2: 'Warga Saksi Sipil Dua',
+      PEKERJAAN_SAKSI_2: 'Wiraswasta',
+      ALAMAT_SAKSI_2: 'Desa Tirawuta, Kab. Kolaka Timur'
+    };
+
+    const baHak17To21Checks = [
+      [S383_WITNESS_ROLE_CODE, saksiA, 'Saksi'],
+      [BA_HAK_KORBAN_CODE, korbanE, 'Korban'],
+      [BA_HAK_DISABILITAS_CODE, saksiA, 'Saksi'],
+      [S383_WOMEN_RIGHTS_CODE, saksiA, 'Saksi'],
+      [BA_HAK_LANSIA_CODE, saksiC, 'Saksi']
+    ];
+
+    for (const [hakCode, hakSubj, hakRole] of baHak17To21Checks) {
+      const formNoUraian = {
+        ...buildBaHakSubjectFormState({
+          previousValues: { TANGGAL_SURAT: '2026-05-09', TEMPAT_SURAT: 'Tirawuta' },
+          subject: hakSubj,
+          role: hakRole,
+          caseId: syntheticCase.id,
+          templateCode: hakCode,
+          buildPerson11TagsFn: buildPerson11Tags,
+          storage: createMemoryStorage()
+        }),
+        ...buildWaktuBATags('2026-05-09', '10:00', 'BA_HAK', '2026-05-09'),
+        ...saksi3FieldPolriDanSipil
+      };
+      delete formNoUraian.URAIAN_PEMENUHAN_HAK;
+
+      const guardNoUraian = await verifyBaHakActionGuard({
+        client: supabase,
+        caseId: syntheticCase.id,
+        templateCode: hakCode,
+        subjectId: hakSubj.id,
+        role: hakRole,
+        formValues: formNoUraian,
+        buildPerson11TagsFn: buildPerson11Tags,
+        isCurrent: () => true
+      });
+      assert.equal(guardNoUraian.ok, true, `Guard ${hakCode} wajib lolos tanpa URAIAN_PEMENUHAN_HAK: ${guardNoUraian.reason || ''}`);
+
+      const payload = buildMindikPayload({
+        activeCase: syntheticCase,
+        archivedDocs: latestDocsForDownload,
+        template: { code: hakCode, title: `BA Hak ${hakCode}` },
+        formValues: formNoUraian
+      });
+
+      assert.equal(payload.NAMA_SAKSI_1, 'BRIPKA SAKSI POLRI SATU');
+      assert.equal(payload.PEKERJAAN_SAKSI_1, 'Polri');
+      assert.equal(payload.ALAMAT_SAKSI_1, 'Aspolres Kolaka Timur');
+      assert.equal(payload.NAMA_SAKSI_2, 'Warga Saksi Sipil Dua');
+      assert.equal(payload.PEKERJAAN_SAKSI_2, 'Wiraswasta');
+      assert.equal(payload.ALAMAT_SAKSI_2, 'Desa Tirawuta, Kab. Kolaka Timur');
+
+      // Field saksi non-3-isian dan URAIAN_PEMENUHAN_HAK wajib bersih (string kosong '', tidak undefined, tidak bocor NIK saksi lain)
+      for (const hiddenKey of [
+        'NIK_SAKSI_1', 'TTL_SAKSI_1', 'KEWARGANEGARAAN_SAKSI_1', 'AGAMA_SAKSI_1', 'JABATAN_SAKSI_1',
+        'NIK_SAKSI_2', 'TTL_SAKSI_2', 'KEWARGANEGARAAN_SAKSI_2', 'AGAMA_SAKSI_2', 'JABATAN_SAKSI_2',
+        'URAIAN_PEMENUHAN_HAK'
+      ]) {
+        assert.notEqual(payload[hiddenKey], undefined, `${hakCode}: ${hiddenKey} tidak boleh undefined`);
+        assert.equal(typeof payload[hiddenKey], 'string', `${hakCode}: ${hiddenKey} harus bertipe string`);
+      }
+      assert.equal(payload.NIK_SAKSI_1, '', `${hakCode}: NIK_SAKSI_1 tidak boleh membocorkan NIK saksi perkara saat mode Polri 3-field`);
+      assert.equal(payload.NIK_SAKSI_2, '', `${hakCode}: NIK_SAKSI_2 tidak boleh membocorkan NIK saksi perkara saat mode Sipil 3-field`);
+
+      // Render in-memory .docx tanpa URAIAN_PEMENUHAN_HAK dan hanya 3 field saksi
+      const dlTpl = allMockTpls.find((t) => t.code === hakCode);
+      const renderCase = buildS383IsolatedCaseForRender(syntheticCase);
+      const blobNoUraian = await generateDocxBlob({
+        template: dlTpl,
+        caseData: renderCase,
+        activeCase: renderCase,
+        activeSuspect: null,
+        suspectsList: [],
+        formValues: formNoUraian,
+        docDate: '2026-05-09',
+        personnelList: []
+      });
+      assert.equal(blobNoUraian.hasPhysicalFile, true);
+      const xmlNoUraian = extractXmlTextFromBuffer(Buffer.from(await blobNoUraian.blob.arrayBuffer()));
+      assert.equal(xmlNoUraian.includes('BRIPKA SAKSI POLRI SATU'), true, `${hakCode}: nama Saksi 1 Polri wajib tercetak`);
+      assert.equal(xmlNoUraian.includes('Aspolres Kolaka Timur'), true, `${hakCode}: alamat Saksi 1 Polri wajib tercetak`);
+      assert.equal(xmlNoUraian.includes('Warga Saksi Sipil Dua'), true, `${hakCode}: nama Saksi 2 Sipil wajib tercetak`);
+      assert.equal(xmlNoUraian.includes('undefined'), false, `${hakCode}: XML tidak boleh mengandung "undefined"`);
+      assert.equal([...xmlNoUraian.matchAll(/\{[A-Z0-9_#/]+\}/g)].length, 0, `${hakCode}: 0 tag mentah tersisa`);
+    }
+
+    results.push(
+      'PASS UJI 8 (Pohon Mindik Bersih 6 Node, 3-Field Saksi Polri/Sipil & Bebas URAIAN_PEMENUHAN_HAK 17-21): LULUS | 0 node (Lama)/(Format Awal), 0 undefined, 0 tag tersisa'
+    );
+  }
 
   console.log('\n=== RINGKASAN MATRIKS UJI S-38.3 & BA HAK DINAMIS (NON-PRODUCTION) ===');
   for (const line of results) {

@@ -2685,6 +2685,25 @@ export default function MindikGeneratorView({
               tahap8TplCfg.defaultStatusPihak
             );
           }
+          if (tahap8TplCfg.needs2Saksi) {
+            [1, 2].forEach((slotNum) => {
+              const tipeKey = `SAKSI_${slotNum}_TIPE`;
+              const kerjaKey = `PEKERJAAN_SAKSI_${slotNum}`;
+              const alamatKey = `ALAMAT_SAKSI_${slotNum}`;
+              const curTipe = String(nextValues[tipeKey] || '').toLowerCase();
+              if (!curTipe) {
+                nextValues[tipeKey] = 'polri';
+              }
+              if (String(nextValues[tipeKey]).toLowerCase() === 'polri') {
+                if (!String(nextValues[kerjaKey] || '').trim()) {
+                  nextValues[kerjaKey] = 'Polri';
+                }
+                if (!String(nextValues[alamatKey] || '').trim()) {
+                  nextValues[alamatKey] = 'Aspolres Kolaka Timur';
+                }
+              }
+            });
+          }
           if (tahap8TplCfg.needsWaktuBA) {
             const dField8 = 'TANGGAL_BA_HAK_DATE';
             const tField8 = 'JAM_BA_HAK_TIME';
@@ -9318,6 +9337,7 @@ export default function MindikGeneratorView({
     handleBatchInputChange={handleBatchInputChange}
     handleSelectSaksiBa={handleSelectSaksiBa}
     allCaseSubjects={allCaseSubjects}
+    directoryInvestigatorsList={directoryInvestigatorsList}
     activeSuspect={activeSuspectForShortcut}
     currentCase={currentCase}
     lockedStatusPihak={s383IsWitnessFlow && s383Witness ? baHakActiveRole : ''}
