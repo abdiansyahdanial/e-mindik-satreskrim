@@ -3450,6 +3450,7 @@ const TAHAP_8_PARTY_11_KEYS = ['KORBAN', 'SAKSI', 'PIHAK'].flatMap((suf) =>
 
 export const TAHAP_8_SUSPECT_PERSIST_KEYS = Array.from(new Set([
   ...TAHAP_8_TAG_KEYS,
+  'TEMPAT_SURAT',
   'TANGGAL_BA_HAK_DATE',
   'TANGGAL_BA_HAK_ISO',
   'JAM_BA_HAK_TIME',
@@ -3461,6 +3462,7 @@ export const TAHAP_8_SUSPECT_PERSIST_KEYS = Array.from(new Set([
 
 export const TAHAP_8_CASE_PERSIST_KEYS = Array.from(new Set([
   ...TAHAP_8_TAG_KEYS,
+  'TEMPAT_SURAT',
   'TANGGAL_BA_HAK_DATE',
   'TANGGAL_BA_HAK_ISO',
   'JAM_BA_HAK_TIME',
@@ -3521,7 +3523,12 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
       perSuspect: true
     };
   }
-  if (canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI' || rc === '17_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI') {
+  if (
+    canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI' ||
+    canon === 'HAK_SAKSI' ||
+    rc === '17_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI' ||
+    rc === 'BA_HAK_SAKSI'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3533,7 +3540,12 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
       needs2Saksi: true
     };
   }
-  if (canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN' || rc === '18_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN') {
+  if (
+    canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN' ||
+    canon === 'HAK_KORBAN' ||
+    rc === '18_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN' ||
+    rc === 'BA_HAK_KORBAN'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3545,7 +3557,11 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
       needs2Saksi: true
     };
   }
-  if (canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS' || rc === '19_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS') {
+  if (
+    canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS' ||
+    rc === '19_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS' ||
+    rc === 'BA_HAK_DISABILITAS'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3557,7 +3573,12 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
       needs2Saksi: true
     };
   }
-  if (canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN' || rc === '20_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN') {
+  if (
+    canon === 'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN' ||
+    canon === 'HAK_PEREMPUAN' ||
+    rc === '20_BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN' ||
+    rc === 'BA_HAK_PEREMPUAN'
+  ) {
     return {
       ...EMPTY_TAHAP_8_CFG,
       isTahap8Doc: true,
@@ -3604,6 +3625,13 @@ export function getTahap8Config(templateCode = '', templateTitle = '') {
     };
   }
   return EMPTY_TAHAP_8_CFG;
+}
+
+/**
+ * Helper terpusat untuk mendeteksi seluruh 7 jenis BA Hak (S-38.3) beserta seluruh aliasnya.
+ */
+export function isBaHakDoc(templateCode = '', templateTitle = '') {
+  return Boolean(getTahap8Config(templateCode, templateTitle).isTahap8Doc);
 }
 
 function extractCaseTahap8Refs(archivedDocs = [], activeCase = {}, targetSuspect = null) {
