@@ -27,6 +27,7 @@ export default function OfficialDocPreview({
   suspectsList = EMPTY_ARRAY,
   activeVictim = null,
   victimsList = EMPTY_ARRAY,
+  archivedDocs = EMPTY_ARRAY,
   onSaveArchive,
   onBeforeFinalOutput,
   isSaved = false
@@ -73,7 +74,10 @@ export default function OfficialDocPreview({
         docDate: effectiveDocDate,
         formValues,
         personnelList: effectivePersonnelList,
-        suspectsList
+        suspectsList,
+        archivedDocsSignature: Array.isArray(archivedDocs)
+          ? archivedDocs.map((d) => `${d?.id || ''}:${d?.template_code || ''}:${d?.doc_number || ''}`).join('|')
+          : ''
       });
     } catch {
       return `${template?.code || ''}_${currentCase?.id || ''}_${activeSuspect?.id || ''}_${effectiveDocDate}_fallback`;
@@ -92,7 +96,8 @@ export default function OfficialDocPreview({
     effectiveDocDate,
     formValues,
     effectivePersonnelList,
-    suspectsList
+    suspectsList,
+    archivedDocs
   ]);
 
   // Helper hapus file sementara di bucket 'templates'
@@ -209,7 +214,8 @@ export default function OfficialDocPreview({
           victimsList,
           formValues: syncedFormValues,
           docDate: effectiveDocDate,
-          personnelList: effectivePersonnelList
+          personnelList: effectivePersonnelList,
+          archivedDocs
         });
 
         if (isStale()) return;

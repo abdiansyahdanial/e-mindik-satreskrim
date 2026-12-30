@@ -127,7 +127,12 @@ import {
   getPenyitaanS17Config,
   buildPenyitaanArchiveMeta,
   extractCaseBaSitaList,
-  stripLeadingEvidenceNumber
+  stripLeadingEvidenceNumber,
+  resolveSuspectTapTskInfo,
+  buildCaseTapTskMap,
+  applyTapTskAliasKeys,
+  TAP_TSK_ROOT_ALIAS_KEYS,
+  isTapTskReferencingTemplate
 } from '../../services/mindikGenerator';
 import { TwoWitnessBaCards } from '../../components/mindik/PersonIdentity11Form';
 import Tahap6FormPanel from '../../components/mindik/Tahap6FormPanel';
@@ -1372,8 +1377,13 @@ export default function MindikGeneratorView({
           next.NO_HP = normPrimary.no_hp || '';
           next.no_hp = normPrimary.no_hp || '';
         }
-        if (normPrimary.nomor_sp_tap) next.NO_SP_TAP_TSK = normPrimary.nomor_sp_tap;
-        if (normPrimary.tanggal_sp_tap) next.TGL_SP_TAP_TSK = normPrimary.tanggal_sp_tap;
+        const resolvedSubjTap = resolveSuspectTapTskInfo(normPrimary, activeCaseDocs, currentCase, {}, {
+          allCaseSuspects: allCaseSubjects.tersangka,
+          allowFormFallback: false
+        });
+        const nextTapNoForSubj = resolvedSubjTap.duplicateTapConflict ? '' : (resolvedSubjTap.docNo || '');
+        const nextTapDateForSubj = resolvedSubjTap.duplicateTapConflict ? '' : (resolvedSubjTap.formattedDate || '');
+        applyTapTskAliasKeys(next, nextTapNoForSubj, nextTapDateForSubj, { preserveEmpty: true });
 
         const rawCodeSubj = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
         const titleSubj = currentTemplate?.title || currentTemplate?.name || '';
@@ -1627,41 +1637,42 @@ export default function MindikGeneratorView({
   useEffect(() => {
     if (!activeSuspect) return;
     if (selectedTargetSubjectKeys.some(k => k !== '__NONE__')) return;
-    const matchedTapDoc = getIssuedDocumentForSuspect(activeCaseDocs, 'TAP_TSK', activeSuspect, '', currentCase);
-    const resolvedTapNo = matchedTapDoc?.duplicateTapConflict
-      ? ''
-      : (matchedTapDoc?.doc_number || activeSuspect.nomor_sp_tap || activeSuspect.no_sp_tap_tsk || '');
-    const resolvedTapDate = matchedTapDoc?.duplicateTapConflict
-      ? ''
-      : (matchedTapDoc?.formatted_date || activeSuspect.tanggal_sp_tap || activeSuspect.tgl_sp_tap_tsk || '');
-    setFormValues(prev => ({
-      ...prev,
-      NAMA_TERSANGKA: activeSuspect.nama || '',
-      nama_tersangka: activeSuspect.nama || '',
-      NIK: activeSuspect.nik || '-',
-      nik: activeSuspect.nik || '-',
-      TEMPAT_LAHIR: activeSuspect.tempat_lahir || '',
-      tempat_lahir: activeSuspect.tempat_lahir || '',
-      TGL_LAHIR: activeSuspect.tgl_lahir ? formatTanggalIndonesia(activeSuspect.tgl_lahir) : '',
-      tgl_lahir: activeSuspect.tgl_lahir ? formatTanggalIndonesia(activeSuspect.tgl_lahir) : '',
-      UMUR: activeSuspect.umur ? `${activeSuspect.umur} Tahun` : '',
-      umur: activeSuspect.umur ? `${activeSuspect.umur} Tahun` : '',
-      JENIS_KELAMIN: activeSuspect.jenis_kelamin || 'Laki-laki',
-      jenis_kelamin: activeSuspect.jenis_kelamin || 'Laki-laki',
-      PEKERJAAN: activeSuspect.pekerjaan || '',
-      pekerjaan: activeSuspect.pekerjaan || '',
-      KERJA_TSK: activeSuspect.pekerjaan || '',
-      kerja_tsk: activeSuspect.pekerjaan || '',
-      AGAMA: activeSuspect.agama || '',
-      agama: activeSuspect.agama || '',
-      ALAMAT: activeSuspect.alamat || '',
-      alamat: activeSuspect.alamat || '',
-      ALAMAT_TSK: activeSuspect.alamat || '',
-      alamat_tsk: activeSuspect.alamat || '',
-      NO_SP_TAP_TSK: resolvedTapNo,
-      TGL_SP_TAP_TSK: resolvedTapDate
-    }));
-  }, [activeSuspect, activeCaseDocs, currentCase]);
+    const resolvedActiveTap = resolveSuspectTapTskInfo(activeSuspect, activeCaseDocs, currentCase, {}, {
+      allCaseSuspects: caseSuspects,
+      allowFormFallback: false
+    });
+    const resolvedTapNo = resolvedActiveTap.duplicateTapConflict ? '' : (resolvedActiveTap.docNo || '');
+    const resolvedTapDate = resolvedActiveTap.duplicateTapConflict ? '' : (resolvedActiveTap.formattedDate || '');
+    setFormValues(prev => {
+      const next = {
+        ...prev,
+        NAMA_TERSANGKA: activeSuspect.nama || '',
+        nama_tersangka: activeSuspect.nama || '',
+        NIK: activeSuspect.nik || '-',
+        nik: activeSuspect.nik || '-',
+        TEMPAT_LAHIR: activeSuspect.tempat_lahir || '',
+        tempat_lahir: activeSuspect.tempat_lahir || '',
+        TGL_LAHIR: activeSuspect.tgl_lahir ? formatTanggalIndonesia(activeSuspect.tgl_lahir) : '',
+        tgl_lahir: activeSuspect.tgl_lahir ? formatTanggalIndonesia(activeSuspect.tgl_lahir) : '',
+        UMUR: activeSuspect.umur ? `${activeSuspect.umur} Tahun` : '',
+        umur: activeSuspect.umur ? `${activeSuspect.umur} Tahun` : '',
+        JENIS_KELAMIN: activeSuspect.jenis_kelamin || 'Laki-laki',
+        jenis_kelamin: activeSuspect.jenis_kelamin || 'Laki-laki',
+        PEKERJAAN: activeSuspect.pekerjaan || '',
+        pekerjaan: activeSuspect.pekerjaan || '',
+        KERJA_TSK: activeSuspect.pekerjaan || '',
+        kerja_tsk: activeSuspect.pekerjaan || '',
+        AGAMA: activeSuspect.agama || '',
+        agama: activeSuspect.agama || '',
+        ALAMAT: activeSuspect.alamat || '',
+        alamat: activeSuspect.alamat || '',
+        ALAMAT_TSK: activeSuspect.alamat || '',
+        alamat_tsk: activeSuspect.alamat || ''
+      };
+      applyTapTskAliasKeys(next, resolvedTapNo, resolvedTapDate, { preserveEmpty: true });
+      return next;
+    });
+  }, [activeSuspect, activeCaseDocs, currentCase, caseSuspects]);
 
   // Template yang aktif dipilih saat ini (pencocokan persis lalu fallback kode kanonik,
   // serta fallback preset virtual otomatis untuk modul S-17 bila belum diunggah di Template Studio)
@@ -2024,6 +2035,15 @@ export default function MindikGeneratorView({
       delete cleanScalarChained.doc_no;
       delete cleanScalarChained.NOMOR_SURAT_HEADER;
       delete cleanScalarChained.nomor_surat_header;
+      const isCorpInitDoc =
+        canonicalCode === 'SPDP_KORPORASI' ||
+        canonicalCode === 'SPDP_LANJUTAN_KORPORASI' ||
+        rawUpperCode === 'SPDP_KORWAS_PPNS_TSK_KORPORASI';
+      if (!isCorpInitDoc) {
+        TAP_TSK_ROOT_ALIAS_KEYS.forEach((tk) => {
+          delete cleanScalarChained[tk];
+        });
+      }
       const isTahap8InitDoc = getTahap8Config(
         rawUpperCode || canonicalCode,
         currentTemplate?.title || currentTemplate?.name || ''
@@ -5306,7 +5326,8 @@ export default function MindikGeneratorView({
           tgl_surat: activeDocDate
         },
         docDate: activeDocDate,
-        personnelList: personnel
+        personnelList: personnel,
+        archivedDocs: activeCaseDocs
       });
 
       const canonicalNow = toCanonicalMindikCode(
@@ -6506,6 +6527,103 @@ export default function MindikGeneratorView({
                     })()}
                   </div>
                 ))}
+
+                {/* Ringkasan Transparansi Status Rujukan S.Tap.Tsk Otomatis Per Tersangka */}
+                {(() => {
+                  const rawCodeTapUi = (currentTemplate?.code || currentTemplate?.template_code || '').toUpperCase().trim();
+                  const titleTapUi = currentTemplate?.title || currentTemplate?.name || '';
+                  if (!isTapTskReferencingTemplate(rawCodeTapUi || activeCanonicalCode, titleTapUi)) return null;
+                  const isIndividualTapUi =
+                    isIndividualSuspectTemplate(rawCodeTapUi || activeCanonicalCode, titleTapUi) ||
+                    rawCodeTapUi === 'SPDP_KORWAS_PPNS_TSK_ORANG';
+                  const selectedTskUi = selectedTargetSubjects.filter(
+                    (s) => s && (s._category === 'TERSANGKA' || s.status === 'tersangka')
+                  );
+                  const suspectsForTapSummary = isIndividualTapUi
+                    ? (selectedTskUi.length > 0
+                      ? [selectedTskUi[0]]
+                      : (activeSuspect ? [activeSuspect] : allCaseSubjects.tersangka.slice(0, 1)))
+                    : (selectedTskUi.length > 0
+                      ? selectedTskUi
+                      : (allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects));
+                  if (!Array.isArray(suspectsForTapSummary) || suspectsForTapSummary.length === 0) return null;
+                  const tapSummaryMap = buildCaseTapTskMap(suspectsForTapSummary, activeCaseDocs, currentCase, {}, {
+                    allCaseSuspects: allCaseSubjects.tersangka.length > 0 ? allCaseSubjects.tersangka : caseSuspects,
+                    allowFormFallback: false
+                  });
+                  return (
+                    <div style={{
+                      marginBottom: '12px',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: tapSummaryMap.conflictCount > 0
+                        ? '1px solid rgba(255, 42, 42, 0.45)'
+                        : (tapSummaryMap.missingCount > 0
+                          ? '1px solid rgba(245, 158, 11, 0.35)'
+                          : '1px solid rgba(16, 185, 129, 0.32)')
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, color: '#E2E8F0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <FileSignature size={13} color={tapSummaryMap.missingCount > 0 ? '#F59E0B' : '#10B981'} />
+                          Rujukan S.Tap.Tsk Otomatis ({tapSummaryMap.resolvedCount}/{tapSummaryMap.list.length} Tersangka)
+                        </span>
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          background: tapSummaryMap.conflictCount > 0
+                            ? 'rgba(255, 42, 42, 0.16)'
+                            : (tapSummaryMap.missingCount > 0 ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.16)'),
+                          color: tapSummaryMap.conflictCount > 0
+                            ? '#FCA5A5'
+                            : (tapSummaryMap.missingCount > 0 ? '#FDE68A' : '#6EE7B7')
+                        }}>
+                          {tapSummaryMap.conflictCount > 0
+                            ? 'Perlu Cek Arsip Duplikat'
+                            : (tapSummaryMap.missingCount > 0 ? 'Sebagian Belum Ada Arsip' : 'Sinkron Otomatis')}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                        {tapSummaryMap.list.map((entry, idx) => (
+                          <div
+                            key={`${entry.suspectId || entry.suspectName || idx}`}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                              gap: '6px',
+                              padding: '5px 8px',
+                              borderRadius: '7px',
+                              background: 'rgba(255, 255, 255, 0.03)',
+                              border: '1px solid rgba(148, 163, 184, 0.14)',
+                              fontSize: '11px'
+                            }}
+                          >
+                            <span style={{ fontWeight: 700, color: '#F8FAFC' }}>
+                              {tapSummaryMap.list.length > 1 ? `${idx + 1}. ` : ''}{entry.suspectName}
+                            </span>
+                            {entry.duplicateTapConflict ? (
+                              <span style={{ color: '#FCA5A5', fontWeight: 600 }}>
+                                Konflik duplikat arsip S.Tap.Tsk
+                              </span>
+                            ) : entry.found && entry.docNo ? (
+                              <span style={{ color: '#6EE7B7', fontWeight: 600 }}>
+                                No: {entry.docNo}{entry.formattedDate ? ` • Tgl: ${entry.formattedDate}` : ''}
+                              </span>
+                            ) : (
+                              <span style={{ color: '#FDE68A', fontWeight: 600 }}>
+                                Arsip S.Tap.Tsk belum dibuat
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Dynamic Fields dari Template Studio (Grid 2 Kolom, variabel rujukan otomatis tetap disembunyikan) */}
                 {(() => {
@@ -10088,6 +10206,7 @@ export default function MindikGeneratorView({
                 ? (activeCanonicalCode === BA_HAK_TERSANGKA_CODE && s383Witness ? [s383Witness] : [])
                 : (caseSuspects || [])
             }
+            archivedDocs={activeCaseDocs}
             onSaveArchive={handleSaveArchive}
             onBeforeFinalOutput={verifyS383FinalActionDetailed}
             isSaved={isSaved}

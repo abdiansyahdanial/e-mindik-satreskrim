@@ -62,7 +62,9 @@ import {
   tightenKepadaToUntukSpacingInXml,
   cleanEmptyInvestigatorSlotsInDocxXml,
   normalizeDocxXml,
-  buildMindikDownloadFilename
+  buildMindikDownloadFilename,
+  TAP_TSK_ROOT_ALIAS_KEYS,
+  applyTapTskAliasKeys
 } from './mindikCoreUtils.js';
 import {
   getPenggeledahanConfig,
@@ -100,7 +102,13 @@ import {
   PENYITAAN_S17_TAG_KEYS,
   isPenyitaanNoNumberCode,
   getPenyitaanS17Config,
-  resolvePenyitaanS17TagValues
+  resolvePenyitaanS17TagValues,
+  isTapTskDocument,
+  resolveSuspectTapTskInfo,
+  buildCaseTapTskMap,
+  isTapTskReferencingTemplate,
+  TAP_TSK_CATEGORY_A_CODES,
+  TAP_TSK_CATEGORY_B_CODES
 } from './mindikStagesHelpers.js';
 
 export { normalizeCanonicalTemplateCode };
@@ -887,26 +895,35 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
             .then(({ data }) => { if (data) activeCase = { ...data, ...activeCase }; })
         );
       }
-      // 2. Ambil seluruh dokumen arsip perkara ini (dengan fallback perbandingan string case_id dan nomor_lp)
-      if (arsipDocs.length === 0) {
+      // 2. Ambil seluruh dokumen arsip perkara ini (gabungkan dengan options.archivedDocs bila ada,
+      //    serta fallback perbandingan string case_id dan nomor_lp tanpa kehilangan arsip lintas-sumber)
+      const initialPassedDocs = [...arsipDocs];
+      if (initialPassedDocs.length === 0) {
         queries.push(
           supabase.from('documents').select('*').eq('case_id', safeCaseIdStr).order('created_at', { ascending: true })
             .then(async ({ data }) => {
-              if (Array.isArray(data) && data.length > 0) {
-                arsipDocs = data;
-              } else {
-                // Fallback jika case_id berbeda tipe atau tersimpan via nomor_lp
-                const lpCandidate = activeCase.nomor_lp || activeCase.no_lp;
-                if (lpCandidate) {
+              const collected = Array.isArray(data) ? [...data] : [];
+              const lpCandidate = activeCase.nomor_lp || activeCase.no_lp;
+              if (lpCandidate) {
+                try {
                   const { data: byLp } = await supabase
                     .from('documents')
                     .select('*')
                     .eq('nomor_lp', lpCandidate)
                     .order('created_at', { ascending: true });
                   if (Array.isArray(byLp) && byLp.length > 0) {
-                    arsipDocs = byLp;
+                    const seenIds = new Set(collected.map((d) => d?.id).filter(Boolean));
+                    byLp.forEach((row) => {
+                      if (row && (!row.id || !seenIds.has(row.id))) {
+                        collected.push(row);
+                        if (row.id) seenIds.add(row.id);
+                      }
+                    });
                   }
-                }
+                } catch { /* ignore fallback error */ }
+              }
+              if (collected.length > 0) {
+                arsipDocs = collected;
               }
             })
         );
@@ -920,14 +937,23 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
       }
       await Promise.all(queries);
 
-      // 3b. Fallback offline / localStorage cache jika arsipDocs masih kosong
-      if (arsipDocs.length === 0 && typeof window !== 'undefined') {
+      // 3b. Gabungkan cache offline / localStorage bila tersedia (deduplikasi by id)
+      if (typeof window !== 'undefined') {
         try {
           const localDocs = JSON.parse(localStorage.getItem('emindik_archive_documents') || '[]');
           const lpCand = activeCase.nomor_lp || activeCase.no_lp;
-          arsipDocs = localDocs.filter(d =>
+          const matchedLocal = localDocs.filter((d) =>
             d && (String(d.case_id) === safeCaseIdStr || (lpCand && (d.nomor_lp === lpCand || d.no_lp === lpCand)))
           );
+          if (matchedLocal.length > 0) {
+            const seenIds = new Set(arsipDocs.map((d) => d?.id).filter(Boolean));
+            matchedLocal.forEach((d) => {
+              if (!d.id || !seenIds.has(d.id)) {
+                arsipDocs.push(d);
+                if (d.id) seenIds.add(d.id);
+              }
+            });
+          }
         } catch { }
       }
 
@@ -2819,10 +2845,19 @@ const templateArrayBufferCache = new Map();
     ).toLowerCase();
 
     const canonicalTplCode = toCanonicalMindikCode(tplCode, tplName);
-    const isSpTap = canonicalTplCode === 'TAP_TSK' ||
+    const isTapNoticeOrRevoke =
+      tplCode.includes('PEMBERITAHUAN') ||
+      tplCode.includes('CABUT') ||
+      tplCode.includes('PENCABUTAN') ||
+      tplName.includes('pemberitahuan') ||
+      tplName.includes('pencabutan') ||
+      tplName.includes('cabut');
+    const isSpTap = !isTapNoticeOrRevoke && (
+      canonicalTplCode === 'TAP_TSK' ||
       selectedTemplate?.code === 'SP_TAP_TSK' ||
-      tplCode.includes('TAP_TSK') ||
-      tplName.includes('penetapan tersangka');
+      selectedTemplate?.code === 'S_TAP_TSK' ||
+      selectedTemplate?.code === 'STAP_TSK'
+    );
 
     const earlyDetStageCfg = getDetentionStageConfig(tplCode || canonicalTplCode, tplName);
     const isKapDoc = tplCode === 'BA_KAP' || tplCode === 'SPRIN_KAP_DAN_BA' || tplCode.includes('KAP');
@@ -3163,7 +3198,7 @@ const templateArrayBufferCache = new Map();
     );
     const tanggalGelarPerkara = rawTglGelarPerkara ? formatTanggalIndonesia(rawTglGelarPerkara) : '';
 
-    // C. RUJUKAN TINGKAT TERSANGKA (terikat ketat pada ID perkara + ID/Nama tersangka aktif)
+    // C. RUJUKAN TINGKAT TERSANGKA (terikat ketat pada ID perkara + resolver kanonik S.Tap.Tsk per tersangka)
     const isCorporateSpdpTpl =
       tplCode === 'SPDP_KORPORASI' ||
       tplCode === 'SPDP_LANJUTAN_KORPORASI' ||
@@ -3175,29 +3210,101 @@ const templateArrayBufferCache = new Map();
       (Array.isArray(selectedSubjectsArg) && selectedSubjectsArg[0]) ||
       (Array.isArray(cleanInput.__SELECTED_SUBJECTS__) && cleanInput.__SELECTED_SUBJECTS__[0]) ||
       (Array.isArray(suspectsList) && suspectsList.length === 1 ? suspectsList[0] : null);
-    const activeSuspectTapDoc = (!isCorporateSpdpTpl && primaryTargetSuspectForTap)
-      ? getIssuedDocumentForSuspect(archivedDocs, 'TAP_TSK', primaryTargetSuspectForTap, '', activeCase)
+    const allCaseTskPoolForTap = deduplicateSubjectRecords(
+      [
+        ...(Array.isArray(suspectsList) ? suspectsList : []),
+        ...(Array.isArray(activeCase?.tersangka_list) ? activeCase.tersangka_list : []),
+        ...(Array.isArray(activeCase?.references?.tersangka_list) ? activeCase.references.tersangka_list : []),
+        ...(primaryTargetSuspectForTap ? [primaryTargetSuspectForTap] : [])
+      ].filter((s) => s && (s.status === 'tersangka' || !s.status)),
+      'Tersangka'
+    );
+    const resolvedPrimaryTapInfo = (!isCorporateSpdpTpl && primaryTargetSuspectForTap)
+      ? resolveSuspectTapTskInfo(primaryTargetSuspectForTap, archivedDocs, activeCase, cleanInput, {
+          allCaseSuspects: allCaseTskPoolForTap,
+          allowFormFallback: false
+        })
+      : null;
+    const activeSuspectTapDoc = resolvedPrimaryTapInfo
+      ? (resolvedPrimaryTapInfo.duplicateTapConflict
+        ? {
+            duplicateTapConflict: true,
+            duplicateTapDocs: resolvedPrimaryTapInfo.duplicateTapDocs,
+            duplicateTapMessage: resolvedPrimaryTapInfo.duplicateTapMessage,
+            doc_number: ''
+          }
+        : (resolvedPrimaryTapInfo.found
+          ? {
+              ...(resolvedPrimaryTapInfo.doc || {}),
+              doc_number: resolvedPrimaryTapInfo.docNo,
+              nomor_surat: resolvedPrimaryTapInfo.docNo,
+              formatted_date: resolvedPrimaryTapInfo.formattedDate,
+              duplicateTapConflict: false
+            }
+          : null))
       : null;
     const hasDuplicateTapConflict = Boolean(activeSuspectTapDoc?.duplicateTapConflict);
-    const activeSuspectTapDate = (activeSuspectTapDoc && !hasDuplicateTapConflict)
-      ? extractArchivedDocNumberAndDate(activeSuspectTapDoc).rawDocDate
+    const activeSuspectTapDate = (resolvedPrimaryTapInfo && resolvedPrimaryTapInfo.found && !hasDuplicateTapConflict)
+      ? (resolvedPrimaryTapInfo.rawDate || resolvedPrimaryTapInfo.formattedDate)
       : '';
-    const manualNoSpTap = pickNonEmpty(
+
+    // Cegah nomor S.Tap.Tsk basi milik tersangka LAIN yang menempel di cleanInput terbaca sebagai manualNoSpTap
+    const otherSuspectTapNos = new Set();
+    if (!isCorporateSpdpTpl && primaryTargetSuspectForTap && allCaseTskPoolForTap.length > 1) {
+      const targetCanonIdForTap = String(primaryTargetSuspectForTap.id || '').trim();
+      const targetNameLowForTap = String(primaryTargetSuspectForTap.nama || primaryTargetSuspectForTap.name || '').trim().toLowerCase();
+      allCaseTskPoolForTap.forEach((other) => {
+        if (!other) return;
+        const oId = String(other.id || '').trim();
+        const oName = String(other.nama || other.name || '').trim().toLowerCase();
+        if ((targetCanonIdForTap && oId && oId === targetCanonIdForTap) || (targetNameLowForTap && oName && oName === targetNameLowForTap)) {
+          return;
+        }
+        const otherTap = resolveSuspectTapTskInfo(other, archivedDocs, activeCase, {}, {
+          allCaseSuspects: allCaseTskPoolForTap,
+          allowFormFallback: false
+        });
+        if (otherTap.found && otherTap.docNo) {
+          otherSuspectTapNos.add(otherTap.docNo.trim().toUpperCase());
+        }
+      });
+    }
+
+    const rawManualNoSpTap = pickNonEmpty(
       !isPlaceholderVal(cleanInput.NO_SP_TAP_TSK) ? cleanInput.NO_SP_TAP_TSK : '',
-      !isPlaceholderVal(cleanInput.no_sp_tap_tsk) ? cleanInput.no_sp_tap_tsk : '',
-      !isPlaceholderVal(cleanInput.NOMOR_SP_TAP) ? cleanInput.NOMOR_SP_TAP : '',
-      !isPlaceholderVal(cleanInput.nomor_sp_tap) ? cleanInput.nomor_sp_tap : '',
+      !isPlaceholderVal(cleanInput.NO_TAP_TSK) ? cleanInput.NO_TAP_TSK : '',
+      !isPlaceholderVal(cleanInput.NOMOR_TAP_TSK) ? cleanInput.NOMOR_TAP_TSK : '',
+      !isPlaceholderVal(cleanInput.NO_STAP_TSK) ? cleanInput.NO_STAP_TSK : '',
+      !isPlaceholderVal(cleanInput.NOMOR_STAP_TSK) ? cleanInput.NOMOR_STAP_TSK : '',
       !isPlaceholderVal(cleanInput.NOMOR_SP_TAP_TSK) ? cleanInput.NOMOR_SP_TAP_TSK : '',
-      !isPlaceholderVal(cleanInput.nomor_sp_tap_tsk) ? cleanInput.nomor_sp_tap_tsk : ''
+      !isPlaceholderVal(cleanInput.NOMOR_SP_TAP) ? cleanInput.NOMOR_SP_TAP : '',
+      !isPlaceholderVal(cleanInput.no_sp_tap_tsk) ? cleanInput.no_sp_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.no_tap_tsk) ? cleanInput.no_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.nomor_tap_tsk) ? cleanInput.nomor_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.no_stap_tsk) ? cleanInput.no_stap_tsk : '',
+      !isPlaceholderVal(cleanInput.nomor_sp_tap_tsk) ? cleanInput.nomor_sp_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.nomor_sp_tap) ? cleanInput.nomor_sp_tap : ''
     );
-    const manualTglSpTap = pickNonEmpty(
+    const isManualTapLeakedFromOther = Boolean(
+      rawManualNoSpTap && otherSuspectTapNos.has(String(rawManualNoSpTap).trim().toUpperCase())
+    );
+    const manualNoSpTap = isManualTapLeakedFromOther ? '' : rawManualNoSpTap;
+    const rawManualTglSpTap = pickNonEmpty(
       !isPlaceholderVal(cleanInput.TGL_SP_TAP_TSK) ? cleanInput.TGL_SP_TAP_TSK : '',
-      !isPlaceholderVal(cleanInput.tgl_sp_tap_tsk) ? cleanInput.tgl_sp_tap_tsk : '',
       !isPlaceholderVal(cleanInput.TANGGAL_SP_TAP_TSK) ? cleanInput.TANGGAL_SP_TAP_TSK : '',
-      !isPlaceholderVal(cleanInput.tanggal_sp_tap_tsk) ? cleanInput.tanggal_sp_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.TGL_TAP_TSK) ? cleanInput.TGL_TAP_TSK : '',
+      !isPlaceholderVal(cleanInput.TANGGAL_TAP_TSK) ? cleanInput.TANGGAL_TAP_TSK : '',
+      !isPlaceholderVal(cleanInput.TGL_STAP_TSK) ? cleanInput.TGL_STAP_TSK : '',
+      !isPlaceholderVal(cleanInput.TANGGAL_STAP_TSK) ? cleanInput.TANGGAL_STAP_TSK : '',
       !isPlaceholderVal(cleanInput.TANGGAL_SP_TAP) ? cleanInput.TANGGAL_SP_TAP : '',
+      !isPlaceholderVal(cleanInput.tgl_sp_tap_tsk) ? cleanInput.tgl_sp_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.tanggal_sp_tap_tsk) ? cleanInput.tanggal_sp_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.tgl_tap_tsk) ? cleanInput.tgl_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.tanggal_tap_tsk) ? cleanInput.tanggal_tap_tsk : '',
+      !isPlaceholderVal(cleanInput.tgl_stap_tsk) ? cleanInput.tgl_stap_tsk : '',
       !isPlaceholderVal(cleanInput.tanggal_sp_tap) ? cleanInput.tanggal_sp_tap : ''
     );
+    const manualTglSpTap = isManualTapLeakedFromOther ? '' : rawManualTglSpTap;
     const noSpTapTsk = isSpTap
       ? (effectiveNomorSurat || suspectNomorSpTap || '-')
       : (hasDuplicateTapConflict ? '' : (activeSuspectTapDoc?.doc_number || manualNoSpTap || suspectNomorSpTap || ''));
@@ -6254,9 +6361,9 @@ const templateArrayBufferCache = new Map();
     finalPayload.TGL_P21_KN = tglP21Kn;
     finalPayload.tgl_p21_kn = tglP21Kn;
 
-    // Root NO_SP_TAP_TSK / TGL_SP_TAP_TSK:
+    // Root NO_SP_TAP_TSK / TGL_SP_TAP_TSK + seluruh alias (NO_TAP_TSK, NOMOR_TAP_TSK, NO_STAP_TSK, TGL_TAP_TSK, TANGGAL_TAP_TSK, TGL_STAP_TSK):
     // - Untuk korporasi (116, 120, 122): ambil dari spdpVarianPayloadTags / manual / arsip TAP perkara aktif
-    // - Untuk tersangka orang (121, 059, & 58 template lainnya): WAJIB terikat ketat pada tersangka aktif / arsip pasangan; tidak pernah meminjam TAP tersangka lain
+    // - Untuk tersangka orang (121, 059, & seluruh dokumen Kategori A/B): WAJIB terikat ketat pada resolver kanonik per tersangka; tidak pernah meminjam TAP tersangka lain
     const resolvedRootTapNo = isSpTap
       ? effectiveNomorSurat
       : hasDuplicateTapConflict
@@ -6271,12 +6378,7 @@ const templateArrayBufferCache = new Map();
         : isCorporateSpdpTpl
           ? (spdpVarianPayloadTags.TGL_SP_TAP_TSK || tglSpTapTsk || '')
           : (activeSuspectTapDate ? formatTanggalIndonesia(activeSuspectTapDate) : ((rjSp3CfgPayload.isRjSp3Doc ? rjSp3PayloadTags.TGL_SP_TAP_TSK : '') || (manualTglSpTap ? formatTanggalIndonesia(manualTglSpTap) : '') || (suspectTanggalSpTap ? formatTanggalIndonesia(suspectTanggalSpTap) : '')));
-    finalPayload.NO_SP_TAP_TSK = resolvedRootTapNo;
-    finalPayload.no_sp_tap_tsk = finalPayload.NO_SP_TAP_TSK;
-    finalPayload.TGL_SP_TAP_TSK = resolvedRootTapTgl;
-    finalPayload.tgl_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
-    finalPayload.TANGGAL_SP_TAP_TSK = finalPayload.TGL_SP_TAP_TSK;
-    finalPayload.tanggal_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
+    applyTapTskAliasKeys(finalPayload, resolvedRootTapNo, resolvedRootTapTgl, { preserveEmpty: true });
 
     finalPayload.TGL_SPRIN_KAP = tglSprinKap;
     finalPayload.tgl_sprin_kap = tglSprinKap;
@@ -6910,55 +7012,54 @@ const templateArrayBufferCache = new Map();
 
     populateIndexedSubjectGroup(finalPayload, effectiveSuspectsForFinalLoop, ['TSK', 'TERSANGKA'], allKnownSubjectsPool);
     const finalEnrichedSuspectsLoop = applyPerSuspectDocTags(finalPayload, effectiveSuspectsForFinalLoop, archivedDocs, activeCase);
-    // Pastikan elemen loop {#TERSANGKA} menerima TAP terikat subjeknya (dan untuk 1 tersangka manual tanpa arsip,
-    // tidak tertutupi string kosong jika ada manual TAP yang sah)
+    // Pastikan elemen loop {#TERSANGKA} menerima TAP terikat subjeknya (beserta seluruh alias nomor & tanggal)
     finalEnrichedSuspectsLoop.forEach((item) => {
       if (!item || typeof item !== 'object') return;
       if (item.duplicateTapConflict) {
-        item.NO_SP_TAP_TSK = '';
-        item.no_sp_tap_tsk = '';
-        item.NOMOR_SP_TAP = '';
-        item.nomor_sp_tap = '';
-        item.TGL_SP_TAP_TSK = '';
-        item.tgl_sp_tap_tsk = '';
-        item.TANGGAL_SP_TAP = '';
-        item.tanggal_sp_tap = '';
+        applyTapTskAliasKeys(item, '', '', { includeGenericDocKeys: true, preserveEmpty: true });
         return;
       }
-      if (!item.NO_SP_TAP_TSK && finalEnrichedSuspectsLoop.length === 1 && manualNoSpTap && !activeSuspectTapDoc) {
-        item.NO_SP_TAP_TSK = manualNoSpTap;
-        item.no_sp_tap_tsk = manualNoSpTap;
-        item.NOMOR_SP_TAP = manualNoSpTap;
-        item.nomor_sp_tap = manualNoSpTap;
+      let itemTapNo = item.NO_SP_TAP_TSK || '';
+      let itemTapTgl = item.TGL_SP_TAP_TSK || '';
+      if (!itemTapNo && finalEnrichedSuspectsLoop.length === 1 && manualNoSpTap && !activeSuspectTapDoc) {
+        itemTapNo = manualNoSpTap;
       }
-      if (!item.TGL_SP_TAP_TSK && finalEnrichedSuspectsLoop.length === 1 && manualTglSpTap && !activeSuspectTapDoc) {
-        const fmtMan = formatTanggalIndonesia(manualTglSpTap);
-        item.TGL_SP_TAP_TSK = fmtMan;
-        item.tgl_sp_tap_tsk = fmtMan;
-        item.TANGGAL_SP_TAP = fmtMan;
-        item.tanggal_sp_tap = fmtMan;
+      if (!itemTapTgl && finalEnrichedSuspectsLoop.length === 1 && manualTglSpTap && !activeSuspectTapDoc) {
+        itemTapTgl = formatTanggalIndonesia(manualTglSpTap);
       }
+      applyTapTskAliasKeys(item, itemTapNo, itemTapTgl, { includeGenericDocKeys: true, preserveEmpty: true });
     });
     const loopDuplicateEntry = finalEnrichedSuspectsLoop.find((it) => it && it.duplicateTapConflict);
     if (hasDuplicateTapConflict || loopDuplicateEntry) {
-      finalPayload.NO_SP_TAP_TSK = '';
-      finalPayload.no_sp_tap_tsk = '';
-      finalPayload.TGL_SP_TAP_TSK = '';
-      finalPayload.tgl_sp_tap_tsk = '';
-      finalPayload.TANGGAL_SP_TAP_TSK = '';
-      finalPayload.tanggal_sp_tap_tsk = '';
+      applyTapTskAliasKeys(finalPayload, '', '', { preserveEmpty: true });
       finalPayload.duplicateTapConflict = true;
       finalPayload.duplicateTapDocs = activeSuspectTapDoc?.duplicateTapDocs || loopDuplicateEntry?.duplicateTapDocs || [];
       finalPayload.duplicateTapMessage = activeSuspectTapDoc?.duplicateTapMessage || loopDuplicateEntry?.duplicateTapMessage || '';
     }
-    // Sinkronkan juga root NO_SP_TAP_TSK/TGL_SP_TAP_TSK jika belum terisi tapi item pertama punya TAP cocok
-    if (!hasDuplicateTapConflict && !loopDuplicateEntry && !isCorporateSpdpTpl && !isSpTap && !finalPayload.NO_SP_TAP_TSK && finalEnrichedSuspectsLoop.length === 1 && finalEnrichedSuspectsLoop[0]?.NO_SP_TAP_TSK) {
-      finalPayload.NO_SP_TAP_TSK = finalEnrichedSuspectsLoop[0].NO_SP_TAP_TSK;
-      finalPayload.no_sp_tap_tsk = finalPayload.NO_SP_TAP_TSK;
-      finalPayload.TGL_SP_TAP_TSK = finalEnrichedSuspectsLoop[0].TGL_SP_TAP_TSK || '';
-      finalPayload.tgl_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
-      finalPayload.TANGGAL_SP_TAP_TSK = finalPayload.TGL_SP_TAP_TSK;
-      finalPayload.tanggal_sp_tap_tsk = finalPayload.TGL_SP_TAP_TSK;
+    // Sinkronkan juga root NO_SP_TAP_TSK/TGL_SP_TAP_TSK + seluruh alias untuk:
+    // 1. 1 tersangka (individual maupun kolektif 1 tersangka) -> isi persis dari item[0]
+    // 2. Kategori A multi-tersangka non-loop (mis. Sprin/Tap Penghentian Penyidikan 085/086/088/090/091) -> gabungkan unik agar tidak kosong
+    const isNonLoopCategoryADoc =
+      canonicalTplCode === 'SPRIN_PENGHENTIAN_PENYIDIKAN' ||
+      canonicalTplCode === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN' ||
+      canonicalTplCode === 'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN' ||
+      canonicalTplCode === 'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU' ||
+      canonicalTplCode === 'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU';
+    if (!hasDuplicateTapConflict && !loopDuplicateEntry && !isCorporateSpdpTpl && !isSpTap) {
+      if (!finalPayload.NO_SP_TAP_TSK && finalEnrichedSuspectsLoop.length === 1 && finalEnrichedSuspectsLoop[0]?.NO_SP_TAP_TSK) {
+        applyTapTskAliasKeys(
+          finalPayload,
+          finalEnrichedSuspectsLoop[0].NO_SP_TAP_TSK,
+          finalEnrichedSuspectsLoop[0].TGL_SP_TAP_TSK || '',
+          { preserveEmpty: true }
+        );
+      } else if (!finalPayload.NO_SP_TAP_TSK && isNonLoopCategoryADoc && finalEnrichedSuspectsLoop.length > 1) {
+        const uniqNos = Array.from(new Set(finalEnrichedSuspectsLoop.map((it) => it?.NO_SP_TAP_TSK).filter(Boolean)));
+        const uniqDates = Array.from(new Set(finalEnrichedSuspectsLoop.map((it) => it?.TGL_SP_TAP_TSK).filter(Boolean)));
+        if (uniqNos.length > 0) {
+          applyTapTskAliasKeys(finalPayload, uniqNos.join('; '), uniqDates.join('; '), { preserveEmpty: true });
+        }
+      }
     }
     finalPayload.TERSANGKA = finalEnrichedSuspectsLoop;
     finalPayload.tersangka = finalEnrichedSuspectsLoop;
@@ -7208,8 +7309,19 @@ const templateArrayBufferCache = new Map();
       const primaryTskSpgl = normalizeSubjectRecord(enrichSubjectWithPool(targetTskListForSpgl[0], allKnownSubjectsPool), 0, 'Tersangka');
       if (primaryTskSpgl) {
         if (isSpglTskDoc || selectedSubjectsClean.length > 0) {
-          populateSubjectPrefixVariables(finalPayload, 'TERSANGKA', targetTskListForSpgl, primaryTskSpgl);
-          populateSubjectPrefixVariables(finalPayload, 'TSK', targetTskListForSpgl, primaryTskSpgl);
+          const enrichedSourceForPrefix = finalEnrichedSuspectsLoop.length > 0 ? finalEnrichedSuspectsLoop : targetTskListForSpgl;
+          populateSubjectPrefixVariables(finalPayload, 'TERSANGKA', enrichedSourceForPrefix, enrichedSourceForPrefix[0] || primaryTskSpgl);
+          populateSubjectPrefixVariables(finalPayload, 'TSK', enrichedSourceForPrefix, enrichedSourceForPrefix[0] || primaryTskSpgl);
+          // Anti-overwrite: pastikan array loop {#TERSANGKA} selalu mempertahankan hasil applyPerSuspectDocTags
+          // (lengkap dengan NO_SP_TAP_TSK, TGL_SP_TAP_TSK, SPRIN_KAP, SPRIN_HAN, & seluruh alias S.Tap.Tsk)
+          if (finalEnrichedSuspectsLoop.length > 0) {
+            finalPayload.TERSANGKA = finalEnrichedSuspectsLoop;
+            finalPayload.tersangka = finalEnrichedSuspectsLoop;
+            finalPayload.TERSANGKA_LIST = finalEnrichedSuspectsLoop;
+            finalPayload.tersangka_list = finalEnrichedSuspectsLoop;
+            finalPayload.DAFTAR_TERSANGKA = finalEnrichedSuspectsLoop;
+            finalPayload.daftar_tersangka = finalEnrichedSuspectsLoop;
+          }
         }
         finalPayload.NAMA_TSK = primaryTskSpgl.nama || finalPayload.NAMA_TSK || '';
         finalPayload.nama_tsk = finalPayload.NAMA_TSK;
@@ -7934,7 +8046,8 @@ const templateArrayBufferCache = new Map();
     victimsList = [],
     formValues = {},
     docDate = '',
-    personnelList = []
+    personnelList = [],
+    archivedDocs = []
   }) {
     if (!template) {
       throw new Error('Template dokumen belum dipilih.');
@@ -7954,7 +8067,8 @@ const templateArrayBufferCache = new Map();
       victimsList,
       formValues,
       docDate,
-      personnelList
+      personnelList,
+      archivedDocs
     });
 
     if (!docxRes.hasPhysicalFile || !docxRes.blob) {
@@ -7986,7 +8100,8 @@ const templateArrayBufferCache = new Map();
     victimsList = [],
     formValues = {},
     docDate = '',
-    personnelList = []
+    personnelList = [],
+    archivedDocs = []
   }) {
     if (!template) {
       throw new Error('Template dokumen belum dipilih.');
@@ -8050,6 +8165,7 @@ const templateArrayBufferCache = new Map();
     const BA_HAK_COMPANION_WITNESS_KEY_RE = /^(?:(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN|NO_IDENTITAS|NOMOR_IDENTITAS|NO_KTP|NOMOR_KTP|IDENTITAS|TEMPAT_LAHIR|TANGGAL_LAHIR|TGL_LAHIR|TEMPAT_TANGGAL_LAHIR|TEMPAT_TGL_LAHIR|UMUR|USIA|JENIS_KELAMIN|JK|KELAMIN|WARGA_NEGARA|WN|PENDIDIKAN|PENDIDIKAN_TERAKHIR|STATUS_PERNIKAHAN|STATUS_KAWIN|STATUS_NIKAH|PERKAWINAN|TEMPAT_TINGGAL|KEDIAMAN|ALAMAT_TINGGAL|DOMISILI|NO_HP|KONTAK|ALIAS|NAMA_ALIAS|NAMA_LENGKAP)_SAKSI_[12]|SAKSI_[12]_(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN|NO_IDENTITAS|NOMOR_IDENTITAS|NO_KTP|NOMOR_KTP|IDENTITAS|TEMPAT_LAHIR|TANGGAL_LAHIR|TGL_LAHIR|TEMPAT_TANGGAL_LAHIR|TEMPAT_TGL_LAHIR|UMUR|USIA|JENIS_KELAMIN|JK|KELAMIN|WARGA_NEGARA|WN|PENDIDIKAN|PENDIDIKAN_TERAKHIR|STATUS_PERNIKAHAN|STATUS_KAWIN|STATUS_NIKAH|PERKAWINAN|TEMPAT_TINGGAL|KEDIAMAN|ALAMAT_TINGGAL|DOMISILI|NO_HP|KONTAK|ALIAS|NAMA_ALIAS|NAMA_LENGKAP)|SAKSI_(?:NAMA|NIK|TTL|PEKERJAAN|KERJA|KEWARGANEGARAAN|AGAMA|ALAMAT|JABATAN)_[12])$/i;
 
     const universalContext = await buildUniversalCaseContext(currentCase || caseData, {}, {
+      archivedDocs: Array.isArray(archivedDocs) && archivedDocs.length > 0 ? archivedDocs : undefined,
       suspectsList,
       activeSuspect,
       activeVictim,
@@ -8061,21 +8177,14 @@ const templateArrayBufferCache = new Map();
 
     // 2d. Gabungkan universalContext dengan normalizedFormValues menggunakan mergeChainedWithForm
     //     agar buildMindikVariables menerima nilai rantai arsip + input aktif yang sedang diketik.
-    //     Cegah kebocoran NO_SP_TAP_TSK/TGL_SP_TAP_TSK tingkat kasus dari universalContext ke template tersangka orang.
+    //     Cegah kebocoran seluruh alias S.Tap.Tsk tingkat kasus dari universalContext ke template tersangka orang.
     const isCorpTplForBlob =
       rawTplCodeForBlob === 'SPDP_KORPORASI' ||
       rawTplCodeForBlob === 'SPDP_LANJUTAN_KORPORASI' ||
       rawTplCodeForBlob === 'SPDP_KORWAS_PPNS_TSK_KORPORASI';
     const sanitizedUniversalForMerge = { ...universalContext };
     if (!isCorpTplForBlob) {
-      [
-        'NO_SP_TAP_TSK', 'no_sp_tap_tsk',
-        'NOMOR_SP_TAP', 'nomor_sp_tap',
-        'NOMOR_SP_TAP_TSK', 'nomor_sp_tap_tsk',
-        'TGL_SP_TAP_TSK', 'tgl_sp_tap_tsk',
-        'TANGGAL_SP_TAP_TSK', 'tanggal_sp_tap_tsk',
-        'TANGGAL_SP_TAP', 'tanggal_sp_tap'
-      ].forEach((k) => { delete sanitizedUniversalForMerge[k]; });
+      TAP_TSK_ROOT_ALIAS_KEYS.forEach((k) => { delete sanitizedUniversalForMerge[k]; });
     }
     if (tahap8CfgForBlob.isTahap8Doc) {
       Object.keys(sanitizedUniversalForMerge).forEach((uk) => {
@@ -8631,11 +8740,14 @@ const templateArrayBufferCache = new Map();
       dataMap.doc_no = '';
     }
 
-    // Kunci nilai TAP dan flag boolean tunggal/jamak persis dari baseDataMap (termasuk string kosong bila tersangka aktif belum memiliki TAP)
+    // Kunci seluruh alias S.Tap.Tsk, rujukan multi-tersangka, & flag boolean tunggal/jamak persis dari baseDataMap
+    // (termasuk string kosong bila tersangka aktif belum memiliki S.Tap.Tsk — 0 kebocoran silang!)
     [
-      'NO_SP_TAP_TSK', 'no_sp_tap_tsk',
-      'TGL_SP_TAP_TSK', 'tgl_sp_tap_tsk',
-      'TANGGAL_SP_TAP_TSK', 'tanggal_sp_tap_tsk',
+      ...TAP_TSK_ROOT_ALIAS_KEYS,
+      'RUJUKAN_TAP_TSK', 'rujukan_tap_tsk',
+      'DAFTAR_TAP_TSK', 'daftar_tap_tsk',
+      'PENETAPAN_TERSANGKA', 'penetapan_tersangka',
+      'DASAR_TAP_TSK', 'dasar_tap_tsk',
       'IS_SINGLE_TSK', 'is_single_tsk',
       'IS_MULTI_TSK', 'is_multi_tsk',
       'IS_SINGLE_TERLAPOR', 'is_single_terlapor',
@@ -8645,6 +8757,30 @@ const templateArrayBufferCache = new Map();
         dataMap[k] = baseDataMap[k];
       }
     });
+    for (let idxTap = 1; idxTap <= 6; idxTap++) {
+      [
+        `NO_TAP_TSK_${idxTap}`, `NOMOR_TAP_TSK_${idxTap}`,
+        `NO_SP_TAP_TSK_${idxTap}`, `NOMOR_SP_TAP_TSK_${idxTap}`,
+        `NO_STAP_TSK_${idxTap}`, `NOMOR_STAP_TSK_${idxTap}`,
+        `TGL_TAP_TSK_${idxTap}`, `TANGGAL_TAP_TSK_${idxTap}`,
+        `TGL_SP_TAP_TSK_${idxTap}`, `TANGGAL_SP_TAP_TSK_${idxTap}`,
+        `TGL_STAP_TSK_${idxTap}`, `TANGGAL_STAP_TSK_${idxTap}`,
+        `TSK_${idxTap}_NO_SP_TAP_TSK`, `TSK_${idxTap}_TGL_SP_TAP_TSK`,
+        `TSK_${idxTap}_NO_TAP_TSK`, `TSK_${idxTap}_TGL_TAP_TSK`,
+        `TSK_${idxTap}_NO_STAP_TSK`, `TSK_${idxTap}_TGL_STAP_TSK`
+      ].forEach((ik) => {
+        if (baseDataMap[ik] !== undefined) {
+          dataMap[ik] = baseDataMap[ik];
+          dataMap[ik.toLowerCase()] = baseDataMap[ik];
+        }
+      });
+    }
+    dataMap.TERSANGKA = resolvedTersangkaList;
+    dataMap.tersangka = resolvedTersangkaList;
+    dataMap.TERSANGKA_LIST = resolvedTersangkaList;
+    dataMap.tersangka_list = resolvedTersangkaList;
+    dataMap.DAFTAR_TERSANGKA = resolvedTersangkaList;
+    dataMap.daftar_tersangka = resolvedTersangkaList;
 
     const finalTujuanTitle = toTitleCaseInstansi(dataMap.TUJUAN_SURAT || dataMap.tujuan_surat || '');
     dataMap.TUJUAN_SURAT_TITLE = finalTujuanTitle;
