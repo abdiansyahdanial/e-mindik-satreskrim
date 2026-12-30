@@ -1,4 +1,4 @@
-import { toCanonicalMindikCode } from '../constants/mindikChainRegistry.js';
+import { toCanonicalMindikCode, isValidOfficialDocNumber } from '../constants/mindikChainRegistry.js';
 import {
   filterArchivedDocsForCase,
   extractArchivedDocNumberAndDate,
@@ -22,7 +22,12 @@ import {
   formatJabatanPenyidikTitleCase,
   formatPangkatSingkat,
   hydrateCaseTersangkaList,
-  canonicalizeSuspectId
+  canonicalizeSuspectId,
+  isTapTskArchiveDoc,
+  inspectSuspectActiveTapDocs,
+  normalizeSuspectNameForMatch,
+  TAP_TSK_ROOT_ALIAS_KEYS,
+  applyTapTskAliasKeys
 } from './mindikCoreUtils.js';
 
 /**
@@ -4939,10 +4944,23 @@ export function resolveRjSp3BatchTagValues(
   // Auto-lookup arsip perkara
   const spdpRef = getDokumenRef(archivedDocs, [
     'SPDP_TSK', 'SPDP_TERLAPOR', 'SPDP_KORPORASI', 'SPDP_TANPA_TERSANGKA', 'SPDP_LIDIK_ANON', 'SPDP'
-  ]);
-  const tapTskRef = getDokumenRef(archivedDocs, [
-    'TAP_TSK', 'SP_TAP_TSK', 'SURAT_KETETAPAN_TERSANGKA', 'PENETAPAN_TERSANGKA'
-  ]);
+  ], null, activeCase);
+  const caseTersangkaForRj = hydrateCaseTersangkaList(activeCase, []);
+  const targetSuspectForRj = firstArg?.targetSuspect || (caseTersangkaForRj.length === 1 ? caseTersangkaForRj[0] : null);
+  const resolvedRjTap = targetSuspectForRj
+    ? resolveSuspectTapTskInfo(targetSuspectForRj, archivedDocs, activeCase, cleanInput)
+    : (caseTersangkaForRj.length > 1
+      ? (() => {
+          const mapRes = buildCaseTapTskMap(caseTersangkaForRj, archivedDocs, activeCase, cleanInput);
+          const firstResolved = mapRes.list.find((e) => e.found && !e.duplicateTapConflict);
+          return firstResolved || { docNo: '', rawDate: '', formattedDate: '' };
+        })()
+      : { docNo: '', rawDate: '', formattedDate: '' });
+  const tapTskRef = {
+    docNo: resolvedRjTap.docNo || '',
+    rawDate: resolvedRjTap.rawDate || '',
+    formattedDate: resolvedRjTap.formattedDate || ''
+  };
   const noticeTapTskRef = getDokumenRef(archivedDocs, [
     'PEMBERITAHUAN_TAP_TSK_JPU',
     'PEMBERITAHUAN_TAP_TSK',
@@ -6396,5 +6414,432 @@ export function resolvePenyitaanS17TagValues({
     ALAMAT_SAKSI_DASAR: saksiDasar.alamat,
     ...buildPenyidikOverrideFields(selectedBas[0]?.penyidik_pelaksana || null),
     DAFTAR_BA_SITA: daftarBaSita
+  };
+}
+
+// ============================================================================
+// SATU RESOLVER KANONIK S.TAP.TSK PER TERSANGKA (MULTI-TERSANGKA & INDIVIDUAL)
+// ============================================================================
+
+export { TAP_TSK_ROOT_ALIAS_KEYS, applyTapTskAliasKeys };
+
+/**
+ * Mengenali seluruh kode, alias, dan judul arsip S.Tap.Tsk (S-4):
+ * TAP_TSK, S_TAP_TSK, SP_TAP_TSK, STAP_TSK, SURAT_KETETAPAN_PENETAPAN_TERSANGKA,
+ * PENETAPAN_TERSANGKA, S-4, serta fallback judul "Penetapan Tersangka".
+ */
+export function isTapTskDocument(doc = {}) {
+  return isTapTskArchiveDoc(doc);
+}
+
+/**
+ * Daftar kode kanonik dokumen Mindik yang membutuhkan rujukan S.Tap.Tsk
+ * (Kategori A multi-tersangka & Kategori B individual per-tersangka).
+ */
+export const TAP_TSK_CATEGORY_A_CODES = new Set([
+  'SPDP_TSK',
+  'PENGIRIMAN_KEMBALI_SPDP_P20',
+  'SPDP_LANJUTAN_TSK',
+  'SPDP_KORWAS_PPNS_TSK_ORANG',
+  'MINTA_PANJANG_HAN_40_KN',
+  'MINTA_PANJANG_HAN_30_KPN1',
+  'MINTA_PANJANG_HAN_30_KPN2',
+  'PENGANTAR_BP_KEMBALI_P19',
+  'PENGANTAR_BP_TAHAP1',
+  'PENGANTAR_TAHAP2',
+  'SPRIN_PENGHENTIAN_PENYIDIKAN',
+  'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN',
+  'SURAT_PEMBERITAHUAN_PENGHENTIAN_PENYIDIKAN_PU',
+  'SPRIN_PENCABUTAN_PENGHENTIAN_PENYIDIKAN',
+  'SPRIN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+  'SURAT_KETETAPAN_PENGHENTIAN_PENYIDIKAN_GELAR_BERSAMA_PU',
+  'SURAT_PEMBERITAHUAN_PENGHENTIAN_SIDIK_GELAR_PU',
+  'PEMBERITAHUAN_SP3_KE_KN',
+  'PERMOHONAN_TAP_HENTI_SIDIK_RJ'
+]);
+
+export const TAP_TSK_CATEGORY_B_CODES = new Set([
+  'SPRIN_BAWA_TSK_DAN_BA',
+  'SPRIN_BAWA_LEWAT_KAP',
+  'PEMBERITAHUAN_TAP_TSK',
+  'PEMBERITAHUAN_TAP_TSK_JPU',
+  'SPRIN_KAP_DAN_BA',
+  'SPGAS_KAP',
+  'SPRIN_LEPAS_KAP_DAN_BA',
+  'SPRIN_HAN_DAN_BA',
+  'SPRIN_PANJANG_HAN_40_KN_DAN_BA',
+  'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA',
+  'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
+  'SPRIN_KELUAR_HAN',
+  'SPGL_TSK_1',
+  'SPGL_TSK_2',
+  'SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN',
+  'SURAT_KETETAPAN_UANG_JAMINAN_PENANGGUHAN_PENAHANAN',
+  'SURAT_KETETAPAN_UANG_TANGGUNGAN_PENANGGUHAN_PENAHANAN',
+  'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+  'SURAT_PEMBERITAHUAN_PENANGGUHAN_PENAHANAN_KELUARGA',
+  'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+  'SURAT_PEMBERITAHUAN_PENCABUTAN_PENANGGUHAN_KELUARGA',
+  'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+  'SURAT_PEMBERITAHUAN_PENGALIHAN_JENIS_PENAHANAN_KELUARGA',
+  'SURAT_PERMOHONAN_RAWAT_INAP_TERSANGKA_RS',
+  'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+  'SURAT_PEMBERITAHUAN_PEMBANTARAN_PENAHANAN_KELUARGA',
+  'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+  'SURAT_PEMBERITAHUAN_PENCABUTAN_PEMBANTARAN_KELUARGA',
+  'SPRIN_DAN_BA_PENAHANAN_LANJUTAN',
+  'SURAT_PEMBERITAHUAN_PENAHANAN_LANJUTAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PELEPASAN_PENANGKAPAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENANGKAPAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENANGKAPAN_DAN_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PENAHANAN_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PU_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN1_KELUARGA',
+  'SURAT_PEMBERITAHUAN_PERPANJANGAN_HAN_PN2_KELUARGA',
+  'DAFTAR_PENCARIAN_ORANG_DPO',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA'
+]);
+
+/**
+ * Mengecek apakah sebuah template membutuhkan rujukan S.Tap.Tsk (untuk ringkasan UI & sinkronisasi).
+ */
+export function isTapTskReferencingTemplate(templateCode = '', templateTitle = '') {
+  const rawUpper = String(templateCode || '').toUpperCase().trim();
+  const canon = toCanonicalMindikCode(rawUpper, templateTitle);
+  if (
+    canon === 'TAP_TSK' ||
+    canon === 'SPDP_KORPORASI' ||
+    canon === 'SPDP_LANJUTAN_KORPORASI' ||
+    rawUpper === 'SPDP_KORWAS_PPNS_TSK_KORPORASI' ||
+    canon === 'SPDP_TANPA_TERSANGKA' ||
+    rawUpper === 'SPDP_KORWAS_PPNS_TANPA_TSK' ||
+    canon === 'SPDP_TERLAPOR'
+  ) {
+    return false;
+  }
+  return (
+    TAP_TSK_CATEGORY_A_CODES.has(rawUpper) ||
+    TAP_TSK_CATEGORY_A_CODES.has(canon) ||
+    TAP_TSK_CATEGORY_B_CODES.has(rawUpper) ||
+    TAP_TSK_CATEGORY_B_CODES.has(canon)
+  );
+}
+
+/**
+ * Resolver kanonik tunggal Nomor & Tanggal S.Tap.Tsk untuk 1 tersangka target:
+ * - Prioritas 1: Arsip S.Tap.Tsk yang cocok ketat via ID (`canonicalizeSuspectId`)
+ * - Prioritas 2: Kecocokan `nik` eksak
+ * - Prioritas 3: Kecocokan nama ternormalisasi (+ nama dasar sebelum Alias/Bin jika unik)
+ * - Prioritas 4: Fallback properti `tap_tsk_no`/`tap_tsk_tgl`/`nomor_sp_tap` pada objek tersangka di
+ *   `suspect`/`activeCase`, atau `formValues` (saat edit manual / 1 tersangka), atau arsip S.Tap.Tsk
+ *   tunggal level perkara HANYA jika perkara memiliki tepat 1 tersangka dan arsip lama tanpa ID/nama target.
+ */
+export function resolveSuspectTapTskInfo(
+  suspect = null,
+  caseDocuments = [],
+  activeCase = null,
+  formValues = {},
+  options = {}
+) {
+  const suspectObj = typeof suspect === 'string' ? { nama: suspect } : (suspect && typeof suspect === 'object' ? suspect : null);
+  const suspectId = String(suspectObj?.id || suspectObj?.suspect_id || '').trim();
+  const suspectName = String(suspectObj?.nama || suspectObj?.nama_lengkap || suspectObj?.name || '').trim();
+
+  const empty = {
+    found: false,
+    source: 'none',
+    docNo: '',
+    rawDate: '',
+    formattedDate: '',
+    doc: null,
+    duplicateTapConflict: false,
+    duplicateTapDocs: [],
+    duplicateTapMessage: '',
+    suspectId,
+    suspectName
+  };
+  if (!suspectObj || (!suspectId && !suspectName)) return empty;
+
+  const pickValidNo = (...vals) => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null) {
+        const s = String(v).trim();
+        if (s && isValidOfficialDocNumber(s)) return s;
+      }
+    }
+    return '';
+  };
+  const pickCleanDate = (...vals) => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null) {
+        const s = String(v).trim();
+        if (s && s !== '-' && s !== 'null' && s !== 'undefined' && !/^\.{3,}$|^\u2026+$/.test(s)) {
+          return s;
+        }
+      }
+    }
+    return '';
+  };
+
+  const allCaseSuspects = Array.isArray(options?.allCaseSuspects)
+    ? options.allCaseSuspects
+    : hydrateCaseTersangkaList(activeCase || {}, []);
+  const scopedDocs = filterArchivedDocsForCase(caseDocuments, activeCase);
+  const allowLatestOnDuplicate = Boolean(options?.allowLatestOnDuplicate);
+
+  // Prioritas 1, 2, 3: Pencocokan arsip S.Tap.Tsk melalui inspectSuspectActiveTapDocs
+  const inspection = inspectSuspectActiveTapDocs(scopedDocs, suspectObj, activeCase, { allCaseSuspects });
+  if (inspection.duplicateTapConflict) {
+    if (allowLatestOnDuplicate && inspection.activeTapDocs.length > 0) {
+      const latest = inspection.activeTapDocs[inspection.activeTapDocs.length - 1];
+      return {
+        found: true,
+        source: 'archive',
+        docNo: latest.docNo,
+        rawDate: latest.rawDocDate,
+        formattedDate: latest.formattedDocDate || (latest.rawDocDate ? formatTanggalIndonesia(latest.rawDocDate) : ''),
+        doc: latest.doc,
+        duplicateTapConflict: true,
+        duplicateTapDocs: inspection.duplicates,
+        duplicateTapMessage: inspection.duplicateConflictMessage,
+        suspectId,
+        suspectName
+      };
+    }
+    return {
+      ...empty,
+      source: 'duplicate_conflict',
+      duplicateTapConflict: true,
+      duplicateTapDocs: inspection.duplicates,
+      duplicateTapMessage: inspection.duplicateConflictMessage
+    };
+  }
+
+  if (inspection.existingTap) {
+    const t = inspection.existingTap;
+    return {
+      found: true,
+      source: 'archive',
+      docNo: t.docNo,
+      rawDate: t.rawDocDate,
+      formattedDate: t.formattedDocDate || (t.rawDocDate ? formatTanggalIndonesia(t.rawDocDate) : ''),
+      doc: t.doc,
+      duplicateTapConflict: false,
+      duplicateTapDocs: [],
+      duplicateTapMessage: '',
+      suspectId,
+      suspectName
+    };
+  }
+
+  // Prioritas 4a: Properti pada objek tersangka sendiri atau salinannya di activeCase
+  const normSelfName = normalizeSuspectNameForMatch(suspectName);
+  const selfCanonId = canonicalizeSuspectId(suspectId);
+  const selfNik = String(suspectObj.nik || suspectObj.no_identitas || '').trim().toLowerCase();
+  const caseCopy = allCaseSuspects.find((c) => {
+    if (!c || typeof c !== 'object') return false;
+    const cCanon = canonicalizeSuspectId(c.id);
+    if (selfCanonId && cCanon && selfCanonId === cCanon) return true;
+    const cNik = String(c.nik || c.no_identitas || '').trim().toLowerCase();
+    if (selfNik && selfNik !== '-' && cNik && cNik === selfNik) return true;
+    return Boolean(normSelfName && normalizeSuspectNameForMatch(c.nama || c.nama_lengkap || c.name) === normSelfName);
+  }) || null;
+
+  const propNo = pickValidNo(
+    suspectObj.tap_tsk_no,
+    suspectObj.nomor_sp_tap,
+    suspectObj.no_sp_tap_tsk,
+    suspectObj.no_tap_tsk,
+    suspectObj.no_stap_tsk,
+    suspectObj.no_sp_tap,
+    caseCopy?.tap_tsk_no,
+    caseCopy?.nomor_sp_tap,
+    caseCopy?.no_sp_tap_tsk,
+    caseCopy?.no_tap_tsk,
+    caseCopy?.no_stap_tsk
+  );
+  const propDate = pickCleanDate(
+    suspectObj.tap_tsk_tgl,
+    suspectObj.tanggal_sp_tap,
+    suspectObj.tgl_sp_tap_tsk,
+    suspectObj.tgl_tap_tsk,
+    suspectObj.tgl_stap_tsk,
+    suspectObj.tgl_sp_tap,
+    caseCopy?.tap_tsk_tgl,
+    caseCopy?.tanggal_sp_tap,
+    caseCopy?.tgl_sp_tap_tsk,
+    caseCopy?.tgl_tap_tsk,
+    caseCopy?.tgl_stap_tsk
+  );
+  if (propNo) {
+    return {
+      found: true,
+      source: 'suspect_prop',
+      docNo: propNo,
+      rawDate: propDate,
+      formattedDate: propDate ? formatTanggalIndonesia(propDate) : '',
+      doc: null,
+      duplicateTapConflict: false,
+      duplicateTapDocs: [],
+      duplicateTapMessage: '',
+      suspectId,
+      suspectName
+    };
+  }
+
+  // Prioritas 4b: Fallback arsip S.Tap.Tsk tunggal level perkara HANYA jika perkara memiliki tepat 1 tersangka
+  // dan arsip lama tersebut tidak menyimpan ID/nama target milik orang lain.
+  const effectiveCaseSuspectCount = Math.max(allCaseSuspects.length, 1);
+  if (effectiveCaseSuspectCount === 1) {
+    const tapDocs = scopedDocs
+      .filter((d) => isTapTskArchiveDoc(d))
+      .map((d) => {
+        const ext = extractArchivedDocNumberAndDate(d);
+        const target = extractDocTargetSuspectInfo(ext.metaObj || {}, d);
+        return { doc: d, ext, target };
+      })
+      .filter((entry) => isValidOfficialDocNumber(entry.ext.docNo));
+
+    if (tapDocs.length === 1) {
+      const lone = tapDocs[0];
+      const hasNoTargetIdentity =
+        lone.target.explicitIds.length === 0 &&
+        lone.target.explicitNames.length === 0 &&
+        lone.target.legacyNames.length === 0 &&
+        lone.target.niks.length === 0;
+      if (hasNoTargetIdentity) {
+        return {
+          found: true,
+          source: 'single_case_legacy',
+          docNo: lone.ext.docNo,
+          rawDate: lone.ext.rawDocDate,
+          formattedDate: lone.ext.formattedDocDate || (lone.ext.rawDocDate ? formatTanggalIndonesia(lone.ext.rawDocDate) : ''),
+          doc: lone.doc,
+          duplicateTapConflict: false,
+          duplicateTapDocs: [],
+          duplicateTapMessage: '',
+          suspectId,
+          suspectName
+        };
+      }
+    }
+  }
+
+  // Prioritas 4c: Fallback input manual formValues (jika diizinkan dan bukan milik tersangka lain)
+  const fv = formValues && typeof formValues === 'object' ? formValues : {};
+  const allowFormFallback = options?.allowFormFallback !== false && effectiveCaseSuspectCount === 1;
+  if (allowFormFallback) {
+    const formNo = pickValidNo(
+      fv.NO_SP_TAP_TSK,
+      fv.no_sp_tap_tsk,
+      fv.NO_TAP_TSK,
+      fv.no_tap_tsk,
+      fv.NOMOR_TAP_TSK,
+      fv.nomor_tap_tsk,
+      fv.NO_STAP_TSK,
+      fv.no_stap_tsk,
+      fv.NOMOR_STAP_TSK,
+      fv.nomor_stap_tsk,
+      fv.NOMOR_SP_TAP_TSK,
+      fv.nomor_sp_tap_tsk,
+      fv.NOMOR_SP_TAP,
+      fv.nomor_sp_tap
+    );
+    const formDate = pickCleanDate(
+      fv.TGL_SP_TAP_TSK,
+      fv.tgl_sp_tap_tsk,
+      fv.TANGGAL_SP_TAP_TSK,
+      fv.tanggal_sp_tap_tsk,
+      fv.TGL_TAP_TSK,
+      fv.tgl_tap_tsk,
+      fv.TANGGAL_TAP_TSK,
+      fv.tanggal_tap_tsk,
+      fv.TGL_STAP_TSK,
+      fv.tgl_stap_tsk,
+      fv.TANGGAL_STAP_TSK,
+      fv.tanggal_stap_tsk,
+      fv.TANGGAL_SP_TAP,
+      fv.tanggal_sp_tap
+    );
+    if (formNo) {
+      return {
+        found: true,
+        source: 'form_values',
+        docNo: formNo,
+        rawDate: formDate,
+        formattedDate: formDate ? formatTanggalIndonesia(formDate) : '',
+        doc: null,
+        duplicateTapConflict: false,
+        duplicateTapDocs: [],
+        duplicateTapMessage: '',
+        suspectId,
+        suspectName
+      };
+    }
+  }
+
+  return empty;
+}
+
+/**
+ * Membangun peta kanonik S.Tap.Tsk untuk seluruh tersangka dalam 1 perkara
+ * tanpa pernah saling menukar nomor antar tersangka.
+ */
+export function buildCaseTapTskMap(
+  suspects = [],
+  caseDocuments = [],
+  activeCase = null,
+  formValues = {},
+  options = {}
+) {
+  const validSuspects = (Array.isArray(suspects) ? suspects : []).filter(
+    (s) => s && typeof s === 'object' && String(s.nama || s.nama_lengkap || s.name || '').trim()
+  );
+  const byId = new Map();
+  const byCanonId = new Map();
+  const byNik = new Map();
+  const byName = new Map();
+  const list = [];
+
+  validSuspects.forEach((s, idx) => {
+    const info = resolveSuspectTapTskInfo(s, caseDocuments, activeCase, formValues, {
+      ...options,
+      allCaseSuspects: validSuspects,
+      allowFormFallback: validSuspects.length === 1 && options?.allowFormFallback !== false
+    });
+    const entry = {
+      index: idx,
+      suspect: s,
+      ...info
+    };
+    list.push(entry);
+    if (info.suspectId) byId.set(info.suspectId, entry);
+    const canonId = canonicalizeSuspectId(info.suspectId);
+    if (canonId) byCanonId.set(canonId, entry);
+    const nikClean = String(s.nik || s.no_identitas || '').trim().toLowerCase();
+    if (nikClean && nikClean !== '-') byNik.set(nikClean, entry);
+    const normNm = normalizeSuspectNameForMatch(info.suspectName);
+    if (normNm) byName.set(normNm, entry);
+  });
+
+  const resolvedEntries = list.filter((e) => e.found && e.docNo && !e.duplicateTapConflict);
+  const missingEntries = list.filter((e) => !e.found && !e.duplicateTapConflict);
+  const conflictEntries = list.filter((e) => e.duplicateTapConflict);
+  const rujukanLines = resolvedEntries.map(
+    (e) => `Surat Ketetapan Penetapan Tersangka Nomor: ${e.docNo}${e.formattedDate ? `, tanggal ${e.formattedDate}` : ''}, atas nama tersangka ${e.suspectName}`
+  );
+
+  return {
+    list,
+    byId,
+    byCanonId,
+    byNik,
+    byName,
+    rujukanLines,
+    summaryText: rujukanLines.join('\n'),
+    resolvedCount: resolvedEntries.length,
+    missingCount: missingEntries.length,
+    conflictCount: conflictEntries.length,
+    allResolved: validSuspects.length > 0 && missingEntries.length === 0 && conflictEntries.length === 0
   };
 }

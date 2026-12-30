@@ -1,4 +1,4 @@
-import { toCanonicalMindikCode, isValidOfficialDocNumber } from '../constants/mindikChainRegistry.js';
+import { toCanonicalMindikCode, isValidOfficialDocNumber, isDocumentLinkedToCase } from '../constants/mindikChainRegistry.js';
 
 /**
  * Hitung umur otomatis dari tanggal lahir (ISO YYYY-MM-DD atau teks tanggal).
@@ -112,8 +112,8 @@ export function normalizeSubjectRecord(s = {}, idx = 0, roleLabel = 'Subjek') {
   const status_pernikahan = (s.status_pernikahan || s.status_kawin || s.status_nikah || s.marital_status || s.perkawinan || '').trim();
   const alamat = (s.alamat || s.tempat_tinggal || s.kediaman || s.alamat_tinggal || s.domisili || '').trim();
   const no_hp = s.no_hp || s.kontak || s.phone || '';
-  const nomor_sp_tap = s.nomor_sp_tap || s.no_sp_tap_tsk || s.no_sp_tap || '';
-  const tanggal_sp_tap = s.tanggal_sp_tap || s.tgl_sp_tap_tsk || s.tgl_sp_tap || '';
+  const nomor_sp_tap = s.nomor_sp_tap || s.no_sp_tap_tsk || s.no_sp_tap || s.tap_tsk_no || s.no_tap_tsk || s.no_stap_tsk || '';
+  const tanggal_sp_tap = s.tanggal_sp_tap || s.tgl_sp_tap_tsk || s.tgl_sp_tap || s.tap_tsk_tgl || s.tgl_tap_tsk || s.tgl_stap_tsk || '';
 
   const normalized = {
     ...s,
@@ -858,8 +858,8 @@ export function populateIndexedSubjectGroup(
       const agamaVal = item.agama || '';
       const kawinVal = item.status_pernikahan || '';
       const alamatVal = item.alamat || '';
-      const tapNoVal = item.nomor_sp_tap || item.no_sp_tap_tsk || '';
-      const tapTglVal = item.tanggal_sp_tap || item.tgl_sp_tap_tsk || '';
+      const tapNoVal = item.NO_SP_TAP_TSK || item.nomor_sp_tap || item.no_sp_tap_tsk || item.tap_tsk_no || item.NO_TAP_TSK || '';
+      const tapTglVal = item.TGL_SP_TAP_TSK || item.tanggal_sp_tap || item.tgl_sp_tap_tsk || item.tap_tsk_tgl || item.TGL_TAP_TSK || '';
       return {
         ...item,
         no: noStr,
@@ -966,12 +966,32 @@ export function populateIndexedSubjectGroup(
         NOMOR_SP_TAP: tapNoVal,
         nomor_sp_tap_tsk: tapNoVal,
         NOMOR_SP_TAP_TSK: tapNoVal,
+        no_tap_tsk: tapNoVal,
+        NO_TAP_TSK: tapNoVal,
+        nomor_tap_tsk: tapNoVal,
+        NOMOR_TAP_TSK: tapNoVal,
+        no_stap_tsk: tapNoVal,
+        NO_STAP_TSK: tapNoVal,
+        nomor_stap_tsk: tapNoVal,
+        NOMOR_STAP_TSK: tapNoVal,
+        nomor_surat: tapNoVal,
+        NOMOR_SURAT: tapNoVal,
         tgl_sp_tap_tsk: tapTglVal,
         TGL_SP_TAP_TSK: tapTglVal,
         tanggal_sp_tap: tapTglVal,
         TANGGAL_SP_TAP: tapTglVal,
         tanggal_sp_tap_tsk: tapTglVal,
-        TANGGAL_SP_TAP_TSK: tapTglVal
+        TANGGAL_SP_TAP_TSK: tapTglVal,
+        tgl_tap_tsk: tapTglVal,
+        TGL_TAP_TSK: tapTglVal,
+        tanggal_tap_tsk: tapTglVal,
+        TANGGAL_TAP_TSK: tapTglVal,
+        tgl_stap_tsk: tapTglVal,
+        TGL_STAP_TSK: tapTglVal,
+        tanggal_stap_tsk: tapTglVal,
+        TANGGAL_STAP_TSK: tapTglVal,
+        tanggal_surat: tapTglVal,
+        TANGGAL_SURAT: tapTglVal
       };
     });
     targetObj[P] = loopItems;
@@ -1135,8 +1155,8 @@ export function extractArchivedDocNumberAndDate(doc = {}) {
 
   const candidateNos = [
     doc.doc_number,
-    doc.nomor_surat,
     doc.document_number,
+    doc.nomor_surat,
     doc.doc_no,
     doc.no_surat,
     mv.NOMOR_SURAT,
@@ -1145,24 +1165,45 @@ export function extractArchivedDocNumberAndDate(doc = {}) {
     mv.no_surat,
     mv.DOC_NO,
     mv.doc_no,
+    mv.NO_TAP_TSK,
+    mv.no_tap_tsk,
+    mv.NOMOR_TAP_TSK,
+    mv.nomor_tap_tsk,
+    mv.NO_STAP_TSK,
+    mv.no_stap_tsk,
+    mv.NOMOR_STAP_TSK,
+    mv.nomor_stap_tsk,
+    mv.NO_SP_TAP_TSK,
+    mv.no_sp_tap_tsk,
+    mv.NOMOR_SP_TAP_TSK,
+    mv.nomor_sp_tap_tsk,
+    mv.NO_SP_TAP,
+    mv.no_sp_tap,
+    mv.NOMOR_SP_TAP,
+    mv.nomor_sp_tap,
     mv.NO_SPRIN_SIDIK,
     mv.NOMOR_SPRIN_SIDIK
   ];
 
   let docNo = '';
+  let firstNonEmptyNo = '';
   for (const cand of candidateNos) {
     if (cand !== undefined && cand !== null) {
       const s = String(cand).trim();
       if (s !== '' && s !== '-' && s !== 'null' && s !== 'undefined') {
-        docNo = s;
-        break;
+        if (!firstNonEmptyNo) firstNonEmptyNo = s;
+        if (isValidOfficialDocNumber(s)) {
+          docNo = s;
+          break;
+        }
       }
     }
   }
+  if (!docNo) docNo = firstNonEmptyNo;
 
   const candidateDates = [
-    doc.tgl_surat,
     doc.tanggal_surat,
+    doc.tgl_surat,
     doc.doc_date,
     doc.document_date,
     mv.TANGGAL_SURAT,
@@ -1171,6 +1212,22 @@ export function extractArchivedDocNumberAndDate(doc = {}) {
     mv.tgl_surat,
     mv.DOC_DATE,
     mv.doc_date,
+    mv.TGL_TAP_TSK,
+    mv.tgl_tap_tsk,
+    mv.TANGGAL_TAP_TSK,
+    mv.tanggal_tap_tsk,
+    mv.TGL_STAP_TSK,
+    mv.tgl_stap_tsk,
+    mv.TANGGAL_STAP_TSK,
+    mv.tanggal_stap_tsk,
+    mv.TGL_SP_TAP_TSK,
+    mv.tgl_sp_tap_tsk,
+    mv.TANGGAL_SP_TAP_TSK,
+    mv.tanggal_sp_tap_tsk,
+    mv.TANGGAL_SP_TAP,
+    mv.tanggal_sp_tap,
+    mv.TGL_SP_TAP,
+    mv.tgl_sp_tap,
     doc.created_at
   ];
 
@@ -1178,7 +1235,7 @@ export function extractArchivedDocNumberAndDate(doc = {}) {
   for (const cand of candidateDates) {
     if (cand !== undefined && cand !== null) {
       const s = String(cand).trim();
-      if (s !== '' && s !== '-' && s !== 'null' && s !== 'undefined') {
+      if (s !== '' && s !== '-' && s !== 'null' && s !== 'undefined' && !/^\.{3,}$|^\u2026+$/.test(s)) {
         rawDocDate = s;
         break;
       }
@@ -1368,23 +1425,187 @@ export function extractDocTargetSuspectInfo(metaObj = {}, doc = null) {
 }
 
 /**
- * Pencocokan kepemilikan arsip dokumen per tersangka secara deterministik & eksklusif:
- * 1) Prioritas 1 (ID Eksak): Jika arsip sudah memiliki `target_subject_id` / `target_suspect_id`,
- *    cocok HANYA bila ID eksak (kanonik) sesuai dengan `suspect.id`. Arsip ber-ID milik Tersangka B
- *    TIDAK PERNAH dikaitkan ke Tersangka A walau ada field nama usang di metadata.
- * 2) Prioritas 2 (Kompatibilitas Arsip Lama Tanpa `target_subject_id`): Hanya jika arsip benar-benar
- *    tidak memiliki ID target eksplisit, cocokkan ketat berdasarkan NIK eksak atau kesamaan nama eksak
- *    (trim + lowercase + collapse spaces) antara target nama arsip dan nama tersangka.
- * 3) Larangan Fallback Buta: Jika tidak ada kecocokan ketat, kembalikan `false`.
+ * Normalisasi nama tersangka untuk pencocokan deterministik lintas format
+ * (trim + lowercase + collapse spaces + ekuivalensi Als./Alias).
  */
-export function doesArchiveDocMatchSuspect(doc = {}, metaObj = {}, suspectRecord = null) {
+export function normalizeSuspectNameForMatch(val = '') {
+  const base = String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  if (!base || base === '-' || base === 'null' || base === 'undefined') return '';
+  return base.replace(/\bals\.?\s+/g, 'alias ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Mengekstrak nama dasar sebelum "Alias" / "Als." / "Bin" / "Binti"
+ * untuk pencocokan fallback terkendali (hanya digunakan jika unik di perkara).
+ */
+export function extractBaseSuspectName(val = '') {
+  const norm = normalizeSuspectNameForMatch(val);
+  if (!norm) return '';
+  const stripped = norm.split(/\b(?:alias|als\.?|bin|binti)\b/i)[0] || '';
+  return stripped.replace(/[,.;:]+$/g, '').trim();
+}
+
+/**
+ * Mengecek apakah sebuah baris dokumen arsip adalah Surat Ketetapan Penetapan Tersangka (S.Tap.Tsk / S-4)
+ * termasuk seluruh kode & alias legacy maupun fallback judul "Penetapan Tersangka".
+ */
+export function isTapTskArchiveDoc(doc = {}) {
+  if (!doc || typeof doc !== 'object') return false;
+  if (isTapRevocationDoc(doc)) return false;
+  const rawCode = String(
+    doc.template_code || doc.code || doc.document_type || doc.original_template_code || ''
+  ).toUpperCase().trim();
+  const rawTitle = String(
+    doc.doc_title || doc.title || doc.document_name || ''
+  ).toUpperCase().trim();
+
+  if (
+    rawCode.includes('PEMBERITAHUAN') ||
+    rawCode.includes('CABUT') ||
+    rawCode.includes('PENCABUTAN') ||
+    rawTitle.includes('PEMBERITAHUAN') ||
+    rawTitle.includes('PENCABUTAN')
+  ) {
+    return false;
+  }
+
+  const normalizedCode = rawCode
+    .replace(/[{}]/g, '')
+    .replace(/[.\-\s/]+/g, '_')
+    .replace(/[^A-Z0-9_]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+
+  if (
+    normalizedCode === 'TAP_TSK' ||
+    normalizedCode === 'S_TAP_TSK' ||
+    normalizedCode === 'SP_TAP_TSK' ||
+    normalizedCode === 'STAP_TSK' ||
+    normalizedCode === 'SURAT_KETETAPAN_PENETAPAN_TERSANGKA' ||
+    normalizedCode === 'SURAT_KETETAPAN_TERSANGKA' ||
+    normalizedCode === 'KETETAPAN_TERSANGKA' ||
+    normalizedCode === 'PENETAPAN_TERSANGKA' ||
+    normalizedCode === 'S_4' ||
+    normalizedCode === 'S4'
+  ) {
+    return true;
+  }
+
+  const canon = toCanonicalMindikCode(rawCode, rawTitle);
+  if (canon === 'TAP_TSK') return true;
+
+  if (
+    (rawTitle.includes('PENETAPAN TERSANGKA') || rawTitle.includes('KETETAPAN TERSANGKA')) &&
+    !rawTitle.includes('PEMBERITAHUAN') &&
+    !rawTitle.includes('PENCABUTAN')
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Daftar seluruh alias tag Nomor & Tanggal S.Tap.Tsk (UPPERCASE & lowercase)
+ * untuk sinkronisasi serentak dan sanitasi anti-bocor lintas pipeline.
+ */
+export const TAP_TSK_NUMBER_ALIAS_KEYS_UPPER = [
+  'NO_SP_TAP_TSK',
+  'NOMOR_SP_TAP_TSK',
+  'NO_SP_TAP',
+  'NOMOR_SP_TAP',
+  'NO_TAP_TSK',
+  'NOMOR_TAP_TSK',
+  'NO_STAP_TSK',
+  'NOMOR_STAP_TSK',
+  'NO_S_TAP_TSK',
+  'NOMOR_S_TAP_TSK',
+  'SP_TAP_TSK'
+];
+
+export const TAP_TSK_DATE_ALIAS_KEYS_UPPER = [
+  'TGL_SP_TAP_TSK',
+  'TANGGAL_SP_TAP_TSK',
+  'TGL_SP_TAP',
+  'TANGGAL_SP_TAP',
+  'TGL_TAP_TSK',
+  'TANGGAL_TAP_TSK',
+  'TGL_STAP_TSK',
+  'TANGGAL_STAP_TSK',
+  'TGL_S_TAP_TSK',
+  'TANGGAL_S_TAP_TSK',
+  'TANGGAL_PENETAPAN'
+];
+
+export const TAP_TSK_ROOT_ALIAS_KEYS = [
+  ...TAP_TSK_NUMBER_ALIAS_KEYS_UPPER.flatMap((k) => [k, k.toLowerCase()]),
+  ...TAP_TSK_DATE_ALIAS_KEYS_UPPER.flatMap((k) => [k, k.toLowerCase()])
+];
+
+/**
+ * Menyuntikkan seluruh alias Nomor & Tanggal S.Tap.Tsk (UPPERCASE + lowercase)
+ * ke objek target (baik root payload, formValues, maupun elemen loop {#TERSANGKA}).
+ */
+export function applyTapTskAliasKeys(targetObj, docNo = '', formattedDate = '', options = {}) {
+  if (!targetObj || typeof targetObj !== 'object') return targetObj;
+  const { includeGenericDocKeys = false, preserveEmpty = true } = options || {};
+  const cleanNo = docNo !== undefined && docNo !== null ? String(docNo).trim() : '';
+  const cleanDate = formattedDate !== undefined && formattedDate !== null ? String(formattedDate).trim() : '';
+
+  if (preserveEmpty || cleanNo) {
+    TAP_TSK_NUMBER_ALIAS_KEYS_UPPER.forEach((k) => {
+      targetObj[k] = cleanNo;
+      targetObj[k.toLowerCase()] = cleanNo;
+    });
+    if (includeGenericDocKeys) {
+      targetObj.NOMOR_SURAT = cleanNo;
+      targetObj.nomor_surat = cleanNo;
+      targetObj.NOMOR = cleanNo;
+      targetObj.nomor = cleanNo;
+    }
+  }
+  if (preserveEmpty || cleanDate) {
+    TAP_TSK_DATE_ALIAS_KEYS_UPPER.forEach((k) => {
+      targetObj[k] = cleanDate;
+      targetObj[k.toLowerCase()] = cleanDate;
+    });
+    if (includeGenericDocKeys) {
+      targetObj.TANGGAL_SURAT = cleanDate;
+      targetObj.tanggal_surat = cleanDate;
+      targetObj.TANGGAL = cleanDate;
+      targetObj.tanggal = cleanDate;
+    }
+  }
+  return targetObj;
+}
+
+/**
+ * Pencocokan kepemilikan arsip dokumen per tersangka secara deterministik & eksklusif:
+ * 1) Prioritas 1 (ID Eksak): Cocok bila `canonicalizeSuspectId` cocok dengan `target_subject_id` /
+ *    `target_suspect_id` / `suspect_id`. Bila arsip memiliki ID eksplisit yang TIDAK cocok:
+ *    - Jika ID eksplisit tersebut dimiliki oleh tersangka lain di perkara (atau `explicitNames`
+ *      menunjuk orang lain), LANGSUNG tolak (`false`) agar tidak pernah terjadi kebocoran silang.
+ *    - Hanya jika ID eksplisit berupa ID lama/posisional/orphaned yang tidak dimiliki tersangka lain
+ *      di perkara dan tidak bertentangan dengan `explicitNames`, izinkan lanjut ke Prioritas 2 & 3.
+ * 2) Prioritas 2 (NIK Eksak): Cocok ketat berdasarkan NIK.
+ * 3) Prioritas 3 (Nama Ternormalisasi): Cocok nama penuh (trim + lowercase + collapse spaces +
+ *    ekuivalensi Als./Alias), atau nama dasar sebelum Alias/Bin/Binti HANYA jika unik di perkara.
+ * 4) Larangan Fallback Buta: Jika tidak ada kecocokan ketat, kembalikan `false`.
+ */
+export function doesArchiveDocMatchSuspect(doc = {}, metaObj = {}, suspectRecord = null, options = {}) {
   if (!doc || typeof doc !== 'object' || !suspectRecord) return false;
-  const normalizeName = (val) => String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const sIdRaw = (typeof suspectRecord === 'object' && suspectRecord.id)
     ? String(suspectRecord.id).trim()
     : '';
   const sCanonId = canonicalizeSuspectId(sIdRaw);
-  const sName = normalizeName(
+  const rawNamesForSuspect = typeof suspectRecord === 'string'
+    ? [suspectRecord]
+    : [suspectRecord.nama, suspectRecord.nama_lengkap, suspectRecord.name, suspectRecord.alias ? `${suspectRecord.nama || ''} Alias ${suspectRecord.alias}` : ''];
+  const sNamesNorm = Array.from(new Set(rawNamesForSuspect.map(normalizeSuspectNameForMatch).filter(Boolean)));
+  const sBaseName = extractBaseSuspectName(
     typeof suspectRecord === 'string'
       ? suspectRecord
       : (suspectRecord.nama || suspectRecord.nama_lengkap || suspectRecord.name || '')
@@ -1394,26 +1615,77 @@ export function doesArchiveDocMatchSuspect(doc = {}, metaObj = {}, suspectRecord
     : '';
   const sNik = (rawNik && rawNik !== '-' && rawNik !== 'null' && rawNik !== 'undefined') ? rawNik : '';
 
-  if (!sCanonId && !sName && !sNik) return false;
+  if (!sCanonId && sNamesNorm.length === 0 && !sNik) return false;
 
   const target = extractDocTargetSuspectInfo(metaObj, doc);
+  const targetExplicitNamesNorm = Array.from(new Set(target.explicitNames.map(normalizeSuspectNameForMatch).filter(Boolean)));
+  const targetLegacyNamesNorm = Array.from(new Set(target.legacyNames.map(normalizeSuspectNameForMatch).filter(Boolean)));
+  const allCaseSuspects = Array.isArray(options?.allCaseSuspects) ? options.allCaseSuspects : [];
 
-  // Prioritas 1: Arsip memiliki ID target eksplisit -> wajib cocok ID eksak, dilarang jatuh ke nama!
+  // Prioritas 1: Arsip memiliki ID target eksplisit
   if (target.canonicalExplicitIds.length > 0) {
-    if (!sCanonId) return false;
-    return target.canonicalExplicitIds.includes(sCanonId);
+    if (sCanonId && target.canonicalExplicitIds.includes(sCanonId)) {
+      return true;
+    }
+
+    // Tolak keras jika ID eksplisit tersebut dimiliki oleh tersangka lain pada perkara ini
+    const ownedByOtherSuspect = allCaseSuspects.some((other) => {
+      if (!other || typeof other !== 'object') return false;
+      const otherCanon = canonicalizeSuspectId(other.id);
+      if (!otherCanon || otherCanon === sCanonId) return false;
+      return target.canonicalExplicitIds.includes(otherCanon);
+    });
+    if (ownedByOtherSuspect) return false;
+
+    // Jika explicitNames ada dan tidak cocok dengan tersangka ini (misal arsip ber-ID milik Tsk B yg
+    // punya target_suspect_name Tsk B tetapi NAMA_TERSANGKA basi Tsk A), tolak keras!
+    if (targetExplicitNamesNorm.length > 0) {
+      const explicitMatchesThis = targetExplicitNamesNorm.some((en) => sNamesNorm.includes(en)) ||
+        (sBaseName && targetExplicitNamesNorm.some((en) => extractBaseSuspectName(en) === sBaseName));
+      if (!explicitMatchesThis) return false;
+    }
+
+    // Hanya izinkan fallback ke NIK/Nama bila ID eksplisit bersifat legacy/posisional/terlapor
+    // atau tidak dikenali sebagai milik tersangka lain saat daftar tersangka perkara diketahui
+    const allIdsAreLegacyOrPositional = target.explicitIds.every((eid) =>
+      isPositionalSubjectId(eid) || /^ter[-_]/i.test(String(eid || '').trim())
+    );
+    const isOrphanedKnownCaseId = allCaseSuspects.length > 0 && !ownedByOtherSuspect;
+    if (!allIdsAreLegacyOrPositional && !isOrphanedKnownCaseId) {
+      return false;
+    }
   }
 
-  // Prioritas 2: Arsip lama tanpa ID target eksplisit -> cocokkan NIK eksak atau nama eksak
+  // Prioritas 2: Kecocokan NIK eksak
   if (sNik && target.niks.length > 0 && target.niks.includes(sNik)) {
     return true;
   }
-  const namesToMatch = target.explicitNames.length > 0 ? target.explicitNames : target.legacyNames;
-  if (sName && namesToMatch.length > 0) {
-    return namesToMatch.includes(sName);
+
+  // Prioritas 3: Kecocokan nama tersangka ternormalisasi (utamakan explicitNames jika ada)
+  const namesToMatch = targetExplicitNamesNorm.length > 0 ? targetExplicitNamesNorm : targetLegacyNamesNorm;
+  if (sNamesNorm.length > 0 && namesToMatch.length > 0) {
+    if (sNamesNorm.some((sn) => namesToMatch.includes(sn))) {
+      return true;
+    }
+    // Perbandingan nama dasar sebelum Alias/Als./Bin/Binti HANYA jika unik di antara tersangka perkara
+    if (sBaseName) {
+      const baseCollisionCount = allCaseSuspects.length > 0
+        ? allCaseSuspects.filter((cand) => {
+            const cBase = extractBaseSuspectName(cand?.nama || cand?.nama_lengkap || cand?.name || '');
+            return cBase && cBase === sBaseName;
+          }).length
+        : 1;
+      if (baseCollisionCount <= 1) {
+        const matchedByBase = namesToMatch.some((tn) => {
+          const tBase = extractBaseSuspectName(tn);
+          return tBase && tBase === sBaseName;
+        });
+        if (matchedByBase) return true;
+      }
+    }
   }
 
-  // Prioritas 3: Larangan fallback buta
+  // Prioritas 4: Larangan fallback buta
   return false;
 }
 
@@ -1441,7 +1713,11 @@ export function filterArchivedDocsForCase(archivedDocs = [], activeCase = null) 
     if (!doc || typeof doc !== 'object') return false;
     const docCaseId = String(doc.case_id || '').trim();
     if (!docCaseId) return true;
-    return docCaseId === targetCaseId;
+    if (docCaseId === targetCaseId) return true;
+    if (activeCase && typeof activeCase === 'object') {
+      return isDocumentLinkedToCase(doc, activeCase);
+    }
+    return false;
   });
 }
 
@@ -1819,7 +2095,7 @@ export function isTapRevocationDoc(doc = {}) {
  * milik 1 tersangka tertentu pada 1 perkara.
  * Aturan keras: 1 tersangka dalam 1 perkara maksimal memiliki 1 TAP_TSK aktif.
  */
-export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = null, activeCase = null) {
+export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = null, activeCase = null, options = {}) {
   const empty = {
     activeTapDocs: [],
     hasExistingActiveTap: false,
@@ -1844,12 +2120,19 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
   );
   if (!sId && !sName) return empty;
 
+  const allCaseSuspects = Array.isArray(options?.allCaseSuspects)
+    ? options.allCaseSuspects
+    : (activeCase && typeof activeCase === 'object'
+      ? hydrateCaseTersangkaList(activeCase, [])
+      : []);
+  const matchOpts = { allCaseSuspects };
+
   let latestRevocationTs = -Infinity;
   for (const doc of scopedDocs) {
     if (!isTapRevocationDoc(doc)) continue;
     const ext = extractArchivedDocNumberAndDate(doc);
     if (!isValidOfficialDocNumber(ext.docNo)) continue;
-    if (doesArchiveDocMatchSuspect(doc, ext.metaObj || {}, suspectRecord)) {
+    if (doesArchiveDocMatchSuspect(doc, ext.metaObj || {}, suspectRecord, matchOpts)) {
       const ts = new Date(doc.created_at || ext.rawDocDate || 0).getTime();
       if (Number.isFinite(ts) && ts > latestRevocationTs) {
         latestRevocationTs = ts;
@@ -1858,12 +2141,7 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
   }
 
   const matchedTaps = scopedDocs
-    .filter((doc) => {
-      if (!doc || typeof doc !== 'object' || isTapRevocationDoc(doc)) return false;
-      const rawUp = String(doc.template_code || doc.code || doc.document_type || doc.original_template_code || '').toUpperCase().trim();
-      const canon = toCanonicalMindikCode(rawUp, doc.doc_title || doc.title || doc.document_name || '');
-      return canon === 'TAP_TSK';
-    })
+    .filter((doc) => isTapTskArchiveDoc(doc))
     .map((doc) => {
       const ext = extractArchivedDocNumberAndDate(doc);
       const mv = ext.metaObj || {};
@@ -1879,21 +2157,18 @@ export function inspectSuspectActiveTapDocs(archivedDocs = [], suspectRecord = n
         ts: Number.isFinite(ts) ? ts : 0
       };
     })
-    .filter((entry) => isValidOfficialDocNumber(entry.docNo) && doesArchiveDocMatchSuspect(entry.doc, entry.metaObj, suspectRecord))
+    .filter((entry) => isValidOfficialDocNumber(entry.docNo) && doesArchiveDocMatchSuspect(entry.doc, entry.metaObj, suspectRecord, matchOpts))
     .filter((entry) => latestRevocationTs === -Infinity || entry.ts > latestRevocationTs)
     .sort((a, b) => a.ts - b.ts);
 
-  // Deduplikasi berdasarkan ID dokumen yang sama persis jika ada duplikat baris memori
-  const dedupedActive = [];
-  const seenKeys = new Set();
+  // Deduplikasi baris yang merujuk ID dokumen atau nomor surat identik (ambil versi terbaru)
+  const dedupByKey = new Map();
   for (const entry of matchedTaps) {
-    const key = entry.doc?.id
-      ? `id:${entry.doc.id}`
-      : `no:${entry.docNo}|dt:${entry.rawDocDate}`;
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    dedupedActive.push(entry);
+    const normNo = String(entry.docNo || '').trim().toUpperCase();
+    const key = normNo ? `no:${normNo}` : (entry.doc?.id ? `id:${entry.doc.id}` : `dt:${entry.rawDocDate}`);
+    dedupByKey.set(key, entry);
   }
+  const dedupedActive = Array.from(dedupByKey.values()).sort((a, b) => a.ts - b.ts);
 
   const duplicates = dedupedActive.map((e) => ({
     id: e.doc?.id || '',
@@ -2001,7 +2276,7 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
       if (!doc) return false;
       const rawUp = String(doc.template_code || doc.code || doc.document_type || '').toUpperCase().trim();
       const canon = toCanonicalMindikCode(rawUp, doc.doc_title || doc.title || doc.document_name || '');
-      if (docCategory === 'TAP_TSK') return canon === 'TAP_TSK';
+      if (docCategory === 'TAP_TSK') return isTapTskArchiveDoc(doc);
       if (docCategory === 'SPRIN_KAP') return canon === 'SPRIN_KAP_DAN_BA' || rawUp === 'SPRIN_KAP' || rawUp === 'SP_KAP';
       if (docCategory === 'SPRIN_HAN') return canon === 'SPRIN_HAN_DAN_BA' || rawUp === 'SPRIN_HAN' || rawUp === 'SP_HAN';
       if (docCategory === 'PERPANJANGAN_PU') {
@@ -2045,7 +2320,7 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
     // Bila terdeteksi >1 arsip TAP_TSK aktif untuk tersangka yang sama, tandai konflik & JANGAN mengisi otomatis.
     // Bila 0 arsip cocok untuk tersangka ini, JANGAN mencuri arsip milik tersangka lain atau melakukan fallback buta.
     if (docCategory === 'TAP_TSK') {
-      const tapInspection = inspectSuspectActiveTapDocs(archivedDocs, s, activeCase);
+      const tapInspection = inspectSuspectActiveTapDocs(archivedDocs, s, activeCase, { allCaseSuspects: validSuspects });
       if (tapInspection.duplicateTapConflict) {
         results[idx] = {
           docNo: '',
@@ -2076,16 +2351,56 @@ export function resolvePerSuspectDocuments(suspectList = [], archivedDocs = [], 
         };
         return;
       }
-      // Hanya fallback ke kolom row public.case_suspects bila perkara belum punya arsip TAP_TSK sama sekali (legacy)
-      if (matchingDocs.length === 0) {
-        const rowTapNo = pickVal(s.nomor_sp_tap, s.no_sp_tap_tsk, s.no_sp_tap, s.nomor_sptap, s.no_sptap_tsk);
-        const rowTapDate = pickVal(s.tanggal_sp_tap, s.tgl_sp_tap_tsk, s.tgl_sp_tap, s.tanggal_sptap, s.tgl_sptap_tsk);
-        if (rowTapNo && isValidOfficialDocNumber(rowTapNo)) {
+      // Prioritas 4a: Properti TAP pada objek tersangka sendiri (tap_tsk_no / nomor_sp_tap / no_sp_tap_tsk)
+      const rowTapNo = pickVal(
+        s.tap_tsk_no,
+        s.nomor_sp_tap,
+        s.no_sp_tap_tsk,
+        s.no_tap_tsk,
+        s.no_stap_tsk,
+        s.no_sp_tap,
+        s.nomor_sptap,
+        s.no_sptap_tsk
+      );
+      const rowTapDate = pickVal(
+        s.tap_tsk_tgl,
+        s.tanggal_sp_tap,
+        s.tgl_sp_tap_tsk,
+        s.tgl_tap_tsk,
+        s.tgl_stap_tsk,
+        s.tgl_sp_tap,
+        s.tanggal_sptap,
+        s.tgl_sptap_tsk
+      );
+      if (rowTapNo && isValidOfficialDocNumber(rowTapNo)) {
+        results[idx] = {
+          docNo: rowTapNo,
+          rawDocDate: rowTapDate,
+          formattedDocDate: rowTapDate ? formatTanggalIndonesia(rowTapDate) : '',
+          metaObj: {},
+          ambiguous: false,
+          duplicateTapConflict: false,
+          duplicateTapDocs: []
+        };
+        return;
+      }
+      // Prioritas 4b: Fallback arsip TAP_TSK tunggal level perkara HANYA jika perkara memiliki tepat 1 tersangka
+      // dan arsip lama tersebut tidak menyimpan ID/nama target milik orang lain.
+      if (validSuspects.length === 1 && matchingDocs.length === 1) {
+        const lone = matchingDocs[0];
+        if (
+          lone &&
+          lone.target.explicitIds.length === 0 &&
+          lone.target.explicitNames.length === 0 &&
+          lone.target.legacyNames.length === 0 &&
+          lone.target.niks.length === 0
+        ) {
+          claimedDocIndices.add(0);
           results[idx] = {
-            docNo: rowTapNo,
-            rawDocDate: rowTapDate,
-            formattedDocDate: rowTapDate ? formatTanggalIndonesia(rowTapDate) : '',
-            metaObj: {},
+            docNo: lone.docNo,
+            rawDocDate: lone.rawDocDate,
+            formattedDocDate: lone.formattedDocDate,
+            metaObj: lone.metaObj || {},
             ambiguous: false,
             duplicateTapConflict: false,
             duplicateTapDocs: []
@@ -2211,8 +2526,8 @@ export function buildEnrichedSuspectLoopEntry(s, idx = 0) {
   const kawinVal = norm.status_pernikahan || s?.status_pernikahan || s?.status_kawin || s?.marital_status || '';
   const alamatVal = norm.alamat || s?.alamat || '';
 
-  const tapNo = s?.nomor_sp_tap || s?.no_sp_tap_tsk || norm.nomor_sp_tap || '';
-  const tapTgl = s?.tanggal_sp_tap || s?.tgl_sp_tap_tsk || norm.tanggal_sp_tap || '';
+  const tapNo = s?.nomor_sp_tap || s?.no_sp_tap_tsk || s?.tap_tsk_no || s?.no_tap_tsk || s?.no_stap_tsk || norm.nomor_sp_tap || '';
+  const tapTgl = s?.tanggal_sp_tap || s?.tgl_sp_tap_tsk || s?.tap_tsk_tgl || s?.tgl_tap_tsk || s?.tgl_stap_tsk || norm.tanggal_sp_tap || '';
   const kapNo = s?.no_sprin_kap || s?.no_sp_kap || norm.no_sprin_kap || '';
   const kapTgl = s?.tgl_sprin_kap || s?.tgl_sp_kap || norm.tgl_sprin_kap || '';
   const hanNo = s?.no_sprin_han || norm.no_sprin_han || '';
@@ -2316,6 +2631,20 @@ export function buildEnrichedSuspectLoopEntry(s, idx = 0) {
     NOMOR_SP_TAP_TSK: tapNo,
     no_sp_tap: tapNo,
     NO_SP_TAP: tapNo,
+    no_tap_tsk: tapNo,
+    NO_TAP_TSK: tapNo,
+    nomor_tap_tsk: tapNo,
+    NOMOR_TAP_TSK: tapNo,
+    no_stap_tsk: tapNo,
+    NO_STAP_TSK: tapNo,
+    nomor_stap_tsk: tapNo,
+    NOMOR_STAP_TSK: tapNo,
+    no_s_tap_tsk: tapNo,
+    NO_S_TAP_TSK: tapNo,
+    nomor_s_tap_tsk: tapNo,
+    NOMOR_S_TAP_TSK: tapNo,
+    nomor_surat: tapNo,
+    NOMOR_SURAT: tapNo,
     tgl_sp_tap_tsk: tapTgl,
     TGL_SP_TAP_TSK: tapTgl,
     tanggal_sp_tap: tapTgl,
@@ -2324,6 +2653,20 @@ export function buildEnrichedSuspectLoopEntry(s, idx = 0) {
     TANGGAL_SP_TAP_TSK: tapTgl,
     tgl_sp_tap: tapTgl,
     TGL_SP_TAP: tapTgl,
+    tgl_tap_tsk: tapTgl,
+    TGL_TAP_TSK: tapTgl,
+    tanggal_tap_tsk: tapTgl,
+    TANGGAL_TAP_TSK: tapTgl,
+    tgl_stap_tsk: tapTgl,
+    TGL_STAP_TSK: tapTgl,
+    tanggal_stap_tsk: tapTgl,
+    TANGGAL_STAP_TSK: tapTgl,
+    tgl_s_tap_tsk: tapTgl,
+    TGL_S_TAP_TSK: tapTgl,
+    tanggal_s_tap_tsk: tapTgl,
+    TANGGAL_S_TAP_TSK: tapTgl,
+    tanggal_surat: tapTgl,
+    TANGGAL_SURAT: tapTgl,
     no_sprin_kap: kapNo,
     NO_SPRIN_KAP: kapNo,
     no_sp_kap: kapNo,
@@ -2484,11 +2827,19 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
     setIndexedAlias(`TSK_${i}_NOMOR_SP_TAP_TSK`, tapNo);
     setIndexedAlias(`TSK_${i}_NOMOR_TAP_TSK`, tapNo);
     setIndexedAlias(`TSK_${i}_NO_TAP_TSK`, tapNo);
+    setIndexedAlias(`TSK_${i}_NO_STAP_TSK`, tapNo);
+    setIndexedAlias(`TSK_${i}_NOMOR_STAP_TSK`, tapNo);
     setIndexedAlias(`TERSANGKA_${i}_NOMOR_SP_TAP`, tapNo);
     setIndexedAlias(`TERSANGKA_${i}_NO_SP_TAP`, tapNo);
     setIndexedAlias(`TERSANGKA_${i}_NO_SP_TAP_TSK`, tapNo);
+    setIndexedAlias(`TERSANGKA_${i}_NO_TAP_TSK`, tapNo);
+    setIndexedAlias(`TERSANGKA_${i}_NO_STAP_TSK`, tapNo);
+    setIndexedAlias(`NO_TAP_TSK_${i}`, tapNo);
     setIndexedAlias(`NOMOR_TAP_TSK_${i}`, tapNo);
     setIndexedAlias(`NO_SP_TAP_TSK_${i}`, tapNo);
+    setIndexedAlias(`NOMOR_SP_TAP_TSK_${i}`, tapNo);
+    setIndexedAlias(`NO_STAP_TSK_${i}`, tapNo);
+    setIndexedAlias(`NOMOR_STAP_TSK_${i}`, tapNo);
 
     setIndexedAlias(`TSK_${i}_TGL_SP_TAP`, tapTgl);
     setIndexedAlias(`TSK_${i}_TANGGAL_SP_TAP`, tapTgl);
@@ -2496,10 +2847,19 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
     setIndexedAlias(`TSK_${i}_TANGGAL_SP_TAP_TSK`, tapTgl);
     setIndexedAlias(`TSK_${i}_TANGGAL_TAP_TSK`, tapTgl);
     setIndexedAlias(`TSK_${i}_TGL_TAP_TSK`, tapTgl);
+    setIndexedAlias(`TSK_${i}_TGL_STAP_TSK`, tapTgl);
+    setIndexedAlias(`TSK_${i}_TANGGAL_STAP_TSK`, tapTgl);
     setIndexedAlias(`TERSANGKA_${i}_TGL_SP_TAP`, tapTgl);
     setIndexedAlias(`TERSANGKA_${i}_TANGGAL_SP_TAP`, tapTgl);
+    setIndexedAlias(`TERSANGKA_${i}_TGL_SP_TAP_TSK`, tapTgl);
+    setIndexedAlias(`TERSANGKA_${i}_TGL_TAP_TSK`, tapTgl);
+    setIndexedAlias(`TERSANGKA_${i}_TGL_STAP_TSK`, tapTgl);
+    setIndexedAlias(`TGL_TAP_TSK_${i}`, tapTgl);
     setIndexedAlias(`TANGGAL_TAP_TSK_${i}`, tapTgl);
     setIndexedAlias(`TGL_SP_TAP_TSK_${i}`, tapTgl);
+    setIndexedAlias(`TANGGAL_SP_TAP_TSK_${i}`, tapTgl);
+    setIndexedAlias(`TGL_STAP_TSK_${i}`, tapTgl);
+    setIndexedAlias(`TANGGAL_STAP_TSK_${i}`, tapTgl);
 
     // Alias Sprin Kap per-tersangka
     setIndexedAlias(`TSK_${i}_NOMOR_SPRIN_KAP`, kapNo);
@@ -2734,6 +3094,10 @@ export function applyPerSuspectDocTags(targetObj, suspectList = [], archivedDocs
     });
   targetObj.DASAR_TAP_TSK = dasarTapTskLoop;
   targetObj.dasar_tap_tsk = dasarTapTskLoop;
+  const rujukanTapTskJoined = dasarTapTskLoop.map((d) => d.DASAR).filter(Boolean).join('\n');
+  setIndexedAlias('RUJUKAN_TAP_TSK', rujukanTapTskJoined);
+  setIndexedAlias('DAFTAR_TAP_TSK', rujukanTapTskJoined);
+  setIndexedAlias('PENETAPAN_TERSANGKA', rujukanTapTskJoined);
 
   return enrichedList;
 }

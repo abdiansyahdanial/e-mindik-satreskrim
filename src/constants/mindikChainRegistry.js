@@ -268,9 +268,14 @@ const CANONICAL_CODE_ALIASES = {
   // Level 2 -> Penetapan Tersangka (kanonik: TAP_TSK)
   SP_TAP_TSK: 'TAP_TSK',
   S_TAP_TSK: 'TAP_TSK',
+  STAP_TSK: 'TAP_TSK',
   TAP_TSK: 'TAP_TSK',
   SURAT_KETETAPAN_PENETAPAN_TERSANGKA: 'TAP_TSK',
+  SURAT_KETETAPAN_TERSANGKA: 'TAP_TSK',
+  KETETAPAN_TERSANGKA: 'TAP_TSK',
   PENETAPAN_TERSANGKA: 'TAP_TSK',
+  S_4: 'TAP_TSK',
+  S4: 'TAP_TSK',
 
   // Level 2 & 3: Pemberitahuan TAP TSK & Panggilan Saksi / Tersangka & Tahap 6
   PEMBERITAHUAN_TAP_TSK: 'PEMBERITAHUAN_TAP_TSK',
@@ -970,11 +975,25 @@ export function toCanonicalMindikCode(rawCode = '', title = '') {
     return 'SPRIN_SIDIK';
   }
 
-  // Deteksi Penetapan Tersangka vs Pemberitahuan Penetapan Tersangka
+  // Deteksi Penetapan Tersangka vs Pemberitahuan / Pencabutan Penetapan Tersangka
+  const isTapRevokeOrNotice =
+    cleanCode.includes('PEMBERITAHUAN') ||
+    cleanCode.includes('CABUT') ||
+    cleanCode.includes('PENCABUTAN') ||
+    cleanTitle.includes('PEMBERITAHUAN') ||
+    cleanTitle.includes('PENCABUTAN') ||
+    cleanTitle.includes('CABUT');
   if (
-    cleanCode === 'SP_TAP' ||
-    (cleanCode.includes('TAP_TSK') && !cleanCode.includes('PEMBERITAHUAN')) ||
-    (cleanTitle.includes('PENETAPAN TERSANGKA') && !cleanTitle.includes('PEMBERITAHUAN'))
+    !isTapRevokeOrNotice && (
+      cleanCode === 'SP_TAP' ||
+      cleanCode === 'STAP_TSK' ||
+      cleanCode === 'S_4' ||
+      cleanCode === 'S4' ||
+      cleanCode.includes('TAP_TSK') ||
+      cleanCode.includes('STAP_TSK') ||
+      cleanTitle.includes('PENETAPAN TERSANGKA') ||
+      cleanTitle.includes('KETETAPAN TERSANGKA')
+    )
   ) {
     return 'TAP_TSK';
   }
