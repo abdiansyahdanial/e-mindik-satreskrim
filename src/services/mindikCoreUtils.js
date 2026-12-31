@@ -4625,6 +4625,10 @@ export const toPangkatLengkap = formatPangkatSingkat;
    * maupun destrukturisasi `{ titleCase, upperCase }`.
    */
   export function resolveJabatanPenyidikByPangkat(rawPangkat = '', fallbackJabatan = '') {
+    const rawFallback = String(fallbackJabatan || '').trim();
+    if (/\bPENYELIDIK\b/i.test(rawFallback) && !/\bPENYIDIK\b/i.test(rawFallback)) {
+      return 'Penyelidik';
+    }
     const pkt = formatPangkatSingkat(rawPangkat);
     let titleCase = 'Penyidik';
     if (pkt) {
@@ -4637,10 +4641,10 @@ export const toPangkatLengkap = formatPangkatSingkat;
       } else if (/^(AIPTU|AIPDA|BRIPKA|BRIGPOL|BRIGADIR|BRIPTU|BRIPDA|ABRIP|BHARA)/i.test(pkt)) {
         titleCase = 'Penyidik Pembantu';
       } else {
-        titleCase = /PEMBANTU/i.test(String(fallbackJabatan || '')) ? 'Penyidik Pembantu' : 'Penyidik';
+        titleCase = /PEMBANTU/i.test(rawFallback) ? 'Penyidik Pembantu' : 'Penyidik';
       }
     } else {
-      titleCase = /PEMBANTU/i.test(String(fallbackJabatan || '')) ? 'Penyidik Pembantu' : 'Penyidik';
+      titleCase = /PEMBANTU/i.test(rawFallback) ? 'Penyidik Pembantu' : 'Penyidik';
     }
     return titleCase;
   }
@@ -4653,9 +4657,10 @@ const JABATAN_LOWER_CONNECTORS = new Set([
 ]);
 
 /**
- * Menormalisasi kapitalisasi jabatan penyidik untuk naskah Berita Acara & Mindik:
+ * Menormalisasi kapitalisasi jabatan penyidik untuk naskah Berita Acara (BA):
  * - Mengandung "PENYIDIK PEMBANTU" (case-insensitive) -> "Penyidik Pembantu"
  * - Mengandung "PENYIDIK" (selain penyidik pembantu) -> "Penyidik"
+ * - Mengandung "PENYELIDIK" -> "Penyelidik"
  * - Jabatan lain (non-kosong) -> Title Case standar (tidak ALL CAPS, mempertahankan akronim resmi).
  */
 export function formatJabatanPenyidikTitleCase(rawJabatan = '') {
@@ -4663,6 +4668,7 @@ export function formatJabatanPenyidikTitleCase(rawJabatan = '') {
   if (!raw) return '';
   if (/PENYIDIK\s+PEMBANTU/i.test(raw)) return 'Penyidik Pembantu';
   if (/\bPENYIDIK\b/i.test(raw)) return 'Penyidik';
+  if (/\bPENYELIDIK\b/i.test(raw)) return 'Penyelidik';
 
   return raw
     .split(/(\s+|\/|-)/)
@@ -4678,11 +4684,191 @@ export function formatJabatanPenyidikTitleCase(rawJabatan = '') {
     .join('');
 }
 
+/**
+ * Menormalisasi kapitalisasi jabatan personel untuk naskah Surat Perintah (WAJIB KAPITAL SEMUA):
+ * - Mengandung "PENYIDIK PEMBANTU" -> "PENYIDIK PEMBANTU"
+ * - Mengandung "PENYIDIK" -> "PENYIDIK"
+ * - Mengandung "PENYELIDIK" -> "PENYELIDIK"
+ * - Jabatan lain (non-kosong) -> UPPERCASE penuh.
+ */
+export function formatJabatanPenyidikUpperCase(rawJabatan = '') {
+  const raw = String(rawJabatan || '').trim().replace(/\s+/g, ' ');
+  if (!raw) return '';
+  if (/PENYIDIK\s+PEMBANTU/i.test(raw)) return 'PENYIDIK PEMBANTU';
+  if (/\bPENYIDIK\b/i.test(raw)) return 'PENYIDIK';
+  if (/\bPENYELIDIK\b/i.test(raw)) return 'PENYELIDIK';
+  return raw.toUpperCase();
+}
+
+const COMBINED_SPRIN_AND_BA_CANONICAL_CODES = new Set([
+  'SPRIN_KAP_DAN_BA',
+  'SPRIN_LEPAS_KAP_DAN_BA',
+  'SPRIN_HAN_DAN_BA',
+  'SPRIN_PANJANG_HAN_40_KN_DAN_BA',
+  'SPRIN_PANJANG_HAN_30_KPN1_DAN_BA',
+  'SPRIN_PANJANG_HAN_30_KPN2_DAN_BA',
+  'SPRIN_KELUAR_HAN',
+  'SPRIN_BAWA_SAKSI_DAN_BA',
+  'SPRIN_BAWA_TSK_DAN_BA',
+  'SPRIN_BAWA_LEWAT_KAP',
+  'SPRIN_BUNGKUS_SEGEL',
+  'SPRIN_DAN_BA_PENGGELEDAHAN_BADAN_PAKAIAN',
+  'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_MENDESAK',
+  'SPRIN_DAN_BA_PENGGELEDAHAN_RUMAH_IZIN_PN',
+  'SPRIN_DAN_BA_PENANGGUHAN_PENAHANAN',
+  'SPRIN_DAN_BA_PENCABUTAN_PENANGGUHAN_PENAHANAN',
+  'SPRIN_DAN_BA_PENGALIHAN_JENIS_PENAHANAN',
+  'SPRIN_DAN_BA_PEMBANTARAN_PENAHANAN',
+  'SPRIN_DAN_BA_PENCABUTAN_PEMBANTARAN_PENAHANAN',
+  'SPRIN_DAN_BA_PENAHANAN_LANJUTAN'
+]);
+
+const PURE_SPRIN_RAW_CODES = new Set([
+  'SP_KAP',
+  'SP_HAN',
+  'SP_SITA',
+  'SP_GLEDAH',
+  'SP_GELEDAH',
+  'SP_SIDIK',
+  'SP_LIDIK',
+  'SPRIN_KAP',
+  'SPRIN_HAN',
+  'SPRIN_SITA',
+  'SPRIN_GELEDAH',
+  'SPRIN_GLEDAH'
+]);
+
+const PURE_BERITA_ACARA_CANONICAL_CODES = new Set([
+  'BA_PENYITAAN',
+  'SURAT_TANDA_PENERIMAAN',
+  'BA_CARI_SAKSI',
+  'BA_HAK_TSK',
+  'BERITA_ACARA_TERSANGKA_MELARIKAN_DIRI',
+  'BERITA_ACARA_PENYERAHAN_TERSANGKA_DAN_BARANG_BUKTI_TAHAP_II',
+  'BERITA_ACARA_PENCARIAN_ORANG_DPO',
+  'BERITA_ACARA_PENYERAHAN_DIRI_DPO',
+  'BERITA_ACARA_PENCARIAN_BARANG_DPB',
+  'BERITA_ACARA_PENYERAHAN_BARANG_DPB',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_TERSANGKA',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_SAKSI',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_KORBAN',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_DISABILITAS',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_PEREMPUAN',
+  'BA_PEMBERITAHUAN_DAN_PEMBACAAN_HAK_ORANG_LANJUT_USIA',
+  'BA_PEMULIHAN_HAK',
+  'HAK_KORBAN',
+  'HAK_PEREMPUAN',
+  'HAK_SAKSI'
+]);
+
+/**
+ * Klasifikasi tegas mode kapitalisasi jabatan personel Mindik:
+ * - isSuratPerintahOnly : Surat Perintah murni (WAJIB KAPITAL SEMUA, dilarang Title Case BA)
+ * - isPureBeritaAcara   : Berita Acara / BA murni & STP (Title Case BA)
+ * - isCombinedSprinAndBa: Gabungan Sprin + BA (personel Sprin KAPITAL SEMUA; tag khusus BA Title Case)
+ */
+export function classifyMindikJabatanDocument(templateCode = '', templateTitle = '') {
+  const rawUp = String(templateCode || '')
+    .toUpperCase()
+    .trim()
+    .replace(/[{}]/g, '')
+    .replace(/[.\-\s/]+/g, '_')
+    .replace(/[^A-Z0-9_]/g, '')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+  const titleUp = String(templateTitle || '').toUpperCase().trim();
+  const canonicalCode = toCanonicalMindikCode(rawUp, templateTitle) || rawUp;
+
+  const rawHasBa = /(?:^|_)DAN_BA(?:_|$)|(?:^|_)BA_|^BA$|^BAP(?:_|$)|BERITA_ACARA/.test(rawUp);
+  const titleHasBa = /\bBERITA\s+ACARA\b|\bDAN\s+BA\b|&\s*BA\b|\bBA\s+/.test(titleUp);
+  const rawStartsWithBa = /^(?:BA|BAP|BERITA_ACARA)(?:_|$)/.test(rawUp);
+  const rawHasSprin = /^(?:SPRIN|SPGAS|SP_GAS|SP_SIDIK|SP_LIDIK|SP_KAP|SP_HAN|SP_SITA|SP_GLEDAH|SP_GELEDAH|SP_HENTI|SP_TANGGUH|SP_ALIH|SP_BANTAR|SP_CABUT|SP_BAWA|SP_KELUAR|SURAT_PERINTAH)(?:_|$)/.test(rawUp);
+  const titleHasSprin = /\bSURAT\s+PERINTAH\b|\bSPRIN\b|\bSP\.?\s*(?:GAS|SIDIK|LIDIK|KAP|HAN|SITA|GLEDAH|GELEDAH)\b/.test(titleUp);
+
+  if (PURE_SPRIN_RAW_CODES.has(rawUp) && !titleHasBa) {
+    return {
+      canonicalCode,
+      isSuratPerintahOnly: true,
+      isPureBeritaAcara: false,
+      isCombinedSprinAndBa: false
+    };
+  }
+
+  if (rawStartsWithBa && !rawHasSprin && !titleHasSprin) {
+    return {
+      canonicalCode,
+      isSuratPerintahOnly: false,
+      isPureBeritaAcara: true,
+      isCombinedSprinAndBa: false
+    };
+  }
+
+  const isCombinedSprinAndBa = Boolean(
+    COMBINED_SPRIN_AND_BA_CANONICAL_CODES.has(canonicalCode) ||
+    (rawHasSprin && (rawHasBa || titleHasBa)) ||
+    (titleHasSprin && titleHasBa)
+  );
+
+  if (isCombinedSprinAndBa) {
+    return {
+      canonicalCode,
+      isSuratPerintahOnly: false,
+      isPureBeritaAcara: false,
+      isCombinedSprinAndBa: true
+    };
+  }
+
+  const isPureBeritaAcara = Boolean(
+    PURE_BERITA_ACARA_CANONICAL_CODES.has(canonicalCode) ||
+    canonicalCode.startsWith('BA_') ||
+    canonicalCode.startsWith('BAP_') ||
+    canonicalCode.startsWith('BERITA_ACARA_') ||
+    rawUp.startsWith('BA_') ||
+    rawUp.startsWith('BAP_') ||
+    rawUp.startsWith('BERITA_ACARA_') ||
+    rawUp === 'SURAT_TANDA_PENERIMAAN' ||
+    rawUp === 'STP' ||
+    titleUp.startsWith('BERITA ACARA') ||
+    titleUp.startsWith('BA ')
+  );
+
+  if (isPureBeritaAcara) {
+    return {
+      canonicalCode,
+      isSuratPerintahOnly: false,
+      isPureBeritaAcara: true,
+      isCombinedSprinAndBa: false
+    };
+  }
+
+  const isSuratPerintahOnly = Boolean(
+    canonicalCode.startsWith('SPRIN_') ||
+    canonicalCode.startsWith('SPGAS_') ||
+    canonicalCode.startsWith('SP_SIDIK') ||
+    canonicalCode.startsWith('SP_LIDIK') ||
+    canonicalCode.startsWith('SP_HENTI') ||
+    canonicalCode.startsWith('SP_KAP') ||
+    canonicalCode.startsWith('SP_HAN') ||
+    canonicalCode.startsWith('SP_SITA') ||
+    canonicalCode.startsWith('SP_GLEDAH') ||
+    canonicalCode.startsWith('SP_GELEDAH') ||
+    rawHasSprin ||
+    titleHasSprin
+  );
+
+  return {
+    canonicalCode,
+    isSuratPerintahOnly,
+    isPureBeritaAcara: false,
+    isCombinedSprinAndBa: false
+  };
+}
+
   export function resolveJabatanPenyidikPair(rawPangkat = '', fallbackJabatan = '') {
     const titleCase = formatJabatanPenyidikTitleCase(resolveJabatanPenyidikByPangkat(rawPangkat, fallbackJabatan));
     return {
       titleCase,
-      upperCase: titleCase.toUpperCase()
+      upperCase: formatJabatanPenyidikUpperCase(titleCase)
     };
   }
 
