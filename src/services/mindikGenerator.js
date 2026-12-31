@@ -54,6 +54,8 @@ import {
   expandPangkatPolri,
   toPangkatLengkap,
   formatJabatanPenyidikTitleCase,
+  formatJabatanPenyidikUpperCase,
+  classifyMindikJabatanDocument,
   resolveJabatanPenyidikPair,
   extractLeadingPangkatFromLabel,
   findPersonnelRecordMatch,
@@ -1588,7 +1590,26 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
 
   // ---------------------------------------------------------------------------
   // C. PEWARISAN TIM PENYIDIK GLOBAL (PENYIDIK_1..10 & {#PENYIDIK})
+  //    Pisahkan tegas Surat Perintah (KAPITAL SEMUA) vs BA murni (Title Case) vs Gabungan Sprin+BA.
   // ---------------------------------------------------------------------------
+  const ctxTplCode =
+    options.templateCode ||
+    options.template?.code ||
+    options.template?.template_code ||
+    activeFormValues?.TEMPLATE_CODE ||
+    activeFormValues?.template_code ||
+    '';
+  const ctxTplTitle =
+    options.templateTitle ||
+    options.template?.title ||
+    options.template?.name ||
+    activeFormValues?.TEMPLATE_TITLE ||
+    activeFormValues?.template_title ||
+    '';
+  const jabatanDocModeCtx = classifyMindikJabatanDocument(ctxTplCode, ctxTplTitle);
+  const useTitleCaseForTeamCtx = jabatanDocModeCtx.isPureBeritaAcara;
+  const useUpperCaseForAllCtx = jabatanDocModeCtx.isSuratPerintahOnly;
+
   const teamList = [];
   const rawInvList = Array.isArray(activeCase.investigators) && activeCase.investigators.length > 0
     ? activeCase.investigators
@@ -1615,7 +1636,9 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     const pNrp = (activeCase[`penyidik_${i}_nrp`] || fromArr.nrp || matchedDirPerson?.nrp || '').trim();
     const rawFallbackJab = activeCase[`penyidik_${i}_jabatan`] || fromArr.jabatan || matchedDirPerson?.jabatan || (i === 1 ? 'Penyidik' : 'Penyidik Pembantu');
     const jabPair = pNama ? resolveJabatanPenyidikPair(pPangkat || pPangkatRaw, rawFallbackJab) : { titleCase: '', upperCase: '' };
-    const pJabatan = formatJabatanPenyidikTitleCase(jabPair.titleCase);
+    const pJabatanTitle = formatJabatanPenyidikTitleCase(jabPair.titleCase);
+    const pJabatanUpper = formatJabatanPenyidikUpperCase(jabPair.upperCase);
+    const pJabatan = useTitleCaseForTeamCtx ? pJabatanTitle : pJabatanUpper;
     const pPangkatNrp = pPangkat && pNrp ? `${pPangkat} / ${pNrp}` : (pPangkat || pNrp || '');
     const pNoHp = pNama ? extractOfficerPhoneNumber({ ...fromArr, nama: pNama, nrp: pNrp }, personnelPoolCtx) : '';
 
@@ -1626,8 +1649,9 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     setBothCase(`PENYIDIK_${i}_PANGKAT_LENGKAP`, pPangkatLengkap);
     setBothCase(`PENYIDIK_${i}_NRP`, pNrp);
     setBothCase(`PENYIDIK_${i}_JABATAN`, pJabatan);
-    setBothCase(`PENYIDIK_${i}_JABATAN_TITLE`, pJabatan);
-    setBothCase(`PENYIDIK_${i}_JABATAN_UPPER`, jabPair.upperCase);
+    setBothCase(`JABATAN_PENYIDIK_${i}`, pJabatan);
+    setBothCase(`PENYIDIK_${i}_JABATAN_TITLE`, pJabatanTitle);
+    setBothCase(`PENYIDIK_${i}_JABATAN_UPPER`, pJabatanUpper);
     setBothCase(`PENYIDIK_${i}_PANGKAT_NRP`, pPangkatNrp);
     if (pNoHp) {
       setBothCase(`PENYIDIK_${i}_NO_HP`, pNoHp);
@@ -1642,8 +1666,11 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
         pangkat_lengkap: pPangkatLengkap,
         nrp: pNrp,
         jabatan: pJabatan,
-        jabatan_title: pJabatan,
-        jabatan_upper: jabPair.upperCase,
+        JABATAN: pJabatan,
+        jabatan_title: pJabatanTitle,
+        JABATAN_TITLE: pJabatanTitle,
+        jabatan_upper: pJabatanUpper,
+        JABATAN_UPPER: pJabatanUpper,
         pangkat_nrp: pPangkatNrp,
         no_hp: pNoHp,
         phone: pNoHp
@@ -1655,6 +1682,8 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
   if (primaryPenyidik.nama) {
     const primaryJabPair = resolveJabatanPenyidikPair(primaryPenyidik.pangkat, primaryPenyidik.jabatan);
     const primaryJabTitle = formatJabatanPenyidikTitleCase(primaryJabPair.titleCase);
+    const primaryJabUpper = formatJabatanPenyidikUpperCase(primaryJabPair.upperCase);
+    const primaryJabEffective = useUpperCaseForAllCtx ? primaryJabUpper : primaryJabTitle;
     const primaryPangkatSingkat = formatPangkatSingkat(primaryPenyidik.pangkat);
     const primaryPangkatNrp = primaryPangkatSingkat && primaryPenyidik.nrp
       ? `${primaryPangkatSingkat} / ${primaryPenyidik.nrp}`
@@ -1664,10 +1693,10 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     setBothCase('PENYIDIK_PANGKAT_LENGKAP', primaryPangkatSingkat);
     setBothCase('PENYIDIK_PANGKAT_SINGKAT', primaryPangkatSingkat);
     setBothCase('PENYIDIK_NRP', primaryPenyidik.nrp);
-    setBothCase('PENYIDIK_JABATAN', primaryJabTitle);
-    setBothCase('JABATAN_PENYIDIK', primaryJabTitle);
-    setBothCase('PENYIDIK_BA_JABATAN', primaryJabTitle);
-    setBothCase('PENYIDIK_JABATAN_UPPER', primaryJabPair.upperCase);
+    setBothCase('PENYIDIK_JABATAN', primaryJabEffective);
+    setBothCase('JABATAN_PENYIDIK', primaryJabEffective);
+    setBothCase('PENYIDIK_BA_JABATAN', useUpperCaseForAllCtx ? primaryJabUpper : primaryJabTitle);
+    setBothCase('PENYIDIK_JABATAN_UPPER', primaryJabUpper);
     setBothCase('PENYIDIK_PANGKAT_NRP', primaryPangkatNrp);
     setBothCase('YANG_MENERIMA_PERINTAH_PANGKAT', primaryPangkatSingkat);
     setBothCase('YANG_MENERIMA_PERINTAH_PANGKAT_LENGKAP', primaryPangkatSingkat);
@@ -1683,14 +1712,16 @@ export async function buildUniversalCaseContext(caseIdOrCase, activeFormValues =
     const penPktSingkat = formatPangkatSingkat(penPktRaw);
     const penNrp = (penanganCtx.nrp || matchedPenanganDir?.nrp || '').trim();
     const penJabPair = resolveJabatanPenyidikPair(penPktSingkat, penanganCtx.jabatan || matchedPenanganDir?.jabatan || 'Penyidik');
+    const penJabTitle = formatJabatanPenyidikTitleCase(penJabPair.titleCase);
+    const penJabUpper = formatJabatanPenyidikUpperCase(penJabPair.upperCase);
     const penNoHp = extractOfficerPhoneNumber(penanganCtx, personnelPoolCtx);
     setBothCase('PENYIDIK_PENANGAN_NAMA', penanganCtx.nama);
     setBothCase('PENYIDIK_PENANGAN_PANGKAT', penPktSingkat);
     setBothCase('PENYIDIK_PENANGAN_PANGKAT_LENGKAP', penPktSingkat);
     setBothCase('PENYIDIK_PENANGAN_PANGKAT_SINGKAT', penPktSingkat);
     setBothCase('PENYIDIK_PENANGAN_NRP', penNrp);
-    setBothCase('PENYIDIK_PENANGAN_JABATAN', penJabPair.titleCase);
-    setBothCase('PENYIDIK_PENANGAN_JABATAN_UPPER', penJabPair.upperCase);
+    setBothCase('PENYIDIK_PENANGAN_JABATAN', useUpperCaseForAllCtx ? penJabUpper : penJabTitle);
+    setBothCase('PENYIDIK_PENANGAN_JABATAN_UPPER', penJabUpper);
     setBothCase('PENYIDIK_PENANGAN_PANGKAT_NRP', penPktSingkat && penNrp ? `${penPktSingkat} / ${penNrp}` : (penPktSingkat || penNrp));
     if (penNoHp) {
       setBothCase('PENYIDIK_PENANGAN_NO_HP', penNoHp);
@@ -2824,6 +2855,7 @@ const templateArrayBufferCache = new Map();
     const selectedTemplate = (arg1 && (arg1.template || arg1.selectedTemplate)) || activeCase?.template || null;
     const tplCode = (
       selectedTemplate?.code ||
+      selectedTemplate?.template_code ||
       selectedTemplate?.kode ||
       selectedTemplate?.kode_dokumen ||
       selectedTemplate?.document_code ||
@@ -2845,6 +2877,9 @@ const templateArrayBufferCache = new Map();
     ).toLowerCase();
 
     const canonicalTplCode = toCanonicalMindikCode(tplCode, tplName);
+    const jabatanDocMode = classifyMindikJabatanDocument(tplCode || canonicalTplCode, tplName);
+    const useTitleCaseForTeam = jabatanDocMode.isPureBeritaAcara;
+    const useUpperCaseForAllInvestigatorTags = jabatanDocMode.isSuratPerintahOnly;
     const isTapNoticeOrRevoke =
       tplCode.includes('PEMBERITAHUAN') ||
       tplCode.includes('CABUT') ||
@@ -4685,8 +4720,10 @@ const templateArrayBufferCache = new Map();
   const penyidikNrp = cleanInput.PENYIDIK_NRP || cleanInput.penyidik_nrp || activeCase?.penyidik_1_nrp || activeCase?.penyidik_nrp || matchedPenyidikDir?.nrp || '';
   const penyidikJabatanFallback = cleanInput.PENYIDIK_JABATAN || cleanInput.penyidik_jabatan || activeCase?.penyidik_1_jabatan || activeCase?.penyidik_jabatan || matchedPenyidikDir?.jabatan || '';
   const penyidikJabatanPair = resolveJabatanPenyidikPair(penyidikPangkatSingkat || penyidikPangkatRaw, penyidikJabatanFallback);
-  const penyidikJabatan = penyidikJabatanPair.titleCase;
-  const penyidikJabatanUpper = penyidikJabatanPair.upperCase;
+  const penyidikJabatanUpper = formatJabatanPenyidikUpperCase(penyidikJabatanPair.upperCase);
+  const penyidikJabatan = useUpperCaseForAllInvestigatorTags
+    ? penyidikJabatanUpper
+    : formatJabatanPenyidikTitleCase(penyidikJabatanPair.titleCase);
 
   // Penyidik Penangan Perkara (Bukti Penyerahan Surat - Pangkat Singkat Standar, Jabatan Berbasis Pangkat, & Auto-Fill No. HP)
   const penanganCase = getPenyidikPenangan(activeCase);
@@ -4705,8 +4742,10 @@ const templateArrayBufferCache = new Map();
   const penanganNrp = cleanInput.PENYIDIK_PENANGAN_NRP || cleanInput.penyidik_penangan_nrp || penanganCase?.nrp || matchedPenanganDir?.nrp || activeCase?.penyidik_1_nrp || penyidikNrp || '';
   const penanganJabatanFallback = cleanInput.PENYIDIK_PENANGAN_JABATAN || cleanInput.penyidik_penangan_jabatan || penanganCase?.jabatan || matchedPenanganDir?.jabatan || activeCase?.penyidik_1_jabatan || penyidikJabatanFallback || 'Penyidik';
   const penanganJabatanPair = resolveJabatanPenyidikPair(penanganPangkatSingkat || penanganPangkatRaw, penanganJabatanFallback);
-  const penanganJabatan = penanganJabatanPair.titleCase;
-  const penanganJabatanUpper = penanganJabatanPair.upperCase;
+  const penanganJabatanUpper = formatJabatanPenyidikUpperCase(penanganJabatanPair.upperCase);
+  const penanganJabatan = useUpperCaseForAllInvestigatorTags
+    ? penanganJabatanUpper
+    : formatJabatanPenyidikTitleCase(penanganJabatanPair.titleCase);
   const penanganPangkatNrp = penanganPangkat && penanganNrp ? `${penanganPangkat} / ${penanganNrp}` : (penanganPangkat || penanganNrp || '');
   const penanganNoHp = pickNonEmpty(
     !isPlaceholderVal(cleanInput.PENYIDIK_PENANGAN_NO_HP) ? cleanInput.PENYIDIK_PENANGAN_NO_HP : '',
@@ -4735,14 +4774,23 @@ const templateArrayBufferCache = new Map();
     // Fallback {NO_HP} ke nomor HP penyidikPenangan apabila belum terisi dari dropdown pemanggil
     const effectiveNoHpKoordinasi = noHpPenyidikPemanggil || penanganNoHp || '';
 
-    // Daftar Tim Penerima Perintah & Personel Pendamping BA (Personel 1 s.d. 5 — Jabatan Title Case "Penyidik" / "Penyidik Pembantu")
+    // Daftar Tim Penerima Perintah & Personel Pendamping BA (Personel 1 s.d. 5):
+    // - Surat Perintah murni & Gabungan Sprin+BA -> WAJIB KAPITAL SEMUA ("PENYIDIK" / "PENYIDIK PEMBANTU")
+    // - Berita Acara (BA) murni -> Title Case ("Penyidik" / "Penyidik Pembantu")
+    const formatTeamSlotJabatan = (pangkatSingkat, rawJab) => {
+      const pair = resolveJabatanPenyidikPair(pangkatSingkat, rawJab);
+      return useTitleCaseForTeam
+        ? formatJabatanPenyidikTitleCase(pair.titleCase)
+        : formatJabatanPenyidikUpperCase(pair.upperCase);
+    };
+
     const penyidik1Nama = cleanInput.PENYIDIK_1_NAMA || cleanInput.penyidik_1_nama || activeCase?.penyidik_1_nama || penyidikNama || '';
     const penyidik1PangkatRaw = cleanInput.PENYIDIK_1_PANGKAT || cleanInput.penyidik_1_pangkat || activeCase?.penyidik_1_pangkat || penyidikPangkatRaw || '';
     const penyidik1PangkatSingkat = toPangkatSingkat(penyidik1PangkatRaw);
     const penyidik1Pangkat = penyidik1PangkatSingkat; // WAJIB Pangkat Singkat untuk Personel 1 di Batang Tubuh / Bagian "DIPERINTAHKAN Kepada"
     const penyidik1Nrp = cleanInput.PENYIDIK_1_NRP || cleanInput.penyidik_1_nrp || activeCase?.penyidik_1_nrp || penyidikNrp || '';
     const penyidik1Jabatan = penyidik1Nama
-      ? formatJabatanPenyidikTitleCase(resolveJabatanPenyidikPair(penyidik1PangkatSingkat, cleanInput.PENYIDIK_1_JABATAN || activeCase?.penyidik_1_jabatan || penyidikJabatanFallback).titleCase)
+      ? formatTeamSlotJabatan(penyidik1PangkatSingkat, cleanInput.PENYIDIK_1_JABATAN || activeCase?.penyidik_1_jabatan || penyidikJabatanFallback)
       : '';
 
     const penyidik2Nama = cleanInput.PENYIDIK_2_NAMA || cleanInput.penyidik_2_nama || activeCase?.penyidik_2_nama || '';
@@ -4751,7 +4799,7 @@ const templateArrayBufferCache = new Map();
     const penyidik2Pangkat = penyidik2PangkatSingkat;
     const penyidik2Nrp = cleanInput.PENYIDIK_2_NRP || cleanInput.penyidik_2_nrp || activeCase?.penyidik_2_nrp || '';
     const penyidik2Jabatan = penyidik2Nama
-      ? formatJabatanPenyidikTitleCase(resolveJabatanPenyidikPair(penyidik2PangkatSingkat, cleanInput.PENYIDIK_2_JABATAN || activeCase?.penyidik_2_jabatan || 'Penyidik Pembantu').titleCase)
+      ? formatTeamSlotJabatan(penyidik2PangkatSingkat, cleanInput.PENYIDIK_2_JABATAN || activeCase?.penyidik_2_jabatan || 'Penyidik Pembantu')
       : '';
 
     const penyidik3Nama = cleanInput.PENYIDIK_3_NAMA || cleanInput.penyidik_3_nama || activeCase?.penyidik_3_nama || '';
@@ -4760,7 +4808,7 @@ const templateArrayBufferCache = new Map();
     const penyidik3Pangkat = penyidik3PangkatSingkat;
     const penyidik3Nrp = cleanInput.PENYIDIK_3_NRP || cleanInput.penyidik_3_nrp || activeCase?.penyidik_3_nrp || '';
     const penyidik3Jabatan = penyidik3Nama
-      ? formatJabatanPenyidikTitleCase(resolveJabatanPenyidikPair(penyidik3PangkatSingkat, cleanInput.PENYIDIK_3_JABATAN || activeCase?.penyidik_3_jabatan || 'Penyidik Pembantu').titleCase)
+      ? formatTeamSlotJabatan(penyidik3PangkatSingkat, cleanInput.PENYIDIK_3_JABATAN || activeCase?.penyidik_3_jabatan || 'Penyidik Pembantu')
       : '';
 
     const penyidik4Nama = cleanInput.PENYIDIK_4_NAMA || cleanInput.penyidik_4_nama || activeCase?.penyidik_4_nama || '';
@@ -4769,7 +4817,7 @@ const templateArrayBufferCache = new Map();
     const penyidik4Pangkat = penyidik4PangkatSingkat;
     const penyidik4Nrp = cleanInput.PENYIDIK_4_NRP || cleanInput.penyidik_4_nrp || activeCase?.penyidik_4_nrp || '';
     const penyidik4Jabatan = penyidik4Nama
-      ? formatJabatanPenyidikTitleCase(resolveJabatanPenyidikPair(penyidik4PangkatSingkat, cleanInput.PENYIDIK_4_JABATAN || activeCase?.penyidik_4_jabatan || 'Penyidik Pembantu').titleCase)
+      ? formatTeamSlotJabatan(penyidik4PangkatSingkat, cleanInput.PENYIDIK_4_JABATAN || activeCase?.penyidik_4_jabatan || 'Penyidik Pembantu')
       : '';
 
     const penyidik5Nama = cleanInput.PENYIDIK_5_NAMA || cleanInput.penyidik_5_nama || activeCase?.penyidik_5_nama || '';
@@ -4778,7 +4826,7 @@ const templateArrayBufferCache = new Map();
     const penyidik5Pangkat = penyidik5PangkatSingkat;
     const penyidik5Nrp = cleanInput.PENYIDIK_5_NRP || cleanInput.penyidik_5_nrp || activeCase?.penyidik_5_nrp || '';
     const penyidik5Jabatan = penyidik5Nama
-      ? formatJabatanPenyidikTitleCase(resolveJabatanPenyidikPair(penyidik5PangkatSingkat, cleanInput.PENYIDIK_5_JABATAN || activeCase?.penyidik_5_jabatan || 'Penyidik Pembantu').titleCase)
+      ? formatTeamSlotJabatan(penyidik5PangkatSingkat, cleanInput.PENYIDIK_5_JABATAN || activeCase?.penyidik_5_jabatan || 'Penyidik Pembantu')
       : '';
 
     const atasanJabatan = cleanInput.ATASAN_JABATAN || cleanInput.atasan_jabatan || activeCase?.kasat_jabatan || 'Kasat Reskrim';
@@ -6102,12 +6150,16 @@ const templateArrayBufferCache = new Map();
     if (namaPi || pktPi) {
       const jabPiPair = resolveJabatanPenyidikPair(pktPi, finalPayload[`PENYIDIK_${i}_JABATAN`] || (i === 1 ? 'Penyidik' : 'Penyidik Pembantu'));
       const jabPiTitle = formatJabatanPenyidikTitleCase(jabPiPair.titleCase);
-      finalPayload[`PENYIDIK_${i}_JABATAN`] = jabPiTitle;
-      finalPayload[`penyidik_${i}_jabatan`] = jabPiTitle;
+      const jabPiUpper = formatJabatanPenyidikUpperCase(jabPiPair.upperCase);
+      const jabPiEffective = useTitleCaseForTeam ? jabPiTitle : jabPiUpper;
+      finalPayload[`PENYIDIK_${i}_JABATAN`] = jabPiEffective;
+      finalPayload[`penyidik_${i}_jabatan`] = jabPiEffective;
+      finalPayload[`JABATAN_PENYIDIK_${i}`] = jabPiEffective;
+      finalPayload[`jabatan_penyidik_${i}`] = jabPiEffective;
       finalPayload[`PENYIDIK_${i}_JABATAN_TITLE`] = jabPiTitle;
       finalPayload[`penyidik_${i}_jabatan_title`] = jabPiTitle;
-      finalPayload[`PENYIDIK_${i}_JABATAN_UPPER`] = jabPiPair.upperCase;
-      finalPayload[`penyidik_${i}_jabatan_upper`] = jabPiPair.upperCase;
+      finalPayload[`PENYIDIK_${i}_JABATAN_UPPER`] = jabPiUpper;
+      finalPayload[`penyidik_${i}_jabatan_upper`] = jabPiUpper;
     }
   }
 
@@ -6146,10 +6198,13 @@ const templateArrayBufferCache = new Map();
     penanganPangkatSingkatFinal || penanganPangkatRawFinal,
     finalPayload.PENYIDIK_PENANGAN_JABATAN || penanganFinal?.jabatan || matchedPenanganDirFinal?.jabatan || 'Penyidik'
   );
-  finalPayload.PENYIDIK_PENANGAN_JABATAN = finalPenanganJabPair.titleCase;
-  finalPayload.penyidik_penangan_jabatan = finalPenanganJabPair.titleCase;
-  finalPayload.PENYIDIK_PENANGAN_JABATAN_UPPER = finalPenanganJabPair.upperCase;
-  finalPayload.penyidik_penangan_jabatan_upper = finalPenanganJabPair.upperCase;
+  const finalPenanganJabTitle = formatJabatanPenyidikTitleCase(finalPenanganJabPair.titleCase);
+  const finalPenanganJabUpper = formatJabatanPenyidikUpperCase(finalPenanganJabPair.upperCase);
+  const finalPenanganJabEffective = useUpperCaseForAllInvestigatorTags ? finalPenanganJabUpper : finalPenanganJabTitle;
+  finalPayload.PENYIDIK_PENANGAN_JABATAN = finalPenanganJabEffective;
+  finalPayload.penyidik_penangan_jabatan = finalPenanganJabEffective;
+  finalPayload.PENYIDIK_PENANGAN_JABATAN_UPPER = finalPenanganJabUpper;
+  finalPayload.penyidik_penangan_jabatan_upper = finalPenanganJabUpper;
 
     const finalPenanganNoHp =
       penanganNoHp ||
@@ -6186,37 +6241,46 @@ const templateArrayBufferCache = new Map();
     finalPayload.PENYIDIK_JABATAN || penyidikJabatanFallback
   );
   const finalPenyidikJabTitle = formatJabatanPenyidikTitleCase(finalPenyidikJabPair.titleCase);
-  finalPayload.PENYIDIK_JABATAN = finalPenyidikJabTitle;
-  finalPayload.penyidik_jabatan = finalPenyidikJabTitle;
-  finalPayload.JABATAN_PENYIDIK = finalPenyidikJabTitle;
-  finalPayload.jabatan_penyidik = finalPenyidikJabTitle;
-  finalPayload.PENYIDIK_BA_JABATAN = finalPenyidikJabTitle;
-  finalPayload.penyidik_ba_jabatan = finalPenyidikJabTitle;
-  finalPayload.PENYIDIK_JABATAN_UPPER = finalPenyidikJabPair.upperCase;
-  finalPayload.penyidik_jabatan_upper = finalPenyidikJabPair.upperCase;
+  const finalPenyidikJabUpper = formatJabatanPenyidikUpperCase(finalPenyidikJabPair.upperCase);
+  const finalPenyidikJabEffective = useUpperCaseForAllInvestigatorTags ? finalPenyidikJabUpper : finalPenyidikJabTitle;
+  finalPayload.PENYIDIK_JABATAN = finalPenyidikJabEffective;
+  finalPayload.penyidik_jabatan = finalPenyidikJabEffective;
+  finalPayload.JABATAN_PENYIDIK = finalPenyidikJabEffective;
+  finalPayload.jabatan_penyidik = finalPenyidikJabEffective;
+  finalPayload.PENYIDIK_BA_JABATAN = useUpperCaseForAllInvestigatorTags ? finalPenyidikJabUpper : finalPenyidikJabTitle;
+  finalPayload.penyidik_ba_jabatan = finalPayload.PENYIDIK_BA_JABATAN;
+  finalPayload.PENYIDIK_JABATAN_UPPER = finalPenyidikJabUpper;
+  finalPayload.penyidik_jabatan_upper = finalPenyidikJabUpper;
 
   // Mengikuti personel yang sama dengan {PENYIDIK_NAMA}/{PANGKAT}/{NRP}.
   // Jangan menurunkan jabatan dari pangkat untuk tag BA ini: bila master/input
   // tidak menyediakan jabatan, biarkan kosong agar validasi ekspor meminta data.
   const penandatanganBaJabatanRaw = cleanInput.PENYIDIK_JABATAN || cleanInput.penyidik_jabatan ||
     activeCase?.penyidik_1_jabatan || activeCase?.penyidik_jabatan || matchedPenyidikDir?.jabatan || '';
-  finalPayload.PENANDATANGAN_BA_JABATAN = formatJabatanPenandatanganBa(penandatanganBaJabatanRaw);
+  finalPayload.PENANDATANGAN_BA_JABATAN = useUpperCaseForAllInvestigatorTags
+    ? formatJabatanPenyidikUpperCase(penandatanganBaJabatanRaw)
+    : formatJabatanPenandatanganBa(penandatanganBaJabatanRaw);
   finalPayload.penandatangan_ba_jabatan = finalPayload.PENANDATANGAN_BA_JABATAN;
 
     // JANGAN MEMUTASI PENYIDIK_1_PANGKAT MENJADI LENGKAP!
     // Personel 1 s.d. 5 di bagian daftar tugas "DIPERINTAHKAN Kepada" WAJIB pangkat singkat (AIPDA, BRIPKA, dll.)
+    // serta jabatan KAPITAL SEMUA untuk Surat Perintah & Gabungan Sprin+BA (Title Case hanya pada BA murni).
     const penyidik1PangkatRawFinal = cleanInput.PENYIDIK_1_PANGKAT || cleanInput.penyidik_1_pangkat || activeCase?.penyidik_1_pangkat || penyidikPangkatRawFinal || '';
     finalPayload.PENYIDIK_1_PANGKAT = (toPangkatSingkat(penyidik1PangkatRawFinal) || penyidik1PangkatRawFinal).trim();
     finalPayload.penyidik_1_pangkat = finalPayload.PENYIDIK_1_PANGKAT;
     if (finalPayload.PENYIDIK_1_NAMA || finalPayload.PENYIDIK_1_PANGKAT) {
       const p1JabPairFinal = resolveJabatanPenyidikPair(finalPayload.PENYIDIK_1_PANGKAT, finalPayload.PENYIDIK_1_JABATAN);
       const p1JabTitle = formatJabatanPenyidikTitleCase(p1JabPairFinal.titleCase);
-      finalPayload.PENYIDIK_1_JABATAN = p1JabTitle;
-      finalPayload.penyidik_1_jabatan = p1JabTitle;
+      const p1JabUpper = formatJabatanPenyidikUpperCase(p1JabPairFinal.upperCase);
+      const p1JabEffective = useTitleCaseForTeam ? p1JabTitle : p1JabUpper;
+      finalPayload.PENYIDIK_1_JABATAN = p1JabEffective;
+      finalPayload.penyidik_1_jabatan = p1JabEffective;
+      finalPayload.JABATAN_PENYIDIK_1 = p1JabEffective;
+      finalPayload.jabatan_penyidik_1 = p1JabEffective;
       finalPayload.PENYIDIK_1_JABATAN_TITLE = p1JabTitle;
       finalPayload.penyidik_1_jabatan_title = p1JabTitle;
-      finalPayload.PENYIDIK_1_JABATAN_UPPER = p1JabPairFinal.upperCase;
-      finalPayload.penyidik_1_jabatan_upper = p1JabPairFinal.upperCase;
+      finalPayload.PENYIDIK_1_JABATAN_UPPER = p1JabUpper;
+      finalPayload.penyidik_1_jabatan_upper = p1JabUpper;
     }
 
   // Pemetaan seragam untuk Penandatangan Sisi Kiri (Yang Menerima Perintah / Kanit / P1)
@@ -6290,7 +6354,8 @@ const templateArrayBufferCache = new Map();
     finalPayload.PEMBERI_PERINTAH_PANGKAT_NRP = finalAtasanPktNrp;
     finalPayload.pemberi_perintah_pangkat_nrp = finalAtasanPktNrp;
 
-  // 4. Daftar Personel Tim di Batang Tubuh / Tabel Tugas (Loop Array {#PENYIDIK}) - Pangkat Singkat & Jabatan Mengikuti Aturan Pangkat
+  // 4. Daftar Personel Tim di Batang Tubuh / Tabel Tugas (Loop Array {#PENYIDIK}) - Pangkat Singkat & Jabatan Terisolasi:
+  //    Surat Perintah & Gabungan Sprin+BA -> WAJIB KAPITAL SEMUA; BA murni -> Title Case.
   const normalizeTimArray = (arr) => {
     if (!Array.isArray(arr)) return [];
     return arr
@@ -6299,6 +6364,8 @@ const templateArrayBufferCache = new Map();
         const pSingkat = toPangkatSingkat(p.pangkat_singkat || p.pangkat || '');
         const jabPair = resolveJabatanPenyidikPair(pSingkat, p.jabatan || 'Penyidik Pembantu');
         const jabTitle = formatJabatanPenyidikTitleCase(jabPair.titleCase);
+        const jabUpper = formatJabatanPenyidikUpperCase(jabPair.upperCase);
+        const jabEffective = useTitleCaseForTeam ? jabTitle : jabUpper;
         const noHpOfficer = extractOfficerPhoneNumber(p, combinedPersonnelPool);
         return {
           ...p,
@@ -6306,12 +6373,12 @@ const templateArrayBufferCache = new Map();
           pangkat: pSingkat, // WAJIB Pangkat Singkat untuk perulangan tabel tugas ("Kepada : 1..5")
           pangkat_singkat: pSingkat,
           pangkat_lengkap: pSingkat,
-          jabatan: jabTitle,
-          JABATAN: jabTitle,
+          jabatan: jabEffective,
+          JABATAN: jabEffective,
           jabatan_title: jabTitle,
           JABATAN_TITLE: jabTitle,
-          jabatan_upper: jabPair.upperCase,
-          JABATAN_UPPER: jabPair.upperCase,
+          jabatan_upper: jabUpper,
+          JABATAN_UPPER: jabUpper,
           pangkat_nrp: p.nrp ? `${pSingkat} / ${p.nrp}` : pSingkat,
           no_hp: noHpOfficer || p.no_hp || '',
           NO_HP: noHpOfficer || p.no_hp || ''
@@ -6331,6 +6398,10 @@ const templateArrayBufferCache = new Map();
       finalPayload.PETUGAS_LIST = normalizedTim;
       finalPayload.investigators_list = normalizedTim;
       finalPayload.INVESTIGATORS_LIST = normalizedTim;
+      finalPayload.personel = Array.isArray(finalPayload.personel) ? normalizeTimArray(finalPayload.personel) : normalizedTim;
+      finalPayload.PERSONEL = Array.isArray(finalPayload.PERSONEL) ? normalizeTimArray(finalPayload.PERSONEL) : normalizedTim;
+      finalPayload.anggota = Array.isArray(finalPayload.anggota) ? normalizeTimArray(finalPayload.anggota) : normalizedTim;
+      finalPayload.ANGGOTA = Array.isArray(finalPayload.ANGGOTA) ? normalizeTimArray(finalPayload.ANGGOTA) : normalizedTim;
     }
 
     // Pastikan rantai rujukan mandiri (Chain of Reference) selalu terformat teks resmi
@@ -8786,29 +8857,72 @@ const templateArrayBufferCache = new Map();
     dataMap.TUJUAN_SURAT_TITLE = finalTujuanTitle;
     dataMap.tujuan_surat_title = finalTujuanTitle;
 
-    // 3a. Pastikan seluruh tag jabatan penyidik BA dalam Title Case ("Penyidik" / "Penyidik Pembantu")
-    // tanpa mengubah NAMA, PANGKAT, maupun ATASAN_JABATAN.
-    [
-      'PENYIDIK_1_JABATAN', 'PENYIDIK_2_JABATAN', 'PENYIDIK_3_JABATAN', 'PENYIDIK_4_JABATAN', 'PENYIDIK_5_JABATAN',
-      'PENYIDIK_JABATAN', 'JABATAN_PENYIDIK', 'PENYIDIK_BA_JABATAN',
-      'PENYIDIK_PENANGAN_JABATAN', 'PENANDATANGAN_BA_JABATAN',
-      'YANG_MENERIMA_PERINTAH_JABATAN', 'PENERIMA_PERINTAH_JABATAN', 'KANIT_JABATAN',
-      'JABATAN_PEMANGGIL', 'MENEMUI_JABATAN'
-    ].forEach((jk) => {
+    // 3a. Isolasi ketat kapitalisasi jabatan personel antara Surat Perintah (KAPITAL SEMUA) vs BA (Title Case)
+    // tanpa mengubah NAMA, PANGKAT, maupun ATASAN_JABATAN, dan tanpa memutasi objek sumber.
+    const jabatanDocModeBlob = classifyMindikJabatanDocument(rawTplCodeForBlob, rawTplTitleForBlob);
+    const useTitleForTeamBlob = jabatanDocModeBlob.isPureBeritaAcara;
+    const useUpperForAllBlob = jabatanDocModeBlob.isSuratPerintahOnly;
+
+    const sprinTeamFlatKeys = [];
+    for (let slot = 1; slot <= 10; slot++) {
+      sprinTeamFlatKeys.push(`PENYIDIK_${slot}_JABATAN`, `JABATAN_PENYIDIK_${slot}`);
+    }
+    sprinTeamFlatKeys.forEach((jk) => {
       const low = jk.toLowerCase();
       const rawVal = baseDataMap[jk] ?? dataMap[jk] ?? dataMap[low] ?? '';
       if (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') {
-        const normVal = formatJabatanPenyidikTitleCase(rawVal);
+        const normVal = useTitleForTeamBlob
+          ? formatJabatanPenyidikTitleCase(rawVal)
+          : formatJabatanPenyidikUpperCase(rawVal);
         dataMap[jk] = normVal;
         dataMap[low] = normVal;
       }
     });
-    ['PENYIDIK', 'penyidik', 'TIM_PENYIDIK', 'tim_penyidik', 'PENYIDIK_LIST', 'penyidik_list'].forEach((arrKey) => {
+
+    const baNarrativeAndSignerKeys = [
+      'PENYIDIK_JABATAN', 'JABATAN_PENYIDIK', 'PENYIDIK_BA_JABATAN',
+      'PENYIDIK_PENANGAN_JABATAN', 'PENANDATANGAN_BA_JABATAN',
+      'YANG_MENERIMA_PERINTAH_JABATAN', 'PENERIMA_PERINTAH_JABATAN', 'KANIT_JABATAN',
+      'JABATAN_PEMANGGIL', 'MENEMUI_JABATAN'
+    ];
+    baNarrativeAndSignerKeys.forEach((jk) => {
+      const low = jk.toLowerCase();
+      const rawVal = baseDataMap[jk] ?? dataMap[jk] ?? dataMap[low] ?? '';
+      if (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') {
+        const normVal = useUpperForAllBlob
+          ? formatJabatanPenyidikUpperCase(rawVal)
+          : formatJabatanPenyidikTitleCase(rawVal);
+        dataMap[jk] = normVal;
+        dataMap[low] = normVal;
+      }
+    });
+
+    [
+      'PENYIDIK', 'penyidik',
+      'TIM_PENYIDIK', 'tim_penyidik',
+      'PENYIDIK_LIST', 'penyidik_list',
+      'PETUGAS_LIST', 'petugas_list',
+      'INVESTIGATORS_LIST', 'investigators_list',
+      'PERSONEL', 'personel',
+      'ANGGOTA', 'anggota'
+    ].forEach((arrKey) => {
       if (Array.isArray(dataMap[arrKey])) {
         dataMap[arrKey] = dataMap[arrKey].map((item) => {
           if (!item || typeof item !== 'object') return item;
-          const jNorm = formatJabatanPenyidikTitleCase(item.jabatan || item.JABATAN || item.jabatan_title || '');
-          return jNorm ? { ...item, jabatan: jNorm, JABATAN: jNorm, jabatan_title: jNorm, JABATAN_TITLE: jNorm } : item;
+          const rawItemJab = item.jabatan || item.JABATAN || item.jabatan_upper || item.jabatan_title || '';
+          if (!String(rawItemJab).trim()) return item;
+          const jTitle = formatJabatanPenyidikTitleCase(rawItemJab);
+          const jUpper = formatJabatanPenyidikUpperCase(rawItemJab);
+          const jEffective = useTitleForTeamBlob ? jTitle : jUpper;
+          return {
+            ...item,
+            jabatan: jEffective,
+            JABATAN: jEffective,
+            jabatan_title: jTitle,
+            JABATAN_TITLE: jTitle,
+            jabatan_upper: jUpper,
+            JABATAN_UPPER: jUpper
+          };
         });
       }
     });
